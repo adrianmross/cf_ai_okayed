@@ -172,7 +172,7 @@ in `packages/core`:
 |---|---|---|---|
 | `Store` | per-user key/value with a serializable `transaction` | Durable Object storage ([why](cloudflare.md)) | Postgres row lock, SQLite, Redis `WATCH` |
 | `Drafter` | text in, JSON proposal out | Workers AI (Llama 3.3) | `OpenAICompatibleDrafter` for any OpenAI-compatible endpoint; `DecisionDrafter` puts a decision model in front of either; `HeuristicDrafter` offline |
-| `Lifecycle` | durable "wake me at t / when confirmed" | Workflows | Temporal, a cron + queue, in-process timers |
+| `Lifecycle` | durable "wake me at t / when confirmed" | Workflows | `DurableLifecycle` on the same store, Temporal, a cron + queue |
 | `Signer` | BIP-340 Schnorr over the event id | key from Worker secret | KMS, HSM, a hardware key |
 | `Clock` | `now()` in unix seconds | `Date.now` | — |
 | `Notifier` (optional) | wake a paired approver app | Queues, then an empty POST to the app's wake URL | a relay subscription, a push gateway, a webhook |

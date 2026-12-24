@@ -6,16 +6,17 @@ The core doesn't know about Cloudflare, GitHub or any one sign-in. Each of those
 
 `packages/core` holds the service and its whole HTTP API on the Fetch API's `Request` and
 `Response`, and uses only TypeScript syntax that can be stripped, so Node, Deno and Bun run it as is. Two runtimes
-ship: the Cloudflare Worker (a Durable Object serves the API) and `apps/node` (SQLite and timers). The API smoke test
-runs against both.
+ship, and the same end-to-end tests run against both: the Cloudflare Worker, and `apps/node`, which serves the whole
+app on SQLite or Postgres, in Docker or on plain Node ([self-hosting.md](self-hosting.md)).
 
 ```bash
 OKAYED_SECRET=$(openssl rand -hex 32) node apps/node/src/main.ts      # okayed on Node, on :8788
 ```
 
 To port it elsewhere, implement `Store` (a serializable transaction per person: a Durable Object, SQLite, a Postgres
-row lock), `Lifecycle` (Workflows, timers, Temporal), and pick a `Drafter` (Workers AI, any OpenAI-compatible
-model, or none).
+lock). `DurableLifecycle` then keeps what's waiting in that store, given a `Timers` table to be woken by; or implement
+`Lifecycle` on what the platform has (Workflows, Temporal). Pick a `Drafter` (Workers AI, any OpenAI-compatible model,
+or none).
 
 ## Any action, as data
 

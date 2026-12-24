@@ -1,6 +1,6 @@
 // okayed as a remote MCP server, end to end: node scripts/mcp-remote.mjs [base-url]
 // Registers an OAuth client, consents as the person (the same calls the Connect screen makes), trades the code for a
-// token, then uses okayed's tools over MCP. Needs the Worker running (wrangler dev --env local).
+// token, then uses okayed's tools over MCP. Needs okayed running: the Worker (wrangler dev --env local), or Node.
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 
