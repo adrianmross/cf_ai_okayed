@@ -1,6 +1,6 @@
 <p align="center"><img src="apps/web/public/favicon.svg" width="72" alt=""></p>
 <h1 align="center">okayed</h1>
-<p align="center"><b>Your okay, made exact.</b><br>Approvals for AI agents that a tool can verify: exact, signed, expiring, and yours to take back.</p>
+<p align="center"><b>A new permission system for AI agents.</b><br>Your okay, made exact: a signed permission for one action, which expires and is yours to take back.</p>
 <p align="center">
   <a href="https://github.com/adrianmross/okayed/actions/workflows/ci.yml"><img src="https://github.com/adrianmross/okayed/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
@@ -19,7 +19,8 @@ that grant to the person to confirm, and lets any tool verify it before acting.
 > "I approve merging #182" → **Lets assistant merge PR #182 in adrianmross/okayed at 3f9a1c2, once, within the next 15
 > minutes.** It does not cover any other PR, a newer commit, a second use, or any other agent.
 
-- **A model drafts, tested code decides.** No model output is ever trusted to allow anything.
+- **A permission system, not another AI model.** A model can help read what you said. Plain, tested code decides what's
+  allowed.
 - **Approve with a passkey.** Face ID, Touch ID or a security key signs that exact request.
 - **Rules for the rest.** Allow, ask or block by agent, action and target, with limits and an end date.
 - **Works with your agent.** Connect any MCP client, or call the HTTP API or the small TypeScript client.
