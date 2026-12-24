@@ -69,7 +69,7 @@ probability per option. Set `DECISION_PROVIDER` and one reads every message firs
 | `typesafe` | TypeSafe AI's Jev | `jev-latest` | a TypeSafe key |
 | `gemini` | Google's Decisions API | `gemini-decision-1` | a Gemini API key |
 | `vercel` | Any decision model on Vercel's AI Gateway | `typesafe-ai/jev` | an AI Gateway key |
-| `cloudflare` (the Worker only) | Workers AI, on the binding the Worker already has | `@cf/cloudflare/clef-flash` | none |
+| `cloudflare` (the Worker only) | Workers AI, on the binding the Worker already has | `@cf/cloudflare/clef-2` | none |
 | `openrouter` | Any decision model OpenRouter carries | `typesafe/jev-1.14` | an OpenRouter key |
 
 `DECISION_MODEL` picks another model and `DECISION_URL` another address, such as your own server's. With no provider

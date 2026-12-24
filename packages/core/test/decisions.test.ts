@@ -58,12 +58,21 @@ describe("DecisionDrafter", () => {
     }
   });
 
-  it("keeps the next drafter's rules, and reads them from the words when it missed that it was a rule", async () => {
-    const policy = says({ intent: { choice: "policy", p: 0.9 } }).decider;
-    const rules = { intent: "policy" as const, policy: { rules: [{ effect: "deny" as const, act: "spend.money" }] } };
-    expect(await new DecisionDrafter(policy, nextDrafter(rules).next).draft("block all spending", ctx([]))).toEqual(rules);
-    const missed = await new DecisionDrafter(policy, nextDrafter({ intent: "grant", grant: {} }).next).draft("block all spending", ctx([]));
-    expect(missed).toEqual(rules);
+  it("reads a rule from the words, and asks the next drafter only when they don't give one", async () => {
+    const decider = says({ intent: { choice: "policy", p: 0.9 } }).decider;
+    const plain = nextDrafter({ intent: "grant", grant: {} });
+    expect(await new DecisionDrafter(decider, plain.next).draft("block all spending", ctx([]))).toEqual({ intent: "policy", policy: { rules: [{ effect: "deny", act: "spend.money" }] } });
+    expect(plain.calls).toEqual([]);
+    const rules: Draft = { intent: "policy", policy: { rules: [{ effect: "ask", act: "site.deploy" }] } };
+    const vague = "from now on be careful with the website";
+    expect(await new DecisionDrafter(decider, nextDrafter(rules).next).draft(vague, ctx([]))).toEqual(rules);
+    expect(await new DecisionDrafter(decider, plain.next).draft(vague, ctx([]))).toEqual({ intent: "policy", policy: { rules: [] } });
+  });
+
+  it("answers small talk without another drafter", async () => {
+    const { next, calls } = nextDrafter({ intent: "grant", grant: {} });
+    expect(await new DecisionDrafter(says({ intent: { choice: "other", p: 0.9 } }).decider, next).draft("thanks!", ctx([MERGE]))).toMatchObject({ intent: "other" });
+    expect(calls).toEqual([]);
   });
 
   it("a wrong answer can't widen anything", async () => {

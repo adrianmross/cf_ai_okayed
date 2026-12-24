@@ -39,7 +39,7 @@ describe("WorkersAIDecider", () => {
   it("asks Clef on the binding, through the AI Gateway when there is one", async () => {
     const { ai, calls } = fake(async () => ({ answers }));
     expect(await new WorkersAIDecider(ai, undefined, "gw").choose("hi", q)).toEqual({ intent: { choice: "a", p: 0.9 } });
-    expect(calls[0]).toEqual(["@cf/cloudflare/clef-flash", { model: "clef-flash", state: "hi", questions: { intent: { type: "choice", ...q.intent } } }, { gateway: { id: "gw" } }]);
+    expect(calls[0]).toEqual(["@cf/cloudflare/clef-2", { model: "clef-2", state: "hi", questions: { intent: { type: "choice", ...q.intent } } }, { gateway: { id: "gw" } }]);
   });
 
   it("asks Jev by its own id, and gives up on a slow reply", async () => {
@@ -51,7 +51,7 @@ describe("WorkersAIDecider", () => {
 
   it("is what DECISION_PROVIDER=cloudflare picks, and off without the binding", () => {
     const h = new HeuristicDrafter();
-    expect(withWorkerDecisions(h, { AI: fake(async () => ({})).ai, DECISION_PROVIDER: "cloudflare" }).name).toBe("cloudflare/clef-flash (then: heuristic)");
+    expect(withWorkerDecisions(h, { AI: fake(async () => ({})).ai, DECISION_PROVIDER: "cloudflare" }).name).toBe("cloudflare/clef-2 (then: heuristic)");
     expect(withWorkerDecisions(h, { DECISION_PROVIDER: "cloudflare" })).toBe(h);
     expect(withWorkerDecisions(h, { DECISION_PROVIDER: "vercel" }).name).toBe("typesafe-ai/jev (then: heuristic)");
     expect(withWorkerDecisions(h, {})).toBe(h);

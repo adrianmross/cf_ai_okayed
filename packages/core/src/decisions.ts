@@ -1,4 +1,4 @@
-import { HeuristicDrafter, policyRules } from "./heuristic.ts";
+import { HELP, HeuristicDrafter, policyRules } from "./heuristic.ts";
 import type { Draft, DraftContext, Drafter } from "./ports.ts";
 
 /**
@@ -129,9 +129,8 @@ export interface DecisionDrafterOptions {
 }
 
 /**
- * Asks a decision model the bounded questions and leaves the rest to `next`: the wording of a rule, explanations, and
- * any message the model isn't sure about or fails on. A one-off okay needs no more than the intent and the request,
- * because the engine reads targets, durations, counts and conditions from the words themselves.
+ * Asks a decision model the bounded questions, then reads the rest from the words, as the engine does. That leaves
+ * `next` the explanations, a rule the words alone don't give, and any message the model isn't sure about or fails on.
  */
 export class DecisionDrafter implements Drafter {
   readonly name: string;
@@ -171,9 +170,12 @@ export class DecisionDrafter implements Drafter {
       const picked = i ? pending[Number(i[1]) - 1] : undefined;
       return { intent: "grant", grant: picked ? { request: picked.id } : {} };
     }
+    if (intent.choice === "other") return { intent: "other", reply: HELP };
+    // Most rules read straight from the words; the next drafter gets the ones that don't.
+    const rules = policyRules(utterance, ctx.targets);
+    if (rules.length) return { intent: "policy", policy: { rules } };
     const d = await this.next.draft(utterance, ctx);
-    if (intent.choice === "policy") return d.intent === "policy" ? d : { intent: "policy", policy: { rules: policyRules(utterance, ctx.targets) } };
-    return d.intent === "other" ? d : { intent: "other", reply: "I can approve things or set rules. What should I do?" };
+    return d.intent === "policy" ? d : { intent: "policy", policy: { rules } };
   }
 
   explain(facts: string): Promise<string | null> {

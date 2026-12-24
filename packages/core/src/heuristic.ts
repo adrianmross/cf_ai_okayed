@@ -5,6 +5,9 @@ const POLICY_WORDS = /\b(?:auto[- ]?approve|always|never|ask me|from now on|don'
 /** Standing-authority phrasing: "let assistant merge anything …", "whenever …", "up to 30 merges", "for 2 weeks". */
 const STANDING_WORDS = /\b(?:let|allow) \w+ \w+ (?:anything|any|all|every)\b|\bwhenever\b|\bup to \d+ \w+|\bfor (?:\d+|a|one|two) (?:days?|weeks?)\b/i;
 
+/** The reply to a message that is neither an okay nor a rule. */
+export const HELP = "I turn okays into narrow grants. Say what to approve (\"I approve merging #182\") or set a rule (\"ask me before anything that spends money\").";
+
 /** The rules a sentence states, read with the engine's own anchors. */
 export function policyRules(utterance: string, targets: Targets): PolicyProposalJSON["rules"] {
   const rules: PolicyProposalJSON["rules"] = [];
@@ -33,7 +36,7 @@ export class HeuristicDrafter implements Drafter {
       if (rules.length) return { intent: "policy", policy: { rules } };
     }
     if (/\?\s*$/.test(utterance) && !/\b(?:can you|could you|please)\b/i.test(utterance)) {
-      return { intent: "other", reply: "I turn okays into narrow grants. Say what to approve (\"I approve merging #182\") or set a rule (\"ask me before anything that spends money\")." };
+      return { intent: "other", reply: HELP };
     }
     return { intent: "grant", grant: {} };
   }

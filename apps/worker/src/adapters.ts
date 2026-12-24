@@ -87,13 +87,13 @@ export class WorkersAIDrafter implements Drafter {
   }
 }
 
-/** A decision model on the Workers AI binding, so it needs no key: Cloudflare's own Clef by default. */
+/** A decision model on the Workers AI binding, so it needs no key: Cloudflare's own Clef 2 by default. */
 export class WorkersAIDecider implements Decider {
   readonly name: string;
   private readonly options: AiOptions | undefined;
   constructor(
     private ai: Ai,
-    private model = "@cf/cloudflare/clef-flash",
+    private model = "@cf/cloudflare/clef-2",
     gateway?: string,
     private timeoutMs = 3000,
   ) {
