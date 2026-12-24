@@ -245,7 +245,7 @@ The engine already answers the last two deterministically, or asks. A model only
 counts the intent (the bounded choice) on its own, and the outcome, which is what the engine ends up doing with the
 draft: the right grant, the right rule, a question, or nothing. A weak model can't widen anything, so it shows up as
 needless questions and missed meaning. The heuristic runs on every test run and guards a baseline.
-`pnpm eval:interpret` scores the deployed model beside it, and `EVAL_MODELS` adds other Workers AI models, OpenAI, or
+`pnpm eval:interpret` scores Llama 3.3 beside it, without the decision model, and `EVAL_MODELS` adds other Workers AI models, OpenAI, or
 any OpenAI-compatible endpoint ([how to run it](rules.md#interpreting-people)).
 
 Decision models fit the bounded part. `DecisionDrafter` asks one, in a single call, the first two questions:

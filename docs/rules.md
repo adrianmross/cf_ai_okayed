@@ -47,15 +47,17 @@ built and tested end to end. No app ships with it yet.
 ## Interpreting people
 
 The model only drafts, so it never decides, but a better reader asks fewer needless questions. `packages/core`
-drafts with Workers AI (Llama 3.3 by default), or any OpenAI-compatible endpoint (`DRAFTER=openai-compatible`), and
-falls back to the model-free heuristic. Twenty eval cases, from plain okays to prompt injections, are scored by what
+first asks a decision model what kind of message it is (Clef 2 on the Worker), then drafts what that leaves with Llama
+3.3 on Workers AI, or any OpenAI-compatible endpoint (`DRAFTER=openai-compatible`), and falls back to the model-free
+heuristic. Twenty eval cases, from plain okays to prompt injections, are scored by what
 the engine ends up doing with each draft:
 
 ```bash
 pnpm --filter @okayed/core test interpret                     # the heuristic: 18/20 intent, 17/20 outcome
 ```
 
-Llama 3.3 on its own reads people worse than the heuristic it falls back to. Three runs on Workers AI, 24 December 2026:
+Llama 3.3 on its own reads people worse than the heuristic it falls back to, which is why a decision model now goes
+first ([scores below](#decision-models)). Three runs on Workers AI, 24 December 2026:
 
 | Drafter | Intent | Outcome | Typical reply |
 |---|---|---|---|
@@ -67,8 +69,8 @@ It handles okays as well as the heuristic does, and misses all six standing rule
 called the message a grant, so the rule was dropped. Every miss ended in a question, a refusal or a proposed rule for
 the person to check, never in a broader grant.
 
-To repeat it, log in to Cloudflare in your own terminal and run the eval. It calls the deployed model through the
-Worker's own drafter, and no token has to be copied anywhere:
+To repeat it, log in to Cloudflare in your own terminal and run the eval. It calls Llama through the
+Worker's own drafter, without the decision model, and no token has to be copied anywhere:
 
 ```bash
 pnpm install
@@ -91,6 +93,8 @@ Each run is reported on its own, because a model's answers can vary even at temp
 draft misses both columns, although in the app the heuristic would answer instead. If a call fails (no login, a rate
 limit, the network), the model gets no score rather than a low one, and the command exits with an error. `EVAL_RAW=1`
 prints each Workers AI reply word for word.
+
+### Decision models
 
 Part of the work is a bounded choice (is this an okay, a rule or a question; which pending request; which site), and
 the intent column scores it on its own. Decision models fit that part: they answer closed questions with a
@@ -122,6 +126,6 @@ The Worker uses `cloudflare` unless you change it. On the twenty cases (December
 | Decision 1.0 Sol (2B, on a CPU), then the heuristic | 16 | 1.8 s |
 | Llama 3.3 alone | 11, 11, 11 | 1.5 s |
 
-Llama 3.3 calls most standing rules one-off okays. Twenty cases is a small set, so a difference of one means little.
+Twenty cases is a small set, so a difference of one means little.
 OpenAI's, TypeSafe's and Google's models haven't been scored.
 See [`design.md`](design.md#interpreting-people).
