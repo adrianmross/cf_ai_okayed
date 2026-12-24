@@ -65,7 +65,7 @@ describe("okayed MCP tools", () => {
 
   it("tells the agent to wait, then not to act on a refusal", async () => {
     const { call } = await connect(fakeClient([{ request: "r_2", status: "pending" }, { request: "r_2", status: "denied", reason: "You declined." }]));
-    expect((await call("okayed_request", { action: "site.deploy", resources: ["site:openmeadow.org/production"], why: "ship" })).text).toMatch(/Waiting .* don't act/);
+    expect((await call("okayed_request", { action: "site.deploy", resources: ["site:example.com/production"], why: "ship" })).text).toMatch(/Waiting .* don't act/);
     expect((await call("okayed_status", { request_id: "r_2" })).text).toBe("Refused (request r_2): You declined. Don't do it.");
   });
 

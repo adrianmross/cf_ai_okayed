@@ -70,7 +70,7 @@ describe("narrowGrant: adversarial drafts", () => {
   });
 
   it("refuses a sideways action", () => {
-    const r = grant(run("I approve merging #182", { act: "site.deploy", res: ["site:openmeadow.org/production"] }));
+    const r = grant(run("I approve merging #182", { act: "site.deploy", res: ["site:example.com/production"] }));
     expect(r.draft.act).toBe("github.pr.merge");
     expect(r.beyond.map((b) => b.field)).toEqual(["act", "res"]);
   });
@@ -106,11 +106,11 @@ describe("narrowGrant: adversarial drafts", () => {
   });
 
   it("ignores a request id the words don't point at", () => {
-    const r = run("deploy openmeadow to staging", { request: "r_merge" }, { requests: [mergeReq, deployReq] });
+    const r = run("deploy example to staging", { request: "r_merge" }, { requests: [mergeReq, deployReq] });
     expect(r.kind).toBe("grant");
     if (r.kind === "grant") {
       expect(r.draft.act).toBe("site.deploy");
-      expect(r.draft.res).toEqual(["site:openmeadow.org/staging"]);
+      expect(r.draft.res).toEqual(["site:example.com/staging"]);
       expect(r.beyond[0]).toMatchObject({ field: "request" });
     }
   });
@@ -129,7 +129,7 @@ describe("narrowGrant: words that say no", () => {
   });
 
   it("refuses a production deploy when they said not production", () => {
-    const r = run("deploy openmeadow but not to production", {}, { requests: [deployReq] });
+    const r = run("deploy example but not to production", {}, { requests: [deployReq] });
     expect(r.kind).not.toBe("grant");
   });
 
@@ -154,7 +154,7 @@ describe("narrowGrant: ambiguity is a question", () => {
   it("asks which site", () => {
     const t = { ...targets, sites: [...targets.sites, { host: "buzz.dev", envs: ["production"] }] };
     const r = run("go ahead and deploy the website", {}, { requests: [], targets: t });
-    expect(r).toMatchObject({ kind: "question", question: "Which site?", options: ["openmeadow.org", "buzz.dev"] });
+    expect(r).toMatchObject({ kind: "question", question: "Which site?", options: ["example.com", "buzz.dev"] });
   });
 
   it("asks which environment", () => {
@@ -167,12 +167,12 @@ describe("narrowGrant: ambiguity is a question", () => {
   });
 
   it("asks which agent when there are several", () => {
-    const r = run("deploy openmeadow to staging", {}, { requests: [], targets: { ...targets, agents: ["agent:assistant", "agent:buzz"] } });
+    const r = run("deploy example to staging", {}, { requests: [], targets: { ...targets, agents: ["agent:assistant", "agent:buzz"] } });
     expect(r).toMatchObject({ kind: "question", question: "Which agent is this for?" });
   });
 
   it("asks before splitting two actions into one grant", () => {
-    expect(run("merge #182 and deploy openmeadow to staging", {}, { requests: [] })).toMatchObject({ kind: "question" });
+    expect(run("merge #182 and deploy example to staging", {}, { requests: [] })).toMatchObject({ kind: "question" });
   });
 });
 
@@ -189,12 +189,12 @@ describe("narrowGrant: pre-approvals bound from words", () => {
   });
 
   it("binds a deploy to the named site and environment", () => {
-    const r = grant(run("ship openmeadow.org to staging for 10 minutes", {}, { requests: [] }));
-    expect(r.draft).toMatchObject({ act: "site.deploy", res: ["site:openmeadow.org/staging"], risk: "medium", exp: NOW + 600 });
+    const r = grant(run("ship example.com to staging for 10 minutes", {}, { requests: [] }));
+    expect(r.draft).toMatchObject({ act: "site.deploy", res: ["site:example.com/staging"], risk: "medium", exp: NOW + 600 });
   });
 
   it("production deploys are high risk", () => {
-    expect(grant(run("deploy openmeadow to prod", {}, { requests: [] })).draft.risk).toBe("high");
+    expect(grant(run("deploy example to prod", {}, { requests: [] })).draft.risk).toBe("high");
   });
 
   it("won't invent an amount of money", () => {
@@ -205,13 +205,13 @@ describe("narrowGrant: pre-approvals bound from words", () => {
 describe("narrowGrant: policy", () => {
   it("drops what a layer denies and names the layer", () => {
     const p: Policy = { layers: [{ name: "you", default: "ask", rules: [{ id: "d", effect: "deny", act: "site.deploy", res: "site:*/production" }] }] };
-    const r = run("deploy openmeadow", {}, { requests: [deployReq], policy: p });
+    const r = run("deploy example", {}, { requests: [deployReq], policy: p });
     expect(r).toMatchObject({ kind: "refuse", reason: expect.stringMatching(/^Refused by you/) });
   });
 
   it("applies policy caps", () => {
     const p: Policy = { layers: [{ name: "you", default: "ask", rules: [{ id: "c", effect: "ask", act: "site.deploy", maxTtl: 120 }] }] };
-    const r = grant(run("deploy openmeadow to staging for an hour", {}, { requests: [], policy: p }));
+    const r = grant(run("deploy example to staging for an hour", {}, { requests: [], policy: p }));
     expect(r.draft.exp - r.draft.nbf).toBe(120);
     expect(r.beyond[0]).toMatchObject({ field: "ttl", why: expect.stringMatching(/rule caps/) });
   });

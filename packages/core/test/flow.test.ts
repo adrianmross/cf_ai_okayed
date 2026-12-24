@@ -203,7 +203,7 @@ describe("chat", () => {
   });
 
   it("asks instead of guessing", async () => {
-    await t.svc.setTargets({ sites: [{ host: "openmeadow.org", envs: ["production", "staging"] }, { host: "buzz.dev", envs: ["production"] }] });
+    await t.svc.setTargets({ sites: [{ host: "example.com", envs: ["production", "staging"] }, { host: "buzz.dev", envs: ["production"] }] });
     const card = await t.svc.chat("go ahead and deploy the website");
     expect(card).toMatchObject({ kind: "question", question: "Which site?" });
   });

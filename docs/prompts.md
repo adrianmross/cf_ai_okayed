@@ -4,10 +4,9 @@ okayed's design is mine: the problem, the grant format, the layered engine, and 
 a deterministic engine decides. Several ideas, like hold-and-slide to choose how long an approval lasts, come from my
 earlier work on unreleased projects (shown as [redacted]).
 
-I built it with an AI coding assistant (Claude Code), which the Cloudflare assignment encourages and asks to see. These
-are the prompts, lightly edited. Each is followed by the commits that came of it. Along the way I made the product and
+I built it with an AI coding assistant (Claude Code), and this is how: the prompts, lightly edited. Each is followed by the commits that came of it. Along the way I made the product and
 design calls, used each build as it shipped, and reviewed the work before merging it. The prompts okayed itself sends
-to Llama 3.3 are in [`packages/core/src/prompts.ts`](packages/core/src/prompts.ts).
+to Llama 3.3 are in [`packages/core/src/prompts.ts`](../packages/core/src/prompts.ts).
 
 ## 1. The problem and the ground rules
 

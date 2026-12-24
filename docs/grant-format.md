@@ -87,7 +87,7 @@ matches one path segment and `**` matches the rest.
 |---|---|---|
 | GitHub repository | `github:<owner>/<repo>` | `github:adrianmross/okayed` |
 | GitHub pull request at a commit | `github:<owner>/<repo>/pull/<n>@<sha40>` | `github:adrianmross/okayed/pull/182@3f9a…` |
-| Site environment | `site:<host>/<env>` | `site:openmeadow.org/production` |
+| Site environment | `site:<host>/<env>` | `site:example.com/production` |
 | Money | `money:<account>/<currency>/<max>` | `money:card-1/USD/20` |
 
 Capability packs add resource types as templates, such as `slack:{workspace}/{channel}`,

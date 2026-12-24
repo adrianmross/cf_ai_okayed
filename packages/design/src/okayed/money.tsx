@@ -11,7 +11,7 @@ export interface MoneyCardProps {
   head: ReactNode;
   /** "$12.00" */
   amount: string;
-  /** What it's for: "openmeadow.dev, for a year". */
+  /** What it's for: "example.org, for a year". */
   what: ReactNode;
   /** How it would be paid: "Demo card ···· 4242". */
   method?: string;

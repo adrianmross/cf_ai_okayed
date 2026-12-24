@@ -6,7 +6,7 @@ describe("resources", () => {
   it("parses and canonicalizes exact forms", () => {
     expect(parseRes("github:AdrianMRoss/Okayed")).toEqual({ kind: "github.repo", owner: "adrianmross", repo: "okayed" });
     expect(canonRes(`github:a/b/pull/12@${SHA.toUpperCase()}`)).toBe(`github:a/b/pull/12@${SHA}`);
-    expect(parseRes("site:openmeadow.org/production")).toEqual({ kind: "site", host: "openmeadow.org", env: "production" });
+    expect(parseRes("site:example.com/production")).toEqual({ kind: "site", host: "example.com", env: "production" });
     expect(parseRes("money:card-1/USD/20")).toEqual({ kind: "money", account: "card-1", currency: "USD", max: 20 });
   });
 
@@ -24,7 +24,7 @@ describe("resources", () => {
     expect(matchRes("github:adrianmross/**", "github:adrianmrossx/okayed")).toBe(false);
     expect(matchRes("github:adrianmross/matrix/**", "github:adrianmross/matrix")).toBe(true);
     expect(matchRes("github:adrianmross/matrix/**", "github:adrianmross/matrixx")).toBe(false);
-    expect(matchRes("site:*/staging", "site:openmeadow.org/production")).toBe(false);
+    expect(matchRes("site:*/staging", "site:example.com/production")).toBe(false);
     expect(matchRes(undefined, "anything-at-all")).toBe(true);
   });
 

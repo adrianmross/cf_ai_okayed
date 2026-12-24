@@ -327,7 +327,7 @@ export function tryIt(r: Rule, rules: Rule[], budgets: SharedBudget[], now: numb
     "github.read": [`github:${repoFromRule}`, `read ${repoFromRule}`],
     "github.pr.comment": [`github:${repoFromRule}/pull/1`, `comment on PR #1 in ${repoFromRule}`],
     "github.pr.merge": [`github:${repoFromRule}/pull/1@${"a".repeat(40)}`, `merge PR #1 in ${repoFromRule}`],
-    "site.deploy": [`site:${site?.[1] ?? "openmeadow.org"}/${site?.[2] ?? "staging"}`, `deploy ${site?.[1] ?? "openmeadow.org"} to ${site?.[2] ?? "staging"}`],
+    "site.deploy": [`site:${site?.[1] ?? "example.com"}/${site?.[2] ?? "staging"}`, `deploy ${site?.[1] ?? "example.com"} to ${site?.[2] ?? "staging"}`],
     "spend.money": ["money:card-1/USD/20", "spend $20"],
   };
   const s = sample[act];

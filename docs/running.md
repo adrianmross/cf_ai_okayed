@@ -4,7 +4,7 @@ Locally with no Cloudflare login, as an agent would use it, and deployed to Clou
 
 ## Run it locally
 
-Requires Node 22 and pnpm 10. With [devenv](https://devenv.sh), `direnv allow` (or `devenv shell`) pins both. The
+Requires Node 22.18 or later and pnpm 10. With [devenv](https://devenv.sh), `direnv allow` (or `devenv shell`) pins both. The
 secrets are declared in `secretspec.toml`, so with [secretspec](https://secretspec.dev) they can stay in your own
 secret store instead of `.dev.vars`: `secretspec check` asks for any that are missing, then `dev-local`, `dev-worker`
 and `deploy-worker` run with only the declared secrets.

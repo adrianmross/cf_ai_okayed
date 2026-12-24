@@ -79,14 +79,14 @@ try {
   await page.waitForSelector("text=/^Merged PR #182 into adrianmross\\/okayed/", { timeout: 20000 });
   check(await page.isVisible("text=by your rules"), "a checked merge is allowed by the default rules: one line, and a one-line reply");
 
-  await say("Deploy openmeadow to production");
+  await say("Deploy example to production");
   const allow = await latestTrack("Allow once");
   check(await page.isVisible("text=High risk") && await page.isVisible("text=/Allow Assistant to deploy/"), "a production deploy asks, with a high-risk approval card in plain words");
   await drag(await allow.boundingBox(), true);
-  await page.waitForSelector("text=Deployed openmeadow.org to production.", { timeout: 30000 });
+  await page.waitForSelector("text=Deployed example.com to production.", { timeout: 30000 });
   check(await page.isVisible("text=with Face ID"), "swiping allows it with Face ID (a passkey bound to the request), and the assistant carries on");
 
-  await say("Buy openmeadow.dev for $12");
+  await say("Buy example.org for $12");
   await latestTrack("Pay $12.00");
   await page.getByRole("button", { name: "Not now" }).last().click();
   await page.waitForTimeout(300);
@@ -94,10 +94,10 @@ try {
   await page.waitForSelector("text=/Okay, I won't/", { timeout: 20000 });
   check(true, "a purchase asks with a money card; Not now, then a swipe left, stops it, and the assistant says so");
 
-  await say("Deploy openmeadow to production");
+  await say("Deploy example to production");
   await holdAndSwipe("Always", "forever", await latestTrack("Allow once"), true);
   await page.waitForSelector("text=Rule added: allowed from now on.", { timeout: 10000 });
-  await page.waitForFunction(() => document.body.innerText.split("Deployed openmeadow.org to production.").length > 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.body.innerText.split("Deployed example.com to production.").length > 2, null, { timeout: 30000 });
   check(true, "holding Always, resting on ∞ and swiping makes a rule and allows this one with one Face ID");
 
   await say("Deploy buzz.dev to production");
