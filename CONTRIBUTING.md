@@ -14,7 +14,7 @@ pnpm typecheck
 pnpm build
 ```
 
-To run the end-to-end checks, start the local Worker as the [quick start](README.md#quick-start) shows, then:
+To run the end-to-end checks, start the local Worker as the [README](README.md#run-it) shows, then:
 
 ```bash
 pnpm exec playwright install chromium   # once
