@@ -26,8 +26,8 @@ import {
   type Snapshot,
 } from "@okayed/core";
 import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCredential, githubMerge, prHead, slackPost, zoneScope } from "@okayed/connectors";
-import { parseRes, type Layer } from "@okayed/engine";
-import { readRichRequests } from "@okayed/interop";
+import { agentLimitName, parseRes, type Layer } from "@okayed/engine";
+import { accessLimit, readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
@@ -189,9 +189,12 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
     return this.svc.agentFor(token);
   }
 
-  /** Mints an agent for an OAuth client the person just allowed (the Connect screen). */
-  async mintAgent(name: string): Promise<{ id: string; token: string }> {
+  /** Mints an agent for an OAuth client the person just allowed (the Connect screen), limited to the scopes they allowed. */
+  async mintAgent(name: string, scopes: string[]): Promise<{ id: string; token: string }> {
     const out = await this.svc.addAgent(name);
+    // Set before anyone has the token, so the agent never acts without its limit.
+    const limit = accessLimit(scopes, out.id, agentLimitName(out.id));
+    if (limit) await this.svc.setCeiling(out.id, limit);
     await this.broadcastSnapshot();
     return out;
   }

@@ -62,6 +62,36 @@ await client.close();
 // The client is one of the person's agents now.
 const state = await (await fetch(`${BASE}/api/u/${userId}/state`, { headers: { authorization: `Bearer ${ownerToken}` } })).json();
 check(state.agents.some((a) => a.id === approved.agent), `the client shows up as agent ${approved.agent}`);
+
+// A second client, which the person lets read GitHub and nothing else (as turning the rest off on the Connect screen does).
+async function connectAs(name, asked, chosen) {
+  const { client_id } = await (await fetch(`${BASE}/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: name, redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" }) })).json();
+  const query = new URLSearchParams({ response_type: "code", client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "s2", ...(asked ? { scope: asked } : {}) });
+  const r = await fetch(`${BASE}/authorize?${query}`, { redirect: "manual" });
+  const at = new URL(r.headers.get("location"), BASE);
+  if (at.searchParams.get("error")) return { error: at.searchParams.get("error") };
+  const shown = new URLSearchParams(at.hash.replace(/^#connect\??/, ""));
+  const ok = await fetch(`${BASE}/authorize/approve`, { method: "POST", headers: { authorization: `Bearer ${ownerToken}`, "content-type": "application/json", cookie: r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") }, body: JSON.stringify({ h: shown.get("h"), user: userId, ...(chosen ? { scope: chosen } : {}) }) });
+  const code = new URL((await ok.json()).redirectTo).searchParams.get("code");
+  const form = (o) => fetch(`${BASE}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id, ...o }) }).then((x) => x.json());
+  return { shown, form, token: await form({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier }) };
+}
+const meta = await (await fetch(`${BASE}/.well-known/oauth-authorization-server`)).json();
+check(meta.scopes_supported?.includes("okayed") && meta.scopes_supported.includes("github.read"), "the authorization server lists okayed's scopes");
+const narrow = await connectAs("Reader", null, ["github.read"]);
+check(narrow.shown.get("scope") === "okayed" && narrow.token.scope === "github.read", "a client that names no scope can still be allowed only github.read");
+const reader = new Client({ name: "reader", version: "0" });
+await reader.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${narrow.token.access_token}` } } }));
+const may = await reader.callTool({ name: "okayed_request", arguments: { action: "github.read", resources: ["github:adrianmross/okayed"], why: "smoke test", wait_seconds: 5 } });
+check(/^Granted by standing policy/.test(may.content[0].text), "it can read GitHub");
+const mayNot = await reader.callTool({ name: "okayed_request", arguments: { action: "site.deploy", resources: ["site:openmeadow.org/staging"], why: "smoke test", wait_seconds: 5 } });
+check(/^Refused .*the access you gave reader/.test(mayNot.content[0].text), "a staging deploy the person's rules allow is refused to it");
+await reader.close();
+const two = await connectAs("Two", "github.read site.deploy");
+const less = await two.form({ grant_type: "refresh_token", refresh_token: two.token.refresh_token, scope: "github.read" });
+check(two.token.scope === "github.read site.deploy" && less.error === "invalid_scope", "a refresh can't get a token that claims less than its agent can do");
+check((await connectAs("Typo", "github.raed")).error === "invalid_scope", "a scope okayed doesn't know is refused, not read as full access");
+
 const unauth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
 check(unauth.status === 401, "/mcp refuses a request without a token");
 

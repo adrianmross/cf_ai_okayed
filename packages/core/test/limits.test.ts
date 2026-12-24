@@ -40,6 +40,16 @@ describe("limits from outside the person", () => {
     expect(snap.audit[0]!.text).toBe("Limits from your organization were removed.");
   });
 
+  it("on one agent go when it's removed, so another of the same name starts without them", async () => {
+    const { svc, ci } = await okayed();
+    await svc.setCeiling(ci, { name: "the access you gave ci", default: "abstain", rules: [{ id: "no", effect: "deny", act: "*", agent: ci }] });
+    const read = () => svc.submitRequest(ci, { act: "github.read", res: ["github:adrianmross/okayed"], why: "notes" });
+    expect(await read()).toMatchObject({ status: "denied", reason: expect.stringContaining("the access you gave ci") });
+    await svc.removeAgent(ci);
+    expect((await svc.addAgent("CI")).id).toBe(ci);
+    expect((await read()).status).toBe("approving");
+  });
+
   it("refuse a malformed layer", async () => {
     const { svc } = await okayed();
     await expect(svc.setCeiling("organization", { name: "", default: "maybe" as never, rules: [{ id: "x" } as never] })).rejects.toThrow(/needs a name; default must be/);
