@@ -27,7 +27,7 @@ export function RuleTile({ act, title, subtitle, effect, spent, className, ...pr
       )}
       {...props}
     >
-      <Artwork className="text-[color-mix(in_oklab,var(--tile-to)_84%,black)] [&>svg]:-right-[9%] [&>svg]:-bottom-[34%] [&>svg]:h-[132%] [&>svg]:w-auto [&>svg]:transition-[scale] [&>svg]:duration-500 [&>svg]:ease-smooth motion-safe:group-hover:[&>svg]:scale-105">
+      <Artwork className="text-[color-mix(in_oklab,var(--tile-to)_84%,black)] [&>svg]:-left-[11%] [&>svg]:-top-[23%] [&>svg]:h-[116%] [&>svg]:origin-top-left [&>svg]:w-auto [&>svg]:transition-[scale] [&>svg]:duration-500 [&>svg]:ease-smooth motion-safe:group-hover:[&>svg]:scale-105">
         <Icon strokeWidth={1.9} />
       </Artwork>
       <span className="flex items-start justify-end">

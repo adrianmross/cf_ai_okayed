@@ -197,9 +197,9 @@ It carries the seal when you approved it yourself.
 
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
-A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off by its
-edge, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit
-reached), a name and a one-line summary. The last tile in the grid is a dashed "+ New rule".
+A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
+left, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit reached), a name and a one-line
+summary. The last tile in the grid is a dashed "+ New rule".
 
 ### Rule editor — `RuleEditor`
 
