@@ -9,7 +9,7 @@ const OrgsView = lazy(() => import("./orgs").then((m) => ({ default: m.OrgsView 
 const ComponentsView = lazy(() => import("./components").then((m) => ({ default: m.ComponentsView })));
 
 // Served at /playground by the same Worker as the demo; in development the demo is on its own port.
-const WEB = (import.meta.env.VITE_WEB_URL as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:5173" : "../");
+const WEB = (import.meta.env.VITE_WEB_URL as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:5173/" : "../");
 type View = "ask" | "words" | "orgs" | "components";
 const VIEWS: View[] = ["ask", "words", "orgs", "components"];
 const read = (): View => VIEWS.find((v) => `#${v}` === location.hash) ?? "ask";
@@ -35,7 +35,7 @@ export function App() {
             <ToggleGroupItem value="orgs">Sign-in &amp; orgs</ToggleGroupItem>
             <ToggleGroupItem value="components">Components</ToggleGroupItem>
           </ToggleGroup>
-          <a href={WEB} className="ml-auto whitespace-nowrap md:ml-0 text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
+          <a href={`${WEB.replace(/\/$/, "")}/chat`} className="ml-auto whitespace-nowrap md:ml-0 text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
         </div>
       </header>
       <Suspense fallback={<Loading className="min-h-svh" />}>

@@ -125,7 +125,7 @@ export function SettingsView() {
               </ItemDescription>
             </ItemContent>
           </Item>
-          <a href="playground/#orgs" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
+          <a href="/playground/#orgs" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
             See how Okta, Entra, Google and OAuth plug in, and which key signs what<ChevronRightIcon className="size-4" />
           </a>
           <Collapsible className="group rounded-2xl border bg-card">
