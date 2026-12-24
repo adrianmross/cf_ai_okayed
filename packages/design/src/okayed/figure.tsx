@@ -1,5 +1,5 @@
 import type { Risk } from "@okayed/engine";
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "../lib/utils";
 import type { Mode } from "./swipe-model";
 
@@ -41,9 +41,11 @@ function along(points: Point[], u: number): Point {
   return points[0]!;
 }
 
-// The logo's check, on a circle of radius 1.
+// A check, on a circle of radius 1.
 const CHECK: Point[] = [[-0.42, 0.04], [-0.124, 0.336], [0.44, -0.296]];
 const ARM = 0.33;
+/** How much larger than its place in the logo a mark is drawn, on its own. */
+const GLYPH = 2;
 
 /** Where the angle `t` of a closed line lands once the line has become a check, a cross or an endless loop. */
 export function glyphPoint(glyph: Glyph, t: number): Point {
@@ -85,10 +87,10 @@ interface Look {
 
 const LOOKS: Record<Mood, Look> = {
   loading: { swell: 0.16, thorn: 0, tremble: 0, spin: 1.1, size: 0.9, alpha: 1, tone: "calm" },
-  low: { swell: 0.07, thorn: 0, tremble: 0, spin: 0.1, size: 0.92, alpha: 0.75, tone: "calm" },
-  medium: { swell: 0.13, thorn: 0, tremble: 0.004, spin: 0.2, size: 0.96, alpha: 0.9, tone: "calm" },
-  high: { swell: 0.22, thorn: 0.85, tremble: 0.014, spin: 0.42, size: 1, alpha: 1, tone: "danger" },
-  critical: { swell: 0.3, thorn: 1, tremble: 0.024, spin: 0.62, size: 1.04, alpha: 1, tone: "danger" },
+  low: { swell: 0.07, thorn: 0, tremble: 0, spin: 0.1, size: 0.96, alpha: 0.8, tone: "calm" },
+  medium: { swell: 0.11, thorn: 0, tremble: 0.003, spin: 0.18, size: 0.98, alpha: 0.85, tone: "calm" },
+  high: { swell: 0.15, thorn: 0.8, tremble: 0.008, spin: 0.32, size: 0.98, alpha: 0.85, tone: "danger" },
+  critical: { swell: 0.19, thorn: 1, tremble: 0.013, spin: 0.45, size: 1, alpha: 0.9, tone: "danger" },
   allowed: { swell: 0.1, thorn: 0, tremble: 0, spin: 0.06, size: 0.92, alpha: 1, tone: "allow", glyph: "check" },
   always: { swell: 0.1, thorn: 0, tremble: 0, spin: 0.06, size: 0.92, alpha: 1, tone: "allow", glyph: "forever" },
   denied: { swell: 0.02, thorn: 0, tremble: 0, spin: 0, size: 0.84, alpha: 0.9, tone: "quiet", glyph: "cross" },
@@ -131,7 +133,7 @@ export interface FigureProps {
   busy?: boolean;
   /** The mood it starts from, so that one which arrives already answered is seen to turn into its answer. */
   from?: Mood;
-  /** Keep the rosette when it's answered, and only take the answer's colour: for a ground with the answer elsewhere. */
+  /** Once answered, take the answer's colour and draw in, leaving the answer to a mark elsewhere. */
   plain?: boolean;
   /** One colour throughout, for a coloured ground: white on a money card. */
   ink?: Rgb;
@@ -145,7 +147,7 @@ export interface FigureProps {
 /**
  * The rosette, alive. It draws itself while something loads; asked about something, it's calm and blue at low risk and
  * turns red and thorned at high; it follows a swipe, easing toward the answer it's going for; and answered, its lines
- * run together into a check, a cross, or an endless loop for always. Decorative: say the same in words beside it.
+ * run together into a check, a cross, or an endless loop for always, and nothing else is left. Decorative: say the same in words beside it.
  * It rests while off screen, and under reduced motion it holds still and changes at once.
  */
 export function Figure({ className, ...props }: FigureProps) {
@@ -193,8 +195,10 @@ export function Figure({ className, ...props }: FigureProps) {
       at.thorn = near(at.thorn, look.thorn * (1 - yes) * (1 - no), 9);
       at.tremble = near(at.tremble, look.tremble * (1 - yes) * (1 - no), 9);
       at.spin = near(at.spin, look.spin * (1 - no) + yes * 0.9 + (p.busy ? 1.6 : 0), 5);
-      at.size = near(at.size, look.size * (1 - 0.22 * no + 0.03 * yes), 7);
-      at.alpha = near(at.alpha, look.alpha, 5);
+      // A ground that's been answered draws in and goes, as the mark it becomes arrives.
+      const gone = !!p.plain && !asking && mood !== "loading";
+      at.size = near(at.size, look.size * (1 - 0.18 * no + 0.03 * yes) * (gone ? 0.55 : 1), gone ? 2.6 : 7);
+      at.alpha = near(at.alpha, gone ? 0 : look.alpha, gone ? 3.2 : 5);
       at.pulse = near(at.pulse, 0, 3.4);
 
       const answered = !!look.glyph && !p.plain;
@@ -227,7 +231,7 @@ export function Figure({ className, ...props }: FigureProps) {
       ctx.clearRect(0, 0, w, h);
       if (!w || !h || at.r <= 0) return;
       const n = p.lines ?? 14;
-      const points = at.r > 90 ? 288 : 192;
+      const points = at.r > 160 ? 540 : at.r > 90 ? 360 : 192;
       const r = at.r * at.size * (1 + at.pulse * 0.1);
       const [red, green, blue] = at.rgb;
       ctx.strokeStyle = `rgb(${red} ${green} ${blue})`;
@@ -242,15 +246,15 @@ export function Figure({ className, ...props }: FigureProps) {
           const base = mix(0.62, 1, share) * (1 - breath * 0.16 * (1 - share)) * r;
           const phase = weave * share * Math.PI;
           const spun = weave * turn * 0.5;
-          // One weave becomes the answer, line after line; the other stays as its ring.
+          // One weave becomes the answer, line after line; the other goes.
           const f = weave > 0 ? smooth(at.form * 1.5 - share * 0.5) : 0;
           const swell = weave < 0 ? mix(at.swell, 0.1, at.form) : at.swell;
           const reveal = born < 1.3 && !still.matches ? smooth((born * 1.5 - share * 0.6) / 0.9) : 1;
-          const ringed = weave < 0 ? mix(1, 0.75, at.form) : 1;
+          const ringed = weave < 0 && !p.plain ? 1 - smooth(at.form * 1.3) : 1;
           const alpha = clamp(at.alpha * fade * ringed * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f));
           if (alpha < 0.01 || reveal <= 0) continue;
           ctx.globalAlpha = alpha;
-          ctx.lineWidth = mix(at.r > 90 ? 0.7 : 0.9, r * 0.21, f ** 3);
+          ctx.lineWidth = mix(at.r > 90 ? 0.7 : 0.9, r * GLYPH * 0.2, f ** 3);
           ctx.beginPath();
           const last = Math.round(points * reveal);
           for (let k = 0; k <= last; k++) {
@@ -261,8 +265,8 @@ export function Figure({ className, ...props }: FigureProps) {
             let y = rad * Math.sin(a);
             if (f > 0) {
               const [gx, gy] = glyphPoint(glyph, t);
-              x = mix(x, gx * r, f);
-              y = mix(y, gy * r, f);
+              x = mix(x, gx * r * GLYPH, f);
+              y = mix(y, gy * r * GLYPH, f);
             }
             if (k) ctx.lineTo(at.x + x, at.y + y);
             else ctx.moveTo(at.x + x, at.y + y);
@@ -331,6 +335,26 @@ export function Figure({ className, ...props }: FigureProps) {
   }, [props.mood, props.busy]);
 
   return <canvas ref={canvas} aria-hidden="true" className={cn("pointer-events-none", className)} />;
+}
+
+export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | "ink"> {
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * Something that asks, with the figure behind it and only behind it: its petals or thorns show faintly past the edges.
+ * Once it's answered they draw in under it and are gone.
+ */
+export function Aura({ children, className, ...figure }: AuraProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const place = useCallback((w: number, h: number) => ({ x: w / 2, y: h / 2, r: (box.current?.offsetWidth ?? w) * 0.61 }), []);
+  return (
+    <div ref={box} className={cn("relative isolate w-full", className)}>
+      <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 dark:opacity-45" />
+      {children}
+    </div>
+  );
 }
 
 /** What shows while something loads: the rosette, drawing itself and breathing. */

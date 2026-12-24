@@ -87,7 +87,7 @@
       "name": "figure",
       "type": "registry:component",
       "title": "Living rosette",
-      "description": "okayed's figure, alive: it draws itself while something loads, turns red and thorned at high risk, follows a swipe, and becomes a check, a cross or an endless loop once answered. Plus the okayed mark.",
+      "description": "The rosette behind a card, alive: it draws itself while something loads, turns red and thorned at high risk, follows a swipe, and becomes a check, a cross or an endless loop once answered. Plus the okayed mark.",
       "registryDependencies": [
         "okayed-theme",
         "okayed-engine",
@@ -152,7 +152,7 @@
       "name": "approval-card",
       "type": "registry:component",
       "title": "Approval card",
-      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card red, and the figure in its corner becomes the answer. A payment is a money card.",
+      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card and the figure behind it red. A payment is a money card.",
       "dependencies": [
         "lucide-react"
       ],
