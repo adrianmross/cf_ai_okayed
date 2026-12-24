@@ -1,4 +1,5 @@
 import { canonRes } from "./resource.ts";
+import { conditionHolds, requestFacts, whyNot, type Facts } from "./conditions.ts";
 import type { Condition, Risk, Unix } from "./types.ts";
 
 /** The parts of a grant a use is checked against. */
@@ -31,9 +32,6 @@ export interface UseState {
   issuedAt: Unix;
 }
 
-/** Facts a verifier looked up for conditions, e.g. `{ "checks.pass": true }`. Missing means unknown. */
-export type Facts = Partial<Record<string, boolean>>;
-
 export type UseCode =
   | "bad_version"
   | "not_yet"
@@ -63,15 +61,13 @@ export function checkUse(g: GrantBody, use: Use, state: UseState, facts: Facts =
   const res = canonRes(use.res);
   if (!res || !g.res.includes(res)) return no("wrong_resource", `the grant does not cover ${use.res}`);
   for (const c of g.when) {
-    if (c.c === "before") {
-      if (typeof c.v !== "number" || use.now >= c.v) return no("condition_failed", "past the grant's cut-off time");
-    } else if (c.c === "checks.pass") {
-      const f = facts["checks.pass"];
-      if (f === undefined) return no("condition_unknown", "could not confirm the checks passed");
-      if (!f) return no("condition_failed", "the checks have not passed");
-    } else {
-      return no("condition_unknown", `unknown condition ${c.c}`);
-    }
+    const known = { ...facts, ...requestFacts(g.res) };
+    const holds = conditionHolds(c, known, use.now);
+    if (holds === true) continue;
+    if (c.c === "before") return no("condition_failed", "past the grant's cut-off time");
+    if (c.c === "checks.pass") return holds === false ? no("condition_failed", "the checks have not passed") : no("condition_unknown", "could not confirm the checks passed");
+    if (c.c !== "if") return no("condition_unknown", `unknown condition ${c.c}`);
+    return no(holds === false ? "condition_failed" : "condition_unknown", whyNot(c, known, use.now));
   }
   if (state.revoked) return no("revoked", "the grant was revoked");
   if (state.stoppedAt !== undefined && state.stoppedAt >= state.issuedAt) return no("stopped", "an emergency stop revoked every grant");

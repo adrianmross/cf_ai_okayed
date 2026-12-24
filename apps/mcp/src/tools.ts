@@ -17,7 +17,7 @@ function say(a: Answer): string {
   if (a.status === "granted" && a.grant) {
     const g = a.grant;
     const how = g.assurance.method === "policy" ? `by standing policy ${g.assurance.policy?.join(", ") || ""}`.trim() : `by the person (${g.assurance.method})`;
-    const only = g.when.length ? ` Only if: ${g.when.map((w) => w.c).join(", ")}.` : "";
+    const only = g.when.length ? ` Only if: ${g.when.map((w) => (w.c === "if" ? `${w.v}${w.tz ? ` (${w.tz} time)` : ""}` : w.c)).join(" and ")}.` : "";
     return `Granted ${how}: ${g.act} on ${g.res.join(", ")}, ${g.uses === 1 ? "once" : `${g.uses} uses`}, until ${new Date(g.exp * 1000).toISOString()}.${only} Request ${a.request}.`;
   }
   if (a.status === "pending") return `Waiting for the person to decide (request ${a.request}). Call okayed_status with this id to keep waiting; don't act until it is granted.`;

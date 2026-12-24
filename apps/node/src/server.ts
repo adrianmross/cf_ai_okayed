@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubMerge, slackPost, zoneScope } from "@okayed/connectors";
+import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubFacts, githubMerge, slackPost, zoneScope } from "@okayed/connectors";
 import {
   FallbackDrafter,
   HeuristicDrafter,
@@ -17,9 +17,11 @@ import {
   personOf,
   staticCredential,
   type Connector,
+  type FactSource,
   type PersonIssuer,
 } from "@okayed/core";
 import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
+import { outboundFetch } from "./outbound.ts";
 import { SqliteStore } from "./sqlite.ts";
 
 /**
@@ -43,6 +45,8 @@ export interface NodeOptions {
    * SCIM at /scim/v2 when `scimToken` is set (then removing someone there stops their okayed).
    */
   org?: { policy?: OrgPolicy; scimToken?: string; subject?: "externalId" | "userName" | "id" };
+  /** Looks up what rules' conditions ask about. GitHub's API by default, when there's a token for it. */
+  facts?: FactSource;
   env?: Record<string, string | undefined>;
 }
 
@@ -65,6 +69,9 @@ export function okayedServer(o: NodeOptions): Server {
   }
   if (env.SLACK_BOT_TOKEN && env.SLACK_WORKSPACE) connectors.push(slackPost({ workspace: env.SLACK_WORKSPACE, credential: staticCredential(env.SLACK_BOT_TOKEN) }));
 
+  const facts = o.facts ?? (env.GITHUB_TOKEN ? githubFacts({ credential: staticCredential(env.GITHUB_TOKEN) }) : null);
+  const outbound = outboundFetch(false);
+
   const person = (userId: string): OkayedService => {
     let svc = people.get(userId);
     if (!svc) {
@@ -78,6 +85,8 @@ export function okayedServer(o: NodeOptions): Server {
         drafter: o.model ? new FallbackDrafter(new OpenAICompatibleDrafter(o.model), heuristic) : heuristic,
         lifecycle,
         random: cryptoRandom,
+        fetch: outbound,
+        ...(facts ? { facts } : {}),
       });
       lifecycle.target = svc;
       people.set(userId, svc);

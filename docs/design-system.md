@@ -66,9 +66,10 @@ All colours are OKLCH tokens, redefined under `.dark`. Only the logo and the mon
 | `--ask` | Amber: asks you. |
 | `--deny` | Red: blocked, refused, taken back, high risk. |
 | `--danger` | Red to put white on, the same in both themes: a high-risk swipe, its badge, an armed Deny. |
-| `--tile-<family>-from/to` | Gradient pairs for action tiles: `read` slate, `comment` sky, `merge` violet, `deploy` teal, `spend` coral, `policy` cobalt, `any` grey. |
+| `--tile-<family>-from/to` | Gradient pairs for action tiles: `read` slate, `comment` sky, `merge` violet, `deploy` teal, `spend` coral, `policy` cobalt, `any` grey. `pink`, `amber` and `green` are only for rules with a look of their own. |
 
-Decision colours are semantic and never decorative. Tile colours mean only "what kind of action".
+Decision colours are semantic and never decorative. Tile colours mean "what kind of action", except on a rule
+whose owner picked its colour.
 
 ## Type
 
@@ -200,8 +201,9 @@ It carries the seal when you approved it yourself.
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
 A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
-left, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit reached), a name and a one-line
-summary. The last tile in the grid is a dashed "+ New rule".
+left, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit reached), a name and a short
+summary. `look` gives a rule its own colour and icon (`looks.ts` has the ten colours and the icon set, stored by name).
+The pill is always there, and a rule that blocks is always grey. The last tile in the grid is a dashed "+ New rule".
 
 ### Rule editor — `RuleEditor`
 
@@ -210,7 +212,11 @@ A sheet with a stack of `Step`s joined by short connectors, each reading as part
 > When **any agent** asks to **merge pull requests** in **adrianmross/okayed**, then **Allow** — only if
 > **checks pass** · **30 times** · **for 2 weeks**
 
-Below the steps are the plain-words rule and a live "Try it" from the same engine okayed runs. The editor takes
+"Only if" is `Conditions`: a list of rows made of tokens, or the same thing as a formula. Each row has a tick, a cross
+or a question mark for the example under "Try it". `condition-model.ts` turns a rule's conditions into rows and back.
+
+Below the steps are the plain-words rule, a live "Try it" from the same engine okayed runs, with the facts and the time
+yours to change, and `LookPicker` for the rule's name, colour and icon. The editor takes
 props and returns rules, so the web app saves to the server and the playground keeps them in memory. `title` and
 `saveLabel` let it say more, as "Always allow" does with "Add rule and allow".
 

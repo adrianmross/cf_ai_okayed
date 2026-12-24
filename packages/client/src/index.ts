@@ -20,7 +20,7 @@ export interface Grant {
   aud: string;
   exp: number;
   uses: number;
-  when: { c: string; v?: string | number }[];
+  when: { c: string; v?: string | number; tz?: string }[];
   assurance: { method: string; at: number; policy?: string[] };
 }
 

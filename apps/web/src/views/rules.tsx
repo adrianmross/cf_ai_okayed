@@ -1,10 +1,10 @@
 import type { Card } from "@okayed/core";
-import { ActionTile, Loading, NewRuleTile, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
+import { ActionTile, Loading, NewRuleTile, RuleEditor, RuleTile, VerdictPill, blankRule, tileText } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { YOU, describeBudget, ruleParts, type Rule, type SharedBudget } from "@okayed/engine";
+import { YOU, describeBudget, type Rule, type SharedBudget } from "@okayed/engine";
 import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, ScanFaceIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { useEditorWorld, useRules } from "../components/always-allow";
@@ -30,21 +30,8 @@ export function RulesView() {
         <Section title="Your rules" description="When no rule matches, okayed asks you.">
           <div className="okayed-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {rules.map((r) => {
-              const p = ruleParts(r, now, snap.usage);
-              const spent = !!r.budget && /^0 of/.test(p.budget ?? "");
-              const t = tileTitle(r);
-              const sub = [!t.usedWhere && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, p.horizon].filter(Boolean).join(" · ");
-              return (
-                <RuleTile
-                  key={r.id}
-                  act={r.act}
-                  effect={r.effect}
-                  spent={spent}
-                  title={t.title}
-                  subtitle={sub || (r.effect === "allow" ? "anywhere, any time" : r.effect === "ask" ? "always asks" : "always blocked")}
-                  onClick={() => setEditing({ rule: r, isNew: false })}
-                />
-              );
+              const t = tileText(r, now, snap.usage);
+              return <RuleTile key={r.id} act={r.act} effect={r.effect} look={r.look} spent={t.spent} title={t.title} subtitle={t.subtitle} onClick={() => setEditing({ rule: r, isNew: false })} />;
             })}
             <NewRuleTile onClick={() => setEditing({ rule: blankRule(), isNew: true })} />
           </div>

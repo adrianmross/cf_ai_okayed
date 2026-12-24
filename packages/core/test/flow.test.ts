@@ -20,7 +20,7 @@ function setup(drafter: Drafter = new HeuristicDrafter()) {
   const clock = new ManualClock(NOW);
   const lifecycle = new InlineLifecycle(clock);
   const signer = KeySigner.forUser("22".repeat(32), "u1");
-  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer, drafter, lifecycle, random: cryptoRandom });
+  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer, drafter, lifecycle, random: cryptoRandom, facts: async ({ names }) => (names.includes("checks.pass") ? { "checks.pass": true } : {}) });
   lifecycle.target = svc;
   return { svc, clock, lifecycle, signer };
 }

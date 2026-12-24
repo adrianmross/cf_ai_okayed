@@ -10,6 +10,7 @@ import {
   MemoryStore,
   OkayedService,
   cryptoRandom,
+  demoFacts,
   demoTools,
   scriptedModel,
   settle,
@@ -19,14 +20,13 @@ import {
 function setup() {
   const clock = new ManualClock(1_761_735_600);
   const lifecycle = new InlineLifecycle(clock);
-  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer: KeySigner.forUser("22".repeat(32), "u1"), drafter: new HeuristicDrafter(), lifecycle, random: cryptoRandom });
+  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer: KeySigner.forUser("22".repeat(32), "u1"), drafter: new HeuristicDrafter(), lifecycle, random: cryptoRandom, facts: demoFacts });
   lifecycle.target = svc;
   const backend: DemoBackend = {
     request: (i) => svc.submitRequest(DEMO_AGENT, i),
     byRef: (ref) => svc.requestByRef(DEMO_AGENT, ref),
-    // The demo's world: checks are always green.
     use: async (event, act, res) => {
-      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, facts: { "checks.pass": true } });
+      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
       return r.ok ? { ok: true, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false, reason: r.reason };
     },
     proposePolicy: async (sentence) => {

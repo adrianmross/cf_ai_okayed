@@ -193,14 +193,16 @@
       "name": "rule-tile",
       "type": "registry:component",
       "title": "Rule tile",
-      "description": "A rule in a library grid, as Shortcuts shows a shortcut, plus the dashed New rule tile.",
+      "description": "A rule in a library grid, as Shortcuts shows a shortcut, in its action's colour and icon or its own, plus the dashed New rule tile.",
       "dependencies": [
         "lucide-react"
       ],
       "registryDependencies": [
-        "okayed-primitives"
+        "okayed-primitives",
+        "okayed-engine"
       ],
       "files": [
+        "src/okayed/looks.ts",
         "src/okayed/rule.tsx"
       ]
     },
@@ -208,20 +210,26 @@
       "name": "rule-editor",
       "type": "registry:component",
       "title": "Rule editor",
-      "description": "A Shortcuts-style editor: steps that read as one sentence, every value a token, with a live answer from the engine.",
+      "description": "A Shortcuts-style editor: steps that read as one sentence, every value a token, conditions as a list or a formula, a name, colour and icon to choose, and a live answer from the engine.",
       "dependencies": [
         "lucide-react"
       ],
       "registryDependencies": [
         "button",
+        "collapsible",
+        "input",
         "popover",
         "sheet",
         "spinner",
-        "switch",
         "okayed-primitives",
-        "okayed-engine"
+        "okayed-engine",
+        "rule-tile"
       ],
       "files": [
+        "src/okayed/choice.tsx",
+        "src/okayed/condition-model.ts",
+        "src/okayed/conditions.tsx",
+        "src/okayed/look-picker.tsx",
         "src/okayed/editor.tsx"
       ]
     },

@@ -11,13 +11,16 @@ import {
   SystemClock,
   cloudflareAccess,
   cryptoRandom,
+  demoFacts,
   enablePacks,
   handleApi,
   oidcBearer,
   personOf,
   staticCredential,
   type Connector,
+  type CredentialSource,
   type Drafter,
+  type FactSource,
   type FlowEvent,
   type FlowParams,
   type Lifecycle,
@@ -25,7 +28,7 @@ import {
   type RelyingParty,
   type Snapshot,
 } from "@okayed/core";
-import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCredential, githubMerge, prHead, slackPost, zoneScope } from "@okayed/connectors";
+import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCredential, githubFacts, githubMerge, prHead, slackPost, zoneScope } from "@okayed/connectors";
 import { parseRes, type Layer } from "@okayed/engine";
 import { readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
@@ -43,14 +46,25 @@ export function issuersFor(env: Env): PersonIssuer[] {
   return out;
 }
 
-/** The tools this deployment can act through, from its configuration. */
-function connectorsFor(env: Env): Connector<any>[] {
-  const out: Connector<any>[] = [];
-  const github = env.GITHUB_APP_ID && env.GITHUB_APP_KEY && env.GITHUB_APP_INSTALLATION
+function githubCredential(env: Env): CredentialSource | null {
+  return env.GITHUB_APP_ID && env.GITHUB_APP_KEY && env.GITHUB_APP_INSTALLATION
     ? githubAppCredential({ appId: env.GITHUB_APP_ID, privateKey: env.GITHUB_APP_KEY, installationId: env.GITHUB_APP_INSTALLATION, permissions: { pull_requests: "write", contents: "write", checks: "read" } })
     : env.GITHUB_TOKEN
       ? staticCredential(env.GITHUB_TOKEN)
       : null;
+}
+
+/** What rules' conditions can know about the service: GitHub's word, except for the demo assistant's pretend actions. */
+function factsFor(env: Env, isDemo: (agent: string) => Promise<boolean>): FactSource {
+  const credential = githubCredential(env);
+  const github = credential ? githubFacts({ credential }) : null;
+  return async (need) => ((await isDemo(need.aud)) ? demoFacts(need) : ((await github?.(need)) ?? {}));
+}
+
+/** The tools this deployment can act through, from its configuration. */
+function connectorsFor(env: Env): Connector<any>[] {
+  const out: Connector<any>[] = [];
+  const github = githubCredential(env);
   if (github) out.push(githubMerge({ credential: github }));
   if (env.CF_ACCOUNT_ID && env.CF_API_TOKEN && env.CF_PAGES_SITES) {
     const credential = cloudflareToken({ accountId: env.CF_ACCOUNT_ID, token: env.CF_API_TOKEN, permissions: [env.CF_PAGES_WRITE_GROUP ?? "Pages Write"] });
@@ -105,6 +119,8 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       drafter,
       lifecycle,
       random: cryptoRandom,
+      // Someone can connect a real agent named Assistant, which gets a record of its own and GitHub's real answers.
+      facts: factsFor(this.env, async (agent) => agent === DEMO_AGENT && this.env.DEMO !== "0" && !(await this.ctx.storage.get(DEMO_AGENT))),
       ...(this.env.APPROVER_WAKE ? { notifier: new QueueNotifier(this.env.APPROVER_WAKE) } : {}),
     });
     return this._svc;
@@ -317,9 +333,9 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
     return this.svc.requestByRef(DEMO_AGENT, ref);
   }
 
-  /** Spends the grant for a simulated action. The demo's checks are always green. */
+  /** Spends the grant for a simulated action. */
   async demoUse(event: NostrEvent, act: string, res: string) {
-    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, facts: { "checks.pass": true } });
+    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
     await this.broadcastSnapshot();
     return r.ok ? { ok: true as const, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false as const, reason: r.reason };
   }

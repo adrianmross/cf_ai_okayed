@@ -22,7 +22,7 @@ export function Page({ title, description, actions, children, className }: { tit
 export function Section({ title, description, action, children }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-end justify-between gap-3 max-sm:flex-col max-sm:items-start">
         <div>
           <h2 className="font-semibold text-lg">{title}</h2>
           {description && <p className="text-muted-foreground text-sm">{description}</p>}

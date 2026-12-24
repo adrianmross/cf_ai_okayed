@@ -109,7 +109,7 @@ describe("an organization on Node: OIDC sign-in, SCIM, and rich requests", async
     await new Promise<void>((r) => idp.listen(0, r));
     issuer = `http://localhost:${(idp.address() as AddressInfo).port}`;
     server = okayedServer({ secret: "55".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy, scimToken: "scim-test" } });
-    plain = okayedServer({ secret: "66".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy } });
+    plain = okayedServer({ secret: "66".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy }, facts: async () => ({ "checks.pass": true }) });
     await new Promise<void>((r) => server.listen(0, r));
     await new Promise<void>((r) => plain.listen(0, r));
     base = `http://localhost:${(server.address() as AddressInfo).port}`;

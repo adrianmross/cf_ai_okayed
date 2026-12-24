@@ -1,6 +1,6 @@
-import { ActionTile, AgentAvatar, Choice, NewRuleTile, RuleEditor, RuleTile, agentName, blankRule, tileTitle, PHRASE } from "@okayed/design/okayed";
+import { ActionTile, AgentAvatar, Choice, NewRuleTile, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle, PHRASE } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
-import { CATALOG, DEFAULT_POSTURE, decideAll, labelRes, personalLayer, ruleParts, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
+import { CATALOG, DEFAULT_POSTURE, decideAll, labelRes, personalLayer, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
 import { useState } from "react";
 import { NOW, QUESTION_TARGETS, TARGETS } from "./data";
 
@@ -29,7 +29,8 @@ export function AskView() {
   const [editing, setEditing] = useState<{ rule: Rule; isNew: boolean } | null>(null);
   const policy: Policy = { layers: [personalLayer(rules)], ...(budgets.length ? { budgets } : {}) };
   const now = NOW + q.later;
-  const d = decideAll(policy, q.act, [q.res], now, { agent: q.agent, usage });
+  // Nothing is looked up here, so whatever the rules ask about is taken to be fine.
+  const d = decideAll(policy, q.act, [q.res], now, { agent: q.agent, usage, facts: factsToTry(rules.flatMap((r) => r.when ?? []), {}).facts });
   const decidedBy = d.layers.find((l) => l.rule)?.rule;
 
   const useOnce = () =>
@@ -93,20 +94,8 @@ export function AskView() {
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {rules.map((r) => {
-            const p = ruleParts(r, now, usage);
-            const t = tileTitle(r);
-            return (
-              <RuleTile
-                key={r.id}
-                className="motion-safe:animate-rise"
-                act={r.act}
-                effect={r.effect}
-                spent={!!r.budget && /^0 of/.test(p.budget ?? "")}
-                title={t.title}
-                subtitle={[!t.usedWhere && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, p.horizon].filter(Boolean).join(" · ") || (r.effect === "allow" ? "anywhere, any time" : "always asks")}
-                onClick={() => setEditing({ rule: r, isNew: false })}
-              />
-            );
+            const t = tileText(r, now, usage);
+            return <RuleTile key={r.id} className="motion-safe:animate-rise" act={r.act} effect={r.effect} look={r.look} spent={t.spent} title={t.title} subtitle={t.subtitle} onClick={() => setEditing({ rule: r, isNew: false })} />;
           })}
           <NewRuleTile className="transition-all" onClick={() => setEditing({ rule: blankRule(), isNew: true })} />
         </div>

@@ -1,5 +1,6 @@
 import type { Beyond, CapabilityPack, Facts, GrantDraft, Layer, Proposal, Request, Risk, Rule, SharedBudget, Targets, Usage, UseCode } from "@okayed/engine";
 import type { Grant, NostrEvent } from "@okayed/grant";
+import type { CheckView } from "./checks.ts";
 
 /** Everything okayed stores for one person, and the snapshot their browser sees. */
 
@@ -64,10 +65,12 @@ export interface Card {
   beyond: Beyond[];
   notes: string[];
   summary?: string;
-  decision?: { verdict: string; reason: string; layers: { layer: string; verdict: string; why: string }[] };
+  decision?: { verdict: string; reason: string; layers: { layer: string; verdict: string; why: string; unmet?: string }[] };
   /** The model's plain-words explanation, if any. Never what is confirmed. */
   explanation?: string | null;
   draft?: GrantDraft;
+  /** What was looked up for your rules' conditions when this was asked. */
+  facts?: Facts;
   ttl?: number;
   asked?: Proposal;
   rules?: Rule[];
@@ -147,5 +150,7 @@ export interface Snapshot {
   approvers: { pubkey: string; name: string; createdAt: number }[];
   /** Capability packs this deployment approves beyond the built-in ones, as data the browser registers too. */
   packs: CapabilityPack[];
+  /** Your own checks, without their secrets. */
+  checks: CheckView[];
 }
 
