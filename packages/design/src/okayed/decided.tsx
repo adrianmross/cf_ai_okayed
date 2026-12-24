@@ -27,11 +27,11 @@ export function DoneMark({ ok, className }: { ok: boolean; className?: string })
   );
 }
 
-/** What was decided: the mark settling in, and the words. */
-export function Decided({ ok, children, className }: { ok: boolean; children: ReactNode; className?: string }) {
+/** What was decided: the mark settling in (or a `mark` of your own), and the words. */
+export function Decided({ ok, mark, children, className }: { ok: boolean; mark?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-center gap-3 text-[15px]", className)}>
-      <DoneMark ok={ok} />
+      {mark ?? <DoneMark ok={ok} />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

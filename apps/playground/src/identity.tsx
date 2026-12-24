@@ -1,4 +1,4 @@
-import { ActionTile, AgentAvatar, KeyChip, Seal } from "@okayed/design/okayed";
+import { ActionTile, AgentAvatar, KeyChip, Mark, Seal } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { verifyEvent, type NostrEvent } from "@okayed/grant";
 import { BuildingIcon, CheckIcon, ChevronRightIcon, FileJson2Icon, KeyRoundIcon, ScanFaceIcon, SmartphoneIcon, WorkflowIcon } from "lucide-react";
@@ -18,7 +18,7 @@ export function SignInScreen({ providers, provider, onProvider, children }: { pr
   return (
     <div className="mx-auto w-full max-w-md rounded-3xl border bg-card p-6 shadow-sheet">
       <div className="mb-1 flex items-center gap-2 font-semibold text-lg">
-        <img src="./favicon.svg" alt="" className="size-6" />okayed <span className="font-normal text-muted-foreground">· Acme</span>
+        <Mark className="size-6" />okayed <span className="font-normal text-muted-foreground">· Acme</span>
       </div>
       <p className="mb-5 text-muted-foreground text-sm">Sign in with your company account.</p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -28,7 +28,7 @@ export function SignInScreen({ providers, provider, onProvider, children }: { pr
             type="button"
             aria-pressed={p.id === provider}
             onClick={() => onProvider(p.id)}
-            className="flex items-center gap-2.5 rounded-xl border bg-background px-3 py-2.5 text-left text-sm transition hover:border-foreground/25 aria-pressed:border-seal aria-pressed:ring-2 aria-pressed:ring-seal/15"
+            className="flex items-center gap-2.5 rounded-xl border bg-background px-3 py-2.5 text-left text-sm transition hover:border-primary/40 aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/20"
           >
             <ProviderMark id={p.mark} className="size-5 shrink-0" />
             <span className="min-w-0 truncate">{p.name}</span>
@@ -117,7 +117,7 @@ export function IdentityCard({ id }: { id: Identity }) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="border-b border-dashed px-4 py-3 last:border-0">
-      <div className="mb-1 font-medium text-muted-foreground text-xs ">{title}</div>
+      <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">{title}</div>
       <div className="divide-y divide-border/60">{children}</div>
     </div>
   );

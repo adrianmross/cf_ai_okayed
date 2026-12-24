@@ -1,5 +1,5 @@
 import type { Card, GrantRecord } from "@okayed/core";
-import { ApprovalCard, ReceiptCard, type ApprovalState } from "@okayed/design/okayed";
+import { ApprovalCard, Loading, ReceiptCard, type ApprovalState } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@okayed/design/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@okayed/design/ui/empty";
@@ -9,6 +9,7 @@ import { CATALOG, labelRes } from "@okayed/engine";
 import { OctagonXIcon } from "lucide-react";
 import { useState } from "react";
 import { useRuleFromCard } from "../components/always-allow";
+import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { Page } from "../components/page";
 import { useOkayed } from "../lib/okayed";
@@ -43,8 +44,12 @@ export function ActivityView() {
   const [event, setEvent] = useState<GrantRecord | null>(null);
   const { alwaysAllow, block, editor } = useRuleFromCard();
   const [style] = useApprovalStyle();
-  if (!snap) return <Page title="Activity">{null}</Page>;
-  const waiting = snap.cards.filter((c) => c.status === "open" && c.kind === "grant" && c.draft);
+  const open = (snap?.cards ?? []).filter((c) => c.kind === "grant" && c.draft && (c.status === "open" || c.status === "confirming"));
+  // One you just decided stays a moment, to be seen turning into its answer.
+  const shown = useLinger(open.map((c) => c.id));
+  if (!snap) return <Page title="Activity"><Loading /></Page>;
+  const waiting = open.filter((c) => c.status === "open");
+  const cards = snap.cards.filter((c) => shown.includes(c.id));
   const active = snap.grants.filter((g) => g.status === "active");
   const byDay = new Map<string, typeof snap.grants>();
   for (const g of snap.grants.filter((x) => x.status !== "active")) byDay.set(day(g.grant.nbf), [...(byDay.get(day(g.grant.nbf)) ?? []), g]);
@@ -78,11 +83,11 @@ export function ActivityView() {
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="waiting" className="mt-4">
-          {waiting.length === 0 ? (
+          {cards.length === 0 ? (
             <Empty className="border"><EmptyHeader><EmptyTitle>Nothing is waiting for you</EmptyTitle><EmptyDescription>When an agent asks for something your rules don't cover, it shows up here and in the chat.</EmptyDescription></EmptyHeader></Empty>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {waiting.map((c) => (
+              {cards.map((c) => (
                 <ApprovalCard
                   key={c.id}
                   agent={c.draft!.aud}

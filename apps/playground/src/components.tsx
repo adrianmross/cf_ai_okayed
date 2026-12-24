@@ -1,7 +1,8 @@
-import { ALWAYS_SPANS, ApprovalCard, BLOCK_SPANS, HOLD_DURATIONS, HoldSlide, SlideToConfirm, SwipeDecide, type ApprovalFlow, type ApprovalLayout, type ApprovalState } from "@okayed/design/okayed";
+import { ALWAYS_SPANS, ApprovalCard, BLOCK_SPANS, Figure, HOLD_DURATIONS, HoldSlide, SlideToConfirm, SwipeDecide, type ApprovalFlow, type ApprovalLayout, type ApprovalState, type Mood } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Switch } from "@okayed/design/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
+import type { Risk } from "@okayed/engine";
 import { BanIcon, CopyIcon, RepeatIcon, ScanFaceIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ const ASKS = {
   merge: { act: "github.pr.merge", res: [PR], ttl: 900, when: [{ c: "checks.pass" }], why: "Checks are green on #182, so it's ready to merge." },
   pay: { act: "spend.money", res: ["money:card-1/USD/12"], ttl: 900, when: [], why: "I want to buy example.org for you." },
 } as const;
+const MOODS: Mood[] = ["loading", "low", "medium", "high", "critical", "allowed", "always", "denied", "expired"];
 type Ask = keyof typeof ASKS;
 
 /** The registry's showcase: every way to lay out and make the decision, with what each one calls. */
@@ -26,6 +28,8 @@ export function ComponentsView() {
   const [layout, setLayout] = useState<ApprovalLayout>("stack");
   const [flow, setFlow] = useState<ApprovalFlow>("swipe");
   const [ask, setAsk] = useState<Ask>("deploy");
+  const [risk, setRisk] = useState<Risk>("high");
+  const [mood, setMood] = useState<Mood>("low");
   const [block, setBlock] = useState(false);
   const [passkey, setPasskey] = useState<Passkey>("ready");
   const [state, setState] = useState<ApprovalState>("pending");
@@ -38,9 +42,9 @@ export function ComponentsView() {
   const commands = `npx shadcn add ${REGISTRY}/${example}.json\n# or, with "@okayed": "${REGISTRY}/{name}.json" in components.json:\nnpx shadcn add @okayed/${example}`;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-12 px-4 py-10 md:py-14 md:px-8">
+    <main className="animate-view mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
       <section className="space-y-1">
-        <h1 className="okayed-display text-4xl leading-[1.1] md:text-[44px]">Components</h1>
+        <h1 className="okayed-display text-3xl md:text-[40px]">Components</h1>
         <p className="text-muted-foreground">Everything here installs into any shadcn app from okayed's registry. Pick how the decision looks and how it's made.</p>
       </section>
 
@@ -53,6 +57,16 @@ export function ComponentsView() {
               <ToggleGroupItem value="pay">Payment</ToggleGroupItem>
             </ToggleGroup>
           </Control>
+          {ask !== "pay" && (
+            <Control label="Risk" hint="From the action itself. High risk turns the card red.">
+              <ToggleGroup type="single" variant="outline" size="sm" value={risk} onValueChange={(v) => v && (setRisk(v as Risk), setState("pending"))}>
+                <ToggleGroupItem value="low">Low</ToggleGroupItem>
+                <ToggleGroupItem value="medium">Medium</ToggleGroupItem>
+                <ToggleGroupItem value="high">High</ToggleGroupItem>
+                <ToggleGroupItem value="critical">Critical</ToggleGroupItem>
+              </ToggleGroup>
+            </Control>
+          )}
           <Control label="Flow" hint="Swipe: swipe to allow; hold Always or Deny and rest on how long. Or buttons to tap, or to hold and slide up a ladder.">
             <ToggleGroup type="single" variant="outline" size="sm" value={flow} onValueChange={(v) => v && (setFlow(v as ApprovalFlow), setState("pending"))}>
               <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>
@@ -101,7 +115,7 @@ export function ComponentsView() {
               uses={1}
               ttl={ASKS[ask].ttl}
               when={[...ASKS[ask].when]}
-              risk="high"
+              risk={risk}
               why={ASKS[ask].why}
               what={ask === "pay" ? "example.org, for a year" : undefined}
               method={ask === "pay" ? "Visa •••• 4242" : undefined}
@@ -121,7 +135,7 @@ export function ComponentsView() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="font-semibold text-[17px]">The pieces on their own</h2>
+          <h2 className="font-semibold text-lg">The pieces on their own</h2>
           <p className="text-muted-foreground text-sm">Build your own decision area from these and pass it to the card as <code className="font-mono">actions</code>.</p>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -134,6 +148,12 @@ export function ComponentsView() {
           </Piece>
           <Piece name="swipe-decide" title="SwipeDecide, one row">
             <SwipeDecide title="Swipe to connect" onAllow={() => say("SwipeDecide (row): onAllow()")} back={{ word: "Not now", onBack: () => say("SwipeDecide (row): onBack()") }} />
+          </Piece>
+          <Piece name="figure" title="Figure">
+            <Figure mood={mood} className="mx-auto size-56" />
+            <ToggleGroup type="multiple" spacing={1} variant="outline" size="sm" value={[mood]} onValueChange={(v) => setMood((v.find((m) => m !== mood) as Mood | undefined) ?? mood)} className="flex-wrap justify-center" aria-label="Mood">
+              {MOODS.map((m) => <ToggleGroupItem key={m} value={m}>{m[0]!.toUpperCase() + m.slice(1)}</ToggleGroupItem>)}
+            </ToggleGroup>
           </Piece>
           <Piece name="slide-to-confirm" title="SlideToConfirm">
             <SlideToConfirm icon={<ScanFaceIcon />} onConfirm={() => say("SlideToConfirm: onConfirm()")} />
@@ -178,7 +198,7 @@ function Piece({ name, title, children }: { name: string; title: string; childre
 function Log({ entries }: { entries: { n: number; text: string }[] }) {
   return (
     <div className="rounded-2xl border bg-card p-3">
-      <div className="mb-1 font-medium text-muted-foreground text-xs">Calls</div>
+      <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">Calls</div>
       {entries.length === 0 ? (
         <p className="text-muted-foreground text-sm">Make a decision on the card to see what it calls.</p>
       ) : (

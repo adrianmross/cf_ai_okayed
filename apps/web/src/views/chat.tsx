@@ -4,10 +4,11 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@ok
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
-import { ActionTile, AgentAvatar, ApprovalCard, Decided, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
+import { Smooth } from "@okayed/design/ui/smooth";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { describeRule } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
@@ -16,6 +17,7 @@ import { ArrowUpIcon, CheckIcon, ChevronRightIcon, MicIcon, SquareIcon, SquarePe
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuleFromCard } from "../components/always-allow";
+import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
 import { passkeysSupported } from "../lib/passkey";
@@ -71,9 +73,9 @@ export function ChatView() {
     <div className="flex h-svh min-h-0 flex-1 flex-col md:h-[calc(100svh-1rem)]">
       <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2.5 md:px-6">
         <div className="flex items-center gap-2">
-          <AgentAvatar agent="agent:assistant" />
+          <ActionTile tone="policy" icon={<span className="font-semibold text-sm">A</span>} size="sm" />
           <div className="hidden leading-tight sm:block">
-            <div className="font-medium text-sm">Assistant</div>
+            <div className="font-semibold">Assistant</div>
             <div className="hidden text-muted-foreground text-xs sm:block">{busy ? "working…" : "every action goes through okayed"}</div>
           </div>
         </div>
@@ -115,19 +117,19 @@ export function ChatView() {
 function Suggestions({ onPick }: { onPick: (t: string) => void }) {
   return (
     <div className="flex flex-col items-center gap-6 py-[8vh] text-center">
-      <div className="space-y-3">
-        <h2 className="okayed-display text-[40px] leading-tight md:text-5xl">What should we do?</h2>
-        <p className="mx-auto max-w-[48ch] text-[15px] text-muted-foreground leading-relaxed">
+      <div className="space-y-2">
+        <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
+        <p className="mx-auto max-w-[46ch] text-muted-foreground">
           Ask for something that needs permission. Your rules decide whether it's allowed, and when they ask you, you allow it with Face ID right here.
         </p>
       </div>
-      <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="okayed-stagger grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
         {SUGGESTIONS.map(([act, text]) => (
           <button
             key={text}
             type="button"
             onClick={() => onPick(text)}
-            className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm outline-none transition-colors hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm okayed-press hover:border-primary/40 hover:shadow-sm"
           >
             <ActionTile act={act} size="sm" />
             <span>{text}</span>
@@ -149,7 +151,7 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
   return (
     <div className="shrink-0 px-4 pt-2 pb-4 md:px-6">
       <form className="mx-auto max-w-3xl" onSubmit={(e) => (e.preventDefault(), submit())}>
-        <InputGroup className="rounded-3xl bg-card shadow-sheet dark:bg-card">
+        <InputGroup className="rounded-3xl bg-card shadow-sheet">
           <InputGroupTextarea
             ref={ref}
             value={text}
@@ -235,7 +237,7 @@ type Respond = (r: { id: string; approved: boolean; reason?: string }) => unknow
 
 function ChatMessage({ message, respond }: { message: UIMessage; respond: Respond }) {
   return (
-    <Message from={message.role}>
+    <Message from={message.role} className="animate-rise">
       {message.parts.map((part, i) => {
         if (part.type === "text") {
           if (!part.text.trim()) return null;
@@ -321,6 +323,10 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
   // rule-allowed one starts out "confirming").
   const asks = part.state === "approval-requested" && !approval?.isAutomatic && req?.status === "pending" && card?.status === "open";
   const waiting = asks && !!card?.draft;
+  // Once decided, the card stays a moment, so its mark is seen turning into the answer before it folds into the line.
+  const asked = useRef(false);
+  if (waiting) asked.current = true;
+  const shown = useLinger(card?.draft && (waiting || (asked.current && card.status === "confirming")) ? [card.id] : []).length > 0;
   const done = part.state === "output-available" && output?.done === true;
   const settled = part.state.startsWith("output-");
   const status =
@@ -355,7 +361,8 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
         {grant && settled && <span className="ml-auto flex shrink-0 animate-rise items-center gap-1 text-muted-foreground text-xs"><span className="max-sm:sr-only">Receipt</span><ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", open && "rotate-90")} /></span>}
       </button>
 
-      {waiting && card?.draft && (
+      <Smooth className={shown ? undefined : "-mt-3"}>
+      {shown && card?.draft && (
         <ApprovalCard
           agent={card.draft.aud}
           act={card.draft.act}
@@ -376,9 +383,11 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
           onBlock={(t) => block(card, t)}
           layout={style.layout}
           flow={style.flow}
+          approvedVia={grant ? howOf(grant.grant.assurance.method) : undefined}
           onDeny={() => card && okayed.deny(card.id)}
         />
       )}
+      </Smooth>
       {editor}
 
       {part.state === "output-available" && name === "propose_policy" && output?.card && <RuleProposal cardId={output.card} />}
@@ -419,10 +428,10 @@ function RuleProposal({ cardId }: { cardId: string }) {
   if (!card || card.kind !== "policy") return card ? <p className="text-muted-foreground text-sm">{card.sentence}</p> : null;
   const now = okayed.snap?.now ?? Date.now() / 1000;
   return (
-    <div className="w-full max-w-md animate-rise space-y-4 rounded-3xl border bg-card p-5 shadow-sheet sm:p-6">
+    <div className="w-full max-w-md animate-rise space-y-3 rounded-[26px] border bg-card p-5 shadow-sheet">
       <div className="flex items-center gap-3">
-        <ActionTile act="policy" />
-        <span className="okayed-display text-[26px] leading-tight">A new rule</span>
+        <ActionTile act="policy" className="size-11 rounded-[13px]" />
+        <span className="font-semibold text-[17px]">A new rule</span>
       </div>
       <div className="space-y-2">
         {(card.rules ?? []).map((r) => (
@@ -436,7 +445,7 @@ function RuleProposal({ cardId }: { cardId: string }) {
       {card.status === "open" || card.status === "confirming" ? (
         <SwipeDecide title={card.status === "confirming" ? "Adding…" : "Swipe to add the rule"} label="Add the rule" busy={card.status === "confirming"} onAllow={() => okayed.approve(card.id)} back={{ word: "Not now", onBack: () => okayed.deny(card.id) }} />
       ) : (
-        <Decided ok={card.status === "confirmed"}>
+        <Decided ok={card.status === "confirmed"} mark={<Figure mood={card.status === "confirmed" ? "allowed" : "denied"} from="low" className="size-14 shrink-0" />}>
           <span className="text-muted-foreground">{card.status === "confirmed" ? "Added. It's in Rules." : "Not added."}</span>
         </Decided>
       )}

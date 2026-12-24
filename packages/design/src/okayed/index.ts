@@ -10,5 +10,7 @@ export * from "./approval-actions";
 export * from "./approval";
 export * from "./receipt";
 export * from "./rosette";
+export * from "./figure";
+export * from "./mark";
 export * from "./rule";
 export * from "./editor";

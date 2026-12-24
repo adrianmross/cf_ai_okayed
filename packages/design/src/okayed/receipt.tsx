@@ -29,7 +29,7 @@ export interface ReceiptCardProps {
 }
 
 const STATUS: Record<ReceiptStatus, { label: string; cls: string }> = {
-  active: { label: "Active", cls: "bg-allow/10 text-allow" },
+  active: { label: "Active", cls: "bg-allow/14 text-allow" },
   used: { label: "Used", cls: "bg-muted text-muted-foreground" },
   expired: { label: "Expired", cls: "bg-muted text-muted-foreground" },
   revoked: { label: "Taken back", cls: "bg-deny/12 text-deny" },
@@ -47,7 +47,7 @@ export function ReceiptCard(p: ReceiptCardProps) {
         <div className="flex items-start gap-3">
           <ActionTile act={p.act} size={p.compact ? "sm" : "md"} />
           <div className="min-w-0 flex-1">
-            <div className="font-medium leading-snug">{p.title}</div>
+            <div className="font-semibold leading-snug">{p.title}</div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-muted-foreground text-sm">
               <AgentAvatar agent={p.agent} className="size-4 text-[9px]" />
               <span>{agentName(p.agent)}</span>

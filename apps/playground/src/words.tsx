@@ -42,7 +42,7 @@ export function WordsView() {
   };
 
   return (
-    <main className="mx-auto grid max-w-5xl grid-cols-1 gap-10 px-4 py-10 md:py-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-8">
+    <main className="animate-view mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-8">
       <div className="space-y-6">
         <Field n="1" title="The person says" hint="Colored words are what okayed understood: actions, targets, environments, agents, time limits and conditions. Red is a no, or something trying to give orders.">
           <GhostInput value={said} onChange={setSaid} />
@@ -73,7 +73,7 @@ export function WordsView() {
 
 // Color only: a change of weight or padding would pull the overlay off the caret.
 const SPAN_CLS: Record<Span["kind"], string> = {
-  act: "bg-seal/10 text-seal",
+  act: "bg-primary/12 text-primary",
   target: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
   env: "bg-amber-500/14 text-amber-700 dark:text-amber-300",
   agent: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
@@ -201,7 +201,7 @@ function Field({ n, title, hint, children }: { n: string; title: string; hint?: 
   return (
     <section className="space-y-2.5">
       <h2 className="flex items-center gap-2 font-semibold">
-        <span className="grid size-6 place-items-center rounded-full bg-seal/10 font-semibold text-seal text-xs">{n}</span>
+        <span className="grid size-6 place-items-center rounded-full bg-primary/12 font-semibold text-primary text-xs">{n}</span>
         {title}
         {hint && <Info>{hint}</Info>}
       </h2>
