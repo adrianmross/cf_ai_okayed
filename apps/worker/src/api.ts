@@ -97,7 +97,7 @@ function newUserId(): string {
 
 const INFO = {
   name: "okayed",
-  what: "Scoped-authority approvals for AI agents: plain-language okays become exact, signed, expiring grants.",
+  what: "A new permission system for AI agents: plain-language okays become exact, signed, expiring grants.",
   docs: "https://github.com/adrianmross/okayed",
   api: {
     "POST /api/users": "create a user; returns userId and ownerToken (with Access: your user, no token)",
