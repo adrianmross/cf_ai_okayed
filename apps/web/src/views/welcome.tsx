@@ -1,13 +1,16 @@
-import { ApprovalCard, Rosette, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, Figure, RuleTile, Step, StepJoin, Token, moodOf, type ApprovalState, type Feel } from "@okayed/design/okayed";
+import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@okayed/design/ui/collapsible";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
+import type { Risk } from "@okayed/engine";
+import { BadgeCheckIcon, KeyRoundIcon, PlugIcon, ScanFaceIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/logo";
 import { DEFAULT_API, accessSession, createUser, type Session } from "../lib/session";
-
 
 /** The old name on purpose: GitHub redirects it once the repository is renamed, and it works before then. */
 const REPO = "https://github.com/adrianmross/cf_ai_okayed";
@@ -70,12 +73,13 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
       </header>
 
       <main className="flex-1">
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-20 px-5 pt-10 pb-20 sm:gap-y-36 md:px-8 lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:pt-24 lg:pb-12">
-          <div>
-            {note && <p className="mb-8 max-w-md rounded-xl border bg-card px-4 py-3 text-sm">{note}</p>}
-            <h1 className="okayed-display text-[52px] leading-[1.02] sm:text-7xl md:text-[84px]">Your okay,<br />made exact.</h1>
-            <p className="mt-6 max-w-[46ch] text-lg text-muted-foreground leading-relaxed">
-              Your AI agent asks before it merges, deploys or buys. You say yes to one exact thing, and okayed signs a permission that covers that and nothing else.
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-16 px-5 pt-8 pb-20 md:px-8 lg:min-h-[720px] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:pt-10">
+          <div className="okayed-stagger">
+            {note && <p className="mb-8 max-w-md rounded-2xl border bg-card px-4 py-3 text-sm shadow-sheet">{note}</p>}
+            <h1 className="okayed-display text-[54px] leading-[1] sm:text-7xl md:text-[84px]">Your okay,<br />made exact.</h1>
+            <p className="mt-6 font-semibold text-xl tracking-tight md:text-2xl">A new permission system for AI agents.</p>
+            <p className="mt-3 max-w-[44ch] text-lg text-muted-foreground leading-relaxed">
+              Your agent asks before it merges, deploys or buys. Your okay becomes a signed permission for that one action, and nothing else.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={start} disabled={busy || (!!TURNSTILE && !human)}>
@@ -99,8 +103,9 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
 
         {!note && (
           <>
+            <Ask />
             <Exactly />
-            <How />
+            <Rules />
           </>
         )}
       </main>
@@ -117,101 +122,157 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
   );
 }
 
-/** A real approval card to try before starting. It stays on this page: nothing is signed or sent. */
+type Try = { risk: Risk; word: string; act: string; res: string[]; why: string; after: string };
+
+const TRIES: [Try, ...Try[]] = [
+  { risk: "low", word: "Low", act: "github.read", res: ["github:adrianmross/okayed"], why: "I want to read the code before I answer.", after: "that signs a permission to read this one repository, once." },
+  { risk: "medium", word: "Medium", act: "github.pr.comment", res: ["github:adrianmross/okayed/pull/182"], why: "I found a small mistake and want to point it out.", after: "that signs a permission for one comment on this pull request." },
+  { risk: "high", word: "High", act: "site.deploy", res: ["site:example.com/production"], why: "I want to ship the latest build.", after: "that signs a permission for this one deploy, good for 30 minutes." },
+];
+
+/** A real approval card to try before starting, at each risk. It stays on this page: nothing is signed or sent. */
 function TryCard() {
+  const [at, setAt] = useState<Try>(TRIES[0]);
   const [state, setState] = useState<ApprovalState>("pending");
-  const [says, setSays] = useState("Try it. Nothing here is sent anywhere.");
-  const decide = (next: ApprovalState, text: string) => {
+  const [always, setAlways] = useState(false);
+  const feel = useRef<Feel | null>(null);
+  const answer = (next: ApprovalState, rule = false) => {
+    setAlways(rule);
     setState(next);
-    setSays(text);
   };
+  const says =
+    state === "pending" ? "Try it. Nothing here is sent anywhere."
+    : state === "denied" ? "In the demo, the assistant is told no and carries on without it."
+    : always ? "In the demo, that also adds a rule, so requests like this stop asking."
+    : `In the demo, ${at.after}`;
   return (
-    <div className="mx-auto w-full max-w-[27rem]">
-      <div className="relative isolate">
-        <Rosette className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 w-[30rem] max-w-none sm:w-[39rem] opacity-50 dark:opacity-40" />
+    <div className="relative isolate mx-auto w-full max-w-[27rem]">
+      <Figure mood={moodOf(state, at.risk, always)} feel={feel} plain lines={16} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 size-[41rem] max-w-none opacity-45 sm:size-[54rem] dark:opacity-50" />
+      <div className="mb-5 flex items-center justify-center gap-3">
+        <span className="rounded-full bg-background/80 px-2 py-0.5 text-muted-foreground text-sm backdrop-blur-sm" id="try-risk">Risk</span>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={at.risk}
+          aria-labelledby="try-risk"
+          onValueChange={(v) => {
+            const next = TRIES.find((t) => t.risk === v);
+            if (!next) return;
+            setAt(next);
+            answer("pending");
+          }}
+        >
+          {TRIES.map((t) => <ToggleGroupItem key={t.risk} value={t.risk} className="px-4">{t.word}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </div>
+      {/* Room for the tallest of the three, so what's under it stays put. */}
+      <div className="flex min-h-[23.5rem] items-center">
         <ApprovalCard
           agent="agent:assistant"
-          act="site.deploy"
-          res={["site:example.com/production"]}
+          act={at.act}
+          res={at.res}
           uses={1}
           ttl={1800}
           when={[]}
-          risk="high"
-          why="I want to ship the latest build to production."
+          risk={at.risk}
+          why={at.why}
           state={state}
           passkey="unsupported"
           approvedVia="only on this page"
-          onApprove={() => decide("approved", "In the demo, that signs a permission for this one deploy, good for 30 minutes.")}
-          onDeny={() => decide("denied", "In the demo, the assistant is told no and carries on without it.")}
-          onAlwaysAllow={(s) => s !== undefined && decide("approved", "In the demo, that also adds a rule, so deploys like this stop asking.")}
+          feel={feel}
+          onApprove={() => answer("approved")}
+          onDeny={() => answer("denied")}
+          onAlwaysAllow={(s) => s !== undefined && answer("approved", true)}
         />
       </div>
-      <p className="mx-auto mt-14 min-h-[2lh] max-w-sm text-center text-muted-foreground text-sm sm:mt-36" aria-live="polite">
+      <div className="mt-4 flex min-h-[4.5rem] items-start justify-center text-center text-muted-foreground text-sm">
+        <p className="max-w-sm rounded-2xl bg-background/80 px-3 py-1.5 backdrop-blur-sm" aria-live="polite">
         {says}{" "}
-        {state !== "pending" && <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => decide("pending", "Try it. Nothing here is sent anywhere.")}>Ask again</button>}
-      </p>
+        {state !== "pending" && <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => answer("pending")}>Ask again</button>}
+        </p>
+      </div>
     </div>
   );
 }
 
-const TERMS: [string, string][] = [
-  ["Who", "Assistant"],
-  ["May", "Merge PR #182 in adrianmross/okayed"],
-  ["At", "Commit 3f9a1c2"],
-  ["Times", "Once"],
-  ["Until", "15 minutes from now"],
+const FACTS: { icon: ReactNode; tone: "read" | "comment" | "merge" | "deploy" | "spend" | "policy"; term: string; text: string }[] = [
+  { icon: <ScanFaceIcon />, tone: "policy", term: "Approve with Face ID", text: "Face ID, Touch ID or a security key signs that exact request, and the proof travels with the permission." },
+  { icon: <SlidersHorizontalIcon />, tone: "merge", term: "Set rules for the rest", text: "Allow, ask or block by agent, action and target. okayed asks you only when no rule fits." },
+  { icon: <Undo2Icon />, tone: "spend", term: "Take anything back", text: "Every permission runs out on its own. Take one back any time, or stop them all at once." },
+  { icon: <BadgeCheckIcon />, tone: "deploy", term: "Once means once", text: "A tool checks the signature and spends the permission in one step, so it can’t be used twice." },
+  { icon: <KeyRoundIcon />, tone: "read", term: "Your keys stay yours", text: "Agents never hold them. okayed’s connectors use the real key only under a live permission." },
+  { icon: <PlugIcon />, tone: "comment", term: "Works with your agent", text: "Connect any MCP client by URL, or call the HTTP API or the small TypeScript client." },
 ];
+
+function Heading({ children, className }: { children: ReactNode; className?: string }) {
+  return <h2 className={cn("okayed-display text-[38px] leading-[1.06] md:text-[56px]", className)}>{children}</h2>;
+}
+
+function Ask() {
+  return (
+    <section className="mx-auto w-full max-w-6xl px-5 py-20 md:px-8 md:py-28">
+      <Heading className="okayed-reveal max-w-[22ch]">Apps ask before they use your camera. <span className="text-muted-foreground">Your AI should ask before it acts.</span></Heading>
+      <dl className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {FACTS.map((f) => (
+          <div key={f.term} className="okayed-reveal rounded-[22px] border bg-card p-5">
+            <ActionTile tone={f.tone} icon={f.icon} />
+            <dt className="mt-5 font-semibold text-[17px] tracking-tight">{f.term}</dt>
+            <dd className="mt-1.5 text-[15px] text-muted-foreground leading-relaxed">{f.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 /** The whole idea in one figure: a loose sentence, and the exact permission it becomes. */
 function Exactly() {
+  const icon = (act: string) => <ActionTile act={act} size="sm" />;
   return (
-    <section className="border-t bg-sidebar">
-      <div className="mx-auto grid w-full max-w-6xl gap-x-14 gap-y-10 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2">
-        <div>
-          <p className="text-muted-foreground">You say</p>
-          <p className="okayed-display mt-4 text-[40px] leading-[1.1] md:text-[56px]">“I approve merging #182.”</p>
-          <p className="mt-6 max-w-[44ch] text-muted-foreground leading-relaxed">
-            No tool can check a sentence like that. So a model drafts what you meant, tested code cuts the draft down to what you said, and you confirm the result.
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">okayed grants</p>
-          <dl className="mt-4 border-foreground border-t">
-            {TERMS.map(([term, value]) => (
-              <div key={term} className="grid grid-cols-[5rem_1fr] items-baseline gap-4 border-b py-3.5">
-                <dt className="text-muted-foreground text-sm">{term}</dt>
-                <dd className="font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 text-muted-foreground text-sm leading-relaxed">Not another pull request, a newer commit, a second use, or a different agent.</p>
+    <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2">
+      <div className="okayed-reveal">
+        <Heading>You say it loosely. The permission is exact.</Heading>
+        <p className="mt-6 max-w-[46ch] text-lg text-muted-foreground leading-relaxed">
+          “I approve merging #182” leaves a lot open. A model drafts what you meant, plain, tested code cuts the draft down to what you said, and you confirm the result.
+        </p>
+        <p className="mt-4 max-w-[46ch] text-lg text-muted-foreground leading-relaxed">
+          It isn’t good for another pull request, a newer commit, a second use or a different agent.
+        </p>
+      </div>
+      <div className="okayed-reveal mx-auto w-full max-w-md">
+        <p className="ml-auto w-fit rounded-3xl rounded-br-lg bg-primary px-4 py-2.5 text-primary-foreground">I approve merging #182</p>
+        <div className="mt-6">
+          <Step icon={icon("github.pr.merge")}>Allow <Token tone="ask">Assistant</Token> to merge <Token tone="merge">PR #182</Token> in <Token>adrianmross/okayed</Token></Step>
+          <StepJoin />
+          <Step icon={icon("github.read")}>Only at commit <Token tone="read">3f9a1c2</Token></Step>
+          <StepJoin />
+          <Step icon={icon("policy")}>Use it <Token tone="policy">once</Token>, within <Token tone="policy">15 minutes</Token></Step>
         </div>
       </div>
     </section>
   );
 }
 
-const FACTS: [string, string][] = [
-  ["Approve with a passkey", "Face ID, Touch ID or a security key signs that exact request, and the proof travels with the permission."],
-  ["Set rules for the rest", "Allow, ask or block by agent, action and target, with limits and an end date. okayed asks you only when no rule fits."],
-  ["Take anything back", "Every permission expires on its own. Take one back at any time, or stop them all at once."],
-  ["Checked before it’s used", "A tool verifies the signature and spends the permission in one step, so once means once."],
-  ["Your credentials stay yours", "Agents never hold them. okayed’s connectors use the real token only under a live permission."],
-  ["Works with your agent", "Connect any MCP client by URL, or call the HTTP API or the small TypeScript client."],
+const RULES: { act: string; title: string; subtitle: string; effect: "allow" | "ask" | "deny" }[] = [
+  { act: "github.read", title: "Read any repository", subtitle: "Assistant · until you remove it", effect: "allow" },
+  { act: "github.pr.comment", title: "Comment on pull requests", subtitle: "Up to 20 a day", effect: "allow" },
+  { act: "github.pr.merge", title: "Merge when checks pass", subtitle: "adrianmross/okayed", effect: "ask" },
+  { act: "site.deploy", title: "Deploy to staging", subtitle: "example.com · for 30 days", effect: "allow" },
+  { act: "spend.money", title: "Spend up to $25", subtitle: "Asks you every time", effect: "ask" },
+  { act: "site.deploy", title: "Deploy on weekends", subtitle: "Every agent", effect: "deny" },
 ];
 
-function How() {
+function Rules() {
   return (
-    <section className="mx-auto w-full max-w-6xl px-5 py-20 md:px-8 md:py-28">
-      <h2 className="okayed-display max-w-[18ch] text-[40px] leading-[1.08] md:text-[56px]">A model drafts. Tested code decides.</h2>
-      <dl className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {FACTS.map(([term, text]) => (
-          <div key={term} className="border-t pt-4">
-            <dt className="font-medium">{term}</dt>
-            <dd className="mt-1.5 text-[15px] text-muted-foreground leading-relaxed">{text}</dd>
-          </div>
-        ))}
-      </dl>
+    <section className="mx-auto w-full max-w-6xl px-5 pt-20 pb-28 md:px-8 md:pt-28 md:pb-36">
+      <div className="okayed-reveal text-center">
+        <Heading className="mx-auto max-w-[20ch]">Build a rule like you’d build a Shortcut.</Heading>
+        <p className="mx-auto mt-5 max-w-[48ch] text-lg text-muted-foreground leading-relaxed">Say it in your own words or tap it together. What a rule covers goes through without a question, and everything else still asks.</p>
+      </div>
+      {/* Pictures of rules, not buttons: the real ones are in the demo. */}
+      <div inert className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+        {RULES.map((r) => <div key={r.title} className="okayed-reveal"><RuleTile {...r} /></div>)}
+      </div>
     </section>
   );
 }

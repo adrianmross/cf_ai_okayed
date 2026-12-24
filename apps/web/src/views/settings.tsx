@@ -1,4 +1,4 @@
-import { ActionTile, AgentAvatar, ApprovalCard, KeyChip, agentName, type ApprovalFlow, type ApprovalLayout } from "@okayed/design/okayed";
+import { ActionTile, Loading, AgentAvatar, ApprovalCard, KeyChip, agentName, type ApprovalFlow, type ApprovalLayout } from "@okayed/design/okayed";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { Button } from "@okayed/design/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@okayed/design/ui/collapsible";
@@ -33,7 +33,7 @@ export function SettingsView() {
   const okayed = useOkayed();
   const snap = okayed.snap;
   const [busy, setBusy] = useState(false);
-  if (!snap) return <Page title="Settings">{null}</Page>;
+  if (!snap) return <Page title="Settings"><Loading /></Page>;
   const setUp = async () => {
     setBusy(true);
     try {
@@ -71,16 +71,16 @@ export function SettingsView() {
         <ApprovalButtons />
 
         <Section title="Presets" description="Start over from a preset. It replaces your rules, and you can change any of them afterwards.">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="okayed-stagger grid gap-3 md:grid-cols-3">
             {PRESETS.map((p) => (
               <button
                 key={p.name}
                 type="button"
                 onClick={() => okayed.run("PUT", "/policy", { rules: p.rules }, `Switched to ${p.name.toLowerCase()}.`)}
-                className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left outline-none transition-colors hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left okayed-press hover:border-primary/40 hover:shadow-sm"
               >
                 <ActionTile tone={p.tone} icon={<KeyRoundIcon />} size="sm" />
-                <span className="mt-1 font-medium">{p.name}</span>
+                <span className="font-semibold">{p.name}</span>
                 <span className="text-muted-foreground text-sm">{p.text}</span>
               </button>
             ))}

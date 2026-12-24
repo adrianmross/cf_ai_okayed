@@ -86,10 +86,9 @@ function theme(item) {
   const tree = parseCss(readFileSync(join(ROOT, item.css), "utf8"));
   const find = (sel) => tree.find((b) => b.selector === sel);
   // Only what shadcn's own theme doesn't already define.
-  const OKAYED_THEME = /^--(font-(sans|serif|mono)|color-(allow|ask|deny|seal)|animate-|shadow-sheet|radius-(2|3)xl)/;
+  const OKAYED_THEME = /^--(font-(sans|mono)|color-(allow|ask|deny|danger|seal)|animate-|ease-|shadow-(sheet|danger)|radius-2xl)/;
   const css = {
-    '@import "@fontsource-variable/instrument-sans"': {},
-    '@import "@fontsource-variable/source-serif-4/opsz.css"': {},
+    '@import "@fontsource-variable/onest"': {},
     '@import "@fontsource-variable/jetbrains-mono"': {},
   };
   for (const b of tree) {
@@ -106,7 +105,7 @@ function theme(item) {
       dark: strip(find(".dark").decls),
     },
     css,
-    dependencies: ["@fontsource-variable/instrument-sans", "@fontsource-variable/source-serif-4", "@fontsource-variable/jetbrains-mono", "tw-animate-css"],
+    dependencies: ["@fontsource-variable/onest", "@fontsource-variable/jetbrains-mono", "tw-animate-css"],
   };
 }
 

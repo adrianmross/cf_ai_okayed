@@ -1,12 +1,14 @@
 import { humanDuration, labelRes, parseRes, type Beyond, type Condition, type Risk } from "@okayed/engine";
-import { ChevronRightIcon, InfoIcon, ScissorsIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ChevronRightIcon, InfoIcon, ScissorsIcon, TriangleAlertIcon } from "lucide-react";
+import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Smooth } from "../ui/smooth";
 import { cn } from "../lib/utils";
 import { actionMeta } from "./actions";
 import { ApprovalActions, type ApprovalFlow, type ApprovalLayout } from "./approval-actions";
 import { Decided } from "./decided";
+import { Figure, type Feel, type Mood } from "./figure";
 import type { HoldStep } from "./hold-slide";
 import { MoneyCard, type MoneyState } from "./money";
 import { ActionTile, AgentAvatar, Token, agentName } from "./primitives";
@@ -55,6 +57,8 @@ export interface ApprovalCardProps {
   detailsOpen?: boolean;
   /** Replaces the decision area entirely, for implementations that build their own. */
   actions?: ReactNode;
+  /** Filled in as a swipe moves, for a figure of your own to follow along (see `Figure`). */
+  feel?: RefObject<Feel | null>;
   className?: string;
 }
 
@@ -117,11 +121,12 @@ function Cuts({ cuts }: { cuts: Beyond[] }) {
   );
 }
 
-const what = "text-seal";
-const where = "underline decoration-1 decoration-foreground/25 underline-offset-[5px]";
+const who = "font-semibold text-[color-mix(in_oklch,var(--ask)_58%,var(--foreground))]";
+const what = "font-semibold text-primary";
+const where = "font-semibold underline decoration-dashed decoration-[1.5px] decoration-muted-foreground/55 underline-offset-[5px]";
 
-/** "Allow Assistant to merge PR #182 in adrianmross/okayed?": the verb in the seal's blue, each exact target underlined. */
-export function ApprovalQuestion({ agent, act, res }: { agent: string; act: string; res: string[] }) {
+/** "Allow Assistant to merge PR #182 in adrianmross/okayed?": who in one tone, the verb in another, targets underlined. */
+export function ApprovalQuestion({ agent, act, res, danger }: { agent: string; act: string; res: string[]; danger?: boolean }) {
   const meta = actionMeta(act);
   const targets = res.map((r, i) => {
     const x = parseRes(r);
@@ -133,7 +138,7 @@ export function ApprovalQuestion({ agent, act, res }: { agent: string; act: stri
   });
   return (
     <span>
-      Allow {agentName(agent)} to <span className={what}>{meta.verb}</span>
+      Allow <span className={who}>{agentName(agent)}</span> to <span className={danger ? "font-semibold text-deny" : what}>{meta.verb}</span>
       {targets}?
     </span>
   );
@@ -150,16 +155,45 @@ export function amountOf(res: string[]): string | null {
   }
 }
 
+/** What a high-risk action means, said plainly. */
+function warningOf(act: string, res: string[]): string {
+  const site = res.map(parseRes).find((r) => r?.kind === "site");
+  if (act === "site.deploy" && site?.kind === "site") return `This goes live to everyone who visits ${site.host}.`;
+  return "Be sure. This may be hard to undo.";
+}
+
+/** The mood a request's card starts in, and the one its answer leaves it in. */
+export function moodOf(state: ApprovalState, risk: Risk, always?: boolean): Mood {
+  if (state === "approved") return always ? "always" : "allowed";
+  return state === "denied" || state === "expired" ? state : risk;
+}
+
 const MONEY: Record<ApprovalState, MoneyState> = { pending: "open", approving: "paying", approved: "paid", denied: "declined", expired: "expired" };
 
 /**
  * An approval: where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason
  * under it as their claim, the details a tap away, and one decision. Allowing with Face ID signs a passkey assertion
  * over this exact request, and the permission carries it. A payment is a money card.
+ *
+ * The rosette in its corner shows the risk (calm and blue, or red and thorned, with the whole card in red), follows the
+ * swipe, and becomes the mark of the answer.
  */
 export function ApprovalCard(p: ApprovalCardProps) {
   const [more, setMore] = useState(p.detailsOpen ?? false);
+  const [always, setAlways] = useState(false);
+  const own = useRef<Feel | null>(null);
+  const feel = p.feel ?? own;
+  const slot = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const meta = actionMeta(p.act);
+  const danger = p.risk === "high" || p.risk === "critical";
+  // In the corner while it asks; where the answer's mark goes, once there is one.
+  const place = useCallback((w: number) => {
+    const s = slot.current?.getBoundingClientRect();
+    const c = card.current?.getBoundingClientRect();
+    if (s && c) return { x: s.left - c.left + s.width / 2, y: s.top - c.top + s.height / 2, r: s.width / 2 };
+    return { x: w - 34, y: 36, r: 104, fade: 0.36 };
+  }, []);
   const flow = p.flow ?? "swipe";
   const pending = p.state === "pending" || p.state === "approving";
   const amount = flow === "swipe" ? amountOf(p.res) : null;
@@ -188,9 +222,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
         title={p.state === "approving" ? "Allowing…" : p.passkey === "setup" ? "Swipe to set up Face ID" : "Swipe to allow"}
         label={p.uses === 1 ? "Allow once" : "Allow"}
         busy={p.state === "approving"}
-        onAllow={p.onApprove}
+        danger={danger}
+        onFeel={(f) => { feel.current = f; }}
+        onAllow={() => { setAlways(false); p.onApprove(); }}
         back={{ word: "Deny", onBack: p.onDeny, ...(p.onBlock ? { spans: p.blockSpans ?? BLOCK_SPANS, onSpan: (s: Span) => p.onBlock!(s.seconds ?? null) } : {}) }}
-        {...(p.onAlwaysAllow ? { always: { spans: p.alwaysSpans ?? ALWAYS_SPANS, onAlways: (s: Span) => p.onAlwaysAllow!(s.seconds ?? null) } } : {})}
+        {...(p.onAlwaysAllow ? { always: { spans: p.alwaysSpans ?? ALWAYS_SPANS, onAlways: (s: Span) => { setAlways(true); p.onAlwaysAllow!(s.seconds ?? null); } } } : {})}
       />
     ) : (
       <ApprovalActions
@@ -209,11 +245,26 @@ export function ApprovalCard(p: ApprovalCardProps) {
     ));
 
   return (
-    <div className={cn("relative w-full max-w-md animate-rise rounded-3xl border bg-card p-5 shadow-sheet sm:p-6", !pending && "shadow-none", p.className)}>
+    <div
+      ref={card}
+      className={cn(
+        "relative isolate w-full max-w-md animate-rise rounded-[26px] border bg-card p-5 shadow-sheet transition-[box-shadow,border-color] duration-500",
+        pending && danger && "border-deny/45 shadow-danger",
+        !pending && "shadow-none",
+        p.className,
+      )}
+    >
+      <span aria-hidden="true" className={cn("-z-10 pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(120%_90%_at_100%_0%,color-mix(in_oklch,var(--deny)_17%,transparent),transparent_70%)] transition-opacity duration-700", pending && danger ? "opacity-100" : "opacity-0")} />
+      <Figure mood={moodOf(p.state, p.risk, always)} feel={feel} busy={p.state === "approving"} place={place} className="-z-10 absolute inset-0 size-full rounded-[inherit]" />
       <div className="flex items-center gap-3">
-        {p.serviceIcon ?? <ActionTile act={p.act} size="md" />}
-        <span className="min-w-0 flex-1 truncate font-medium text-[15px]">{p.service ?? meta.service}</span>
-        {(p.risk === "high" || p.risk === "critical") && <span className="font-medium text-deny text-sm">{p.risk === "critical" ? "Critical" : "High risk"}</span>}
+        {p.serviceIcon ?? <ActionTile act={p.act} size="md" className="size-11 rounded-[13px]" />}
+        <span className="min-w-0 flex-1 truncate font-semibold text-[17px]">{p.service ?? meta.service}</span>
+        {danger && (
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold text-[13px] transition-colors duration-500", pending ? "bg-danger text-white" : "bg-muted text-muted-foreground")}>
+            <TriangleAlertIcon className="size-3.5" strokeWidth={2.4} />
+            {p.risk === "critical" ? "Critical" : "High risk"}
+          </span>
+        )}
         <Popover>
           <PopoverTrigger className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label="About this request">
             <InfoIcon className="size-5" />
@@ -235,14 +286,16 @@ export function ApprovalCard(p: ApprovalCardProps) {
         </Popover>
       </div>
 
-      <div className="okayed-display mt-5 text-[26px] leading-[1.22]">
-        <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} />
+      <Smooth>
+      <div className="mt-4 font-semibold text-[22px] leading-snug tracking-tight">
+        <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} danger={danger && pending} />
       </div>
-      {p.why && pending && <p className="mt-2.5 text-[15px] text-muted-foreground leading-relaxed">{p.why}</p>}
+      {danger && pending && <p className="mt-2 font-medium text-[15px] text-deny">{warningOf(p.act, p.res)}</p>}
+      {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
 
       {pending && (
         <Collapsible open={more} onOpenChange={setMore} className="mt-3">
-          <CollapsibleTrigger className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 font-medium text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <CollapsibleTrigger className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 font-semibold text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {more ? "Hide details" : "Details"}
             <ChevronRightIcon className={cn("size-4 motion-safe:transition-transform", more && "rotate-90")} />
           </CollapsibleTrigger>
@@ -265,7 +318,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
         {pending ? (
           decision
         ) : (
-          <Decided ok={p.state === "approved"}>
+          <Decided ok={p.state === "approved"} mark={<span ref={slot} className="size-14 shrink-0" />}>
             {p.state === "approved" ? (
               <span>
                 <span className="font-semibold">Allowed</span>
@@ -279,6 +332,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           </Decided>
         )}
       </div>
+      </Smooth>
     </div>
   );
 }

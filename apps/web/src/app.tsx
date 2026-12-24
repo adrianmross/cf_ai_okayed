@@ -1,4 +1,5 @@
 import { Logo } from "./components/logo";
+import { Loading } from "@okayed/design/okayed";
 import { Badge } from "@okayed/design/ui/badge";
 import {
   Sidebar,
@@ -15,6 +16,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@okayed/design/ui/sidebar";
+import { Thumb } from "@okayed/design/ui/thumb";
 import { ActivityIcon, MessageCircleIcon, Settings2Icon, ShieldCheckIcon } from "lucide-react";
 import { Suspense, lazy, useCallback, useState } from "react";
 import { OkayedProvider, useOkayed } from "./lib/okayed";
@@ -82,18 +84,19 @@ function Shell() {
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset">
         <SidebarHeader>
-          <a href="#chat" className="flex items-center gap-2 px-1.5 py-1 font-semibold text-[17px] tracking-tight">
-            <Logo className="size-6 shrink-0" />
+          <a href="#chat" className="flex items-center gap-2 px-1.5 py-1 font-semibold text-lg tracking-tight">
+            <Logo className="size-7 shrink-0" />
             <span className="group-data-[collapsible=icon]:hidden">okayed</span>
           </a>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="relative">
+                <li aria-hidden="true" className="contents"><Thumb className="rounded-xl bg-sidebar-accent" /></li>
                 {NAV.map((n) => (
                   <SidebarMenuItem key={n.route}>
-                    <SidebarMenuButton isActive={route === n.route} tooltip={n.label} onClick={() => go(n.route)} className="h-9">
+                    <SidebarMenuButton isActive={route === n.route} tooltip={n.label} onClick={() => go(n.route)} className="relative h-9 rounded-xl data-[active=true]:bg-transparent">
                       <n.icon />
                       <span>{n.label}</span>
                     </SidebarMenuButton>
@@ -118,13 +121,13 @@ function Shell() {
           <span className="font-semibold">{NAV.find((n) => n.route === route)?.label}</span>
         </header>
         {/* The chat stays mounted on other pages: remounting it mid-reply lost or reordered the replies. */}
-        <div className={route === "chat" ? "contents" : "hidden"}>
+        <div className={route === "chat" ? "contents *:animate-view" : "hidden"}>
           {/* The chat loads its saved messages before it shows. */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<Loading />}>
             <ChatView />
           </Suspense>
         </div>
-        {View && <Suspense fallback={null}><View /></Suspense>}
+        {View && <Suspense fallback={<Loading />}><View /></Suspense>}
       </SidebarInset>
     </SidebarProvider>
   );

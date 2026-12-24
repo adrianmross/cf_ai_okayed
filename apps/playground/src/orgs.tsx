@@ -106,9 +106,9 @@ export function OrgsView() {
   }, [userId, keys]);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-12 px-4 py-10 md:py-14 md:px-8">
+    <main className="animate-view mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
       <section className="space-y-2">
-        <h1 className="okayed-display text-4xl leading-[1.1] md:text-[44px]">Your company's sign-in, groups and OAuth</h1>
+        <h1 className="okayed-display text-3xl md:text-[40px]">Your company's sign-in, groups and OAuth</h1>
         <p className="max-w-3xl text-muted-foreground">
           People sign in with the identity provider they already use. Their groups set limits above their own rules, so an organization says what's possible and each person still okays things inside that. Agents connect over OAuth, and their token's scopes narrow it further. Everything below runs okayed's real code in your browser.
         </p>
@@ -120,7 +120,7 @@ export function OrgsView() {
             <div className="mb-2 text-muted-foreground text-xs">Signing in as</div>
             <div className="flex flex-wrap gap-1.5">
               {PEOPLE.map((p) => (
-                <button key={p.email} type="button" aria-pressed={p.email === who} onClick={() => setWho(p.email)} className="inline-flex items-center gap-1.5 rounded-full border bg-background py-1 pr-2.5 pl-1 text-sm aria-pressed:border-seal aria-pressed:bg-seal/8">
+                <button key={p.email} type="button" aria-pressed={p.email === who} onClick={() => setWho(p.email)} className="inline-flex items-center gap-1.5 rounded-full border bg-background py-1 pr-2.5 pl-1 text-sm aria-pressed:border-primary aria-pressed:bg-primary/8">
                   <AgentAvatar agent={p.name} className="size-5 text-[10px]" />{p.name.split(" ")[0]}{p.active ? "" : " (removed)"}
                 </button>
               ))}
@@ -242,8 +242,8 @@ function Step({ n, title, hint, children }: { n: string; title: string; hint: st
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-3">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-seal/10 font-semibold text-seal text-sm">{n}</span>
-        <h2 className="font-semibold text-[17px]">{title}</h2>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary text-sm">{n}</span>
+        <h2 className="font-semibold text-lg">{title}</h2>
         <Info>{hint}</Info>
       </div>
       {children}

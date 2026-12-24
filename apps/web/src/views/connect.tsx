@@ -35,10 +35,10 @@ export function Connect({ session }: { session: Session }) {
   return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-5 py-12">
       <div className="flex items-center gap-2 font-semibold text-xl"><Logo className="size-8" />okayed</div>
-      <div className="animate-rise space-y-5 rounded-3xl border bg-card p-5 shadow-sheet sm:p-6">
+      <div className="animate-rise space-y-5 rounded-[26px] border bg-card p-5 shadow-sheet">
         <div className="flex items-center gap-3">
-          <ActionTile tone="policy" icon={<PlugIcon />} size="md" />
-          <h1 className="okayed-display text-[26px] leading-[1.2]"><span className="text-seal">{client}</span> wants to connect to your okayed</h1>
+          <ActionTile tone="policy" icon={<PlugIcon />} size="lg" />
+          <h1 className="font-semibold text-xl leading-snug"><span className="text-primary">{client}</span> wants to connect to your okayed</h1>
         </div>
         <ul className="space-y-1.5 text-muted-foreground text-sm">
           <li>It becomes one of your agents: it can ask you for permission before it acts.</li>

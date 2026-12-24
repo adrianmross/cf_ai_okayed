@@ -1,5 +1,5 @@
 import type { Card } from "@okayed/core";
-import { ActionTile, NewRuleTile, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
+import { ActionTile, Loading, NewRuleTile, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
@@ -16,7 +16,7 @@ export function RulesView() {
   const world = useEditorWorld();
   const rules = useRules();
   const [editing, setEditing] = useState<{ rule: Rule; isNew: boolean } | null>(null);
-  if (!snap || !world) return <Page title="Rules"><Spinner /></Page>;
+  if (!snap || !world) return <Page title="Rules"><Loading /></Page>;
   const now = snap.now;
 
   return (
@@ -28,7 +28,7 @@ export function RulesView() {
       <div className="space-y-10">
         <OrganizationLimits />
         <Section title="Your rules" description="When no rule matches, okayed asks you.">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="okayed-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {rules.map((r) => {
               const p = ruleParts(r, now, snap.usage);
               const spent = !!r.budget && /^0 of/.test(p.budget ?? "");

@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon, CreditCardIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { DoneMark } from "./decided";
+import { Figure, type Feel } from "./figure";
 import { SwipeDecide } from "./swipe-decide";
 
 export type MoneyState = "open" | "paying" | "paid" | "declined" | "expired";
@@ -25,6 +25,9 @@ export interface MoneyCardProps {
   className?: string;
 }
 
+const WHITE: [number, number, number] = [255, 255, 255];
+const corner = (w: number) => ({ x: w - 28, y: 30, r: 100, fade: 0.34 });
+
 /**
  * Money, after a wallet card: who asks and for what, the amount big, how it would be paid, then "Swipe to pay" with
  * Not now at the end of the row. Decided, it folds to a small receipt, which a tap opens again. A light sweeps across
@@ -32,12 +35,13 @@ export interface MoneyCardProps {
  */
 export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, className }: MoneyCardProps) {
   const [unfold, setUnfold] = useState(false);
+  const feel = useRef<Feel | null>(null);
   const decided = state === "paid" || state === "declined" || state === "expired";
-  const face = "relative w-full max-w-sm overflow-hidden rounded-3xl bg-[linear-gradient(160deg,#1C3B2B,#12281D)] text-white shadow-sheet";
+  const face = "relative w-full max-w-sm overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-sheet";
   if (decided && !unfold) {
     return (
       <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}>
-        <DoneMark ok={state === "paid"} className="bg-white text-[#21452F]" />
+        <Figure mood={state === "paid" ? "allowed" : state === "declined" ? "denied" : "expired"} from="critical" ink={WHITE} className="-my-1 size-12 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{state === "paid" ? "Approved" : state === "declined" ? "Declined" : "Expired"} {amount}</span>
           <span className="block truncate text-sm text-white/70">{note ?? what}</span>
@@ -49,6 +53,7 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
   return (
     <div className={cn(face, "motion-safe:animate-rise", className)}>
       <span aria-hidden="true" className="okayed-sheen pointer-events-none absolute -inset-y-10 w-16 rotate-[18deg] bg-white/13" />
+      <Figure mood="critical" feel={feel} busy={state === "paying"} ink={WHITE} place={corner} className="absolute inset-0 size-full" />
       <div className="relative flex flex-col gap-2 p-5">
         <div className="flex items-center gap-2 text-sm text-white/72">
           <div className="min-w-0 flex-1">{head}</div>
@@ -60,7 +65,7 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
             <span className="font-semibold text-white/80 text-xs uppercase tracking-wider">Pay</span>
           )}
         </div>
-        <div className="okayed-display text-[46px] tabular leading-[50px]">{amount}</div>
+        <div className="font-semibold text-[40px] tabular leading-[46px] tracking-tight">{amount}</div>
         <div className="text-white/72">{what}</div>
         {method && (
           <button
@@ -76,7 +81,7 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
         )}
         <div className="pt-1">
           {state === "open" || state === "paying" ? (
-            <SwipeDecide light title={state === "paying" ? "Paying…" : "Swipe to pay"} label={`Pay ${amount}`} disabled={state === "paying"} onAllow={onPay} back={onDecline && { word: "Not now", onBack: onDecline }} />
+            <SwipeDecide light title={state === "paying" ? "Paying…" : "Swipe to pay"} label={`Pay ${amount}`} disabled={state === "paying"} onFeel={(f) => { feel.current = f; }} onAllow={onPay} back={onDecline && { word: "Not now", onBack: onDecline }} />
           ) : (
             <div className="font-semibold">{state === "paid" ? (note ?? "Approved") : state === "declined" ? "Declined" : "Expired"}</div>
           )}
