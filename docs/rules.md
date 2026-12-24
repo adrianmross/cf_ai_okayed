@@ -26,10 +26,10 @@ That becomes a rule: repo `adrianmross/okayed`, condition `checks.pass`, a 14-da
 merge under it is allowed as its own one-time permission, pinned to the PR's head commit, and the permission names
 the rule that allowed it. **Always allow…** on an approval card builds the same kind of rule from a real request.
 
-**Limits are optional.** Put one on a single rule ("up to 30 merges"), or add a limit shared across rules: global
-("everything, 100 points this week"), for one action ("merges, 10 a day") or for one agent ("the assistant, 50 points
-this week, counting what I allow too"). Points weigh actions by risk. When a limit runs out, the next request asks
-you, the card says what used it up, and one tap resets it.
+**Limits (beta) are optional,** and how they work may still change. Put one on a single rule ("up to 30 merges"), or
+add a limit shared across rules: global ("everything, 100 points this week"), for one action ("merges, 10 a day") or
+for one agent ("the assistant, 50 points this week, counting what I allow too"). Points weigh actions by risk. When a
+limit runs out, the next request asks you, the card says what used it up, and one tap resets it.
 
 New users start from the **Balanced** preset and no limits: reads, comments, merges with passing checks, and staging
 deploys are allowed; production deploys and spending ask. These are ordinary rules you can change in Rules, by

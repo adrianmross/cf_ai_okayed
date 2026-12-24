@@ -124,6 +124,11 @@ export function VerdictPill({ verdict, children, className }: { verdict: keyof t
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs", VERDICT[verdict].cls, className)}>{children ?? VERDICT[verdict].label}</span>;
 }
 
+/** Marks a feature that works but may still change. Put it after the feature's heading. */
+export function BetaBadge({ className }: { className?: string }) {
+  return <span className={cn("inline-flex items-center rounded-full bg-primary/12 px-2 py-0.5 font-medium text-primary text-xs", className)}>Beta</span>;
+}
+
 /** A Shortcuts editor block: an icon on the left, a sentence of tokens on the right, stacked into a flow. */
 export function Step({ icon, children, className, ...props }: ComponentProps<"div"> & { icon: ReactNode }) {
   return (

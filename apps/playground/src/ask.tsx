@@ -1,4 +1,4 @@
-import { ActionTile, AgentAvatar, Choice, NewRuleTile, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle, PHRASE } from "@okayed/design/okayed";
+import { ActionTile, AgentAvatar, BetaBadge, Choice, NewRuleTile, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle, PHRASE } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { CATALOG, DEFAULT_POSTURE, decideAll, labelRes, personalLayer, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
 import { useState } from "react";
@@ -64,7 +64,7 @@ export function AskView() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold text-lg">Limits</h2>
+        <div className="flex items-center gap-2"><h2 className="font-semibold text-lg">Limits</h2><BetaBadge /></div>
         <div className="flex flex-wrap items-center gap-2">
           {budgets.map((b) => (
             <span key={b.id} className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2 text-sm">

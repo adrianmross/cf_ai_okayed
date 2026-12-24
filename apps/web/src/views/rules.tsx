@@ -1,5 +1,5 @@
 import type { Card } from "@okayed/core";
-import { ActionTile, Loading, NewRuleTile, RuleEditor, RuleTile, VerdictPill, blankRule, tileText } from "@okayed/design/okayed";
+import { ActionTile, BetaBadge, Loading, NewRuleTile, RuleEditor, RuleTile, VerdictPill, blankRule, tileText } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
@@ -131,6 +131,7 @@ function LimitsSection({ budgets }: { budgets: SharedBudget[] }) {
   return (
     <Section
       title="Limits"
+      badge={<BetaBadge />}
       description="Optional. A limit caps how much your rules allow on their own; when it runs out, okayed asks you instead. Points weigh actions by risk: a read is 1, a comment 3, a merge or production deploy 8, a purchase 20."
       action={
         <DropdownMenu>
