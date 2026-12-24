@@ -171,7 +171,7 @@ in `packages/core`:
 | Port | What it needs | Cloudflare adapter | Elsewhere |
 |---|---|---|---|
 | `Store` | per-user key/value with a serializable `transaction` | Durable Object storage ([why](cloudflare.md)) | Postgres row lock, SQLite, Redis `WATCH` |
-| `Drafter` | text in, JSON proposal out | Workers AI (Llama 3.3) | `OpenAICompatibleDrafter` for any OpenAI-compatible endpoint; `HeuristicDrafter` offline |
+| `Drafter` | text in, JSON proposal out | Workers AI (Llama 3.3) | `OpenAICompatibleDrafter` for any OpenAI-compatible endpoint; `DecisionDrafter` puts a decision model in front of either; `HeuristicDrafter` offline |
 | `Lifecycle` | durable "wake me at t / when confirmed" | Workflows | `DurableLifecycle` on the same store, Temporal, a cron + queue |
 | `Signer` | BIP-340 Schnorr over the event id | key from Worker secret | KMS, HSM, a hardware key |
 | `Clock` | `now()` in unix seconds | `Date.now` | — |
@@ -244,14 +244,21 @@ The engine already answers the last two deterministically, or asks. A model only
 `packages/core/test/interpret.test.ts` scores drafters on twenty cases, from plain okays to prompt injections. It
 counts the intent (the bounded choice) on its own, and the outcome, which is what the engine ends up doing with the
 draft: the right grant, the right rule, a question, or nothing. A weak model can't widen anything, so it shows up as
-needless questions and missed meaning. The heuristic runs on every test run and guards a baseline. With credentials,
-`EVAL_MODELS` runs Workers AI models (Llama 3.3, gpt-oss), OpenAI, or any OpenAI-compatible endpoint side by side.
+needless questions and missed meaning. The heuristic runs on every test run and guards a baseline.
+`pnpm eval:interpret` scores Llama 3.3 beside it, without the decision model, and `EVAL_MODELS` adds other Workers AI models, OpenAI, or
+any OpenAI-compatible endpoint ([how to run it](rules.md#interpreting-people)).
 
-Fast decision models fit the bounded part. OpenAI's Decisions API answers a question from a fixed set of options in
-one call, reportedly in about 150 ms. Jev is similar. Either could pick the intent and the request without drafting
-JSON. Neither is wired in yet: their API references couldn't be checked from this build environment, and each is a
-paid external service. The place for one is a drafter that asks the bounded questions and leaves the rest to the
-engine, scored by the same evals.
+Decision models fit the bounded part. `DecisionDrafter` asks one, in a single call, the first two questions:
+
+- **What kind of message is it?** Below 0.7 probability, the next drafter reads the message instead.
+- **Which pending request does it mean?** Asked only when several are waiting. Below 0.85, none is picked and the engine
+  asks the person.
+
+The engine reads targets, durations, counts and conditions from the words, so a one-off okay and most rules then need no
+language model. Explanations, a rule the words alone don't give, and any message the decision model is unsure about, or
+fails on within three seconds, go to the next drafter. It can't widen anything: a picked request that doesn't fit the person's words is dropped, and the
+person still confirms the card. Allow, ask, block and risk are never put to a decision model; they stay in the engine.
+Set one up in [`rules.md`](rules.md#interpreting-people).
 
 ## How it fits
 

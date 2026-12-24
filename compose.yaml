@@ -12,6 +12,10 @@ services:
       DRAFT_BASE_URL: ${DRAFT_BASE_URL:-}
       DRAFT_API_KEY: ${DRAFT_API_KEY:-}
       MODEL: ${MODEL:-}
+      DECISION_PROVIDER: ${DECISION_PROVIDER:-}
+      DECISION_API_KEY: ${DECISION_API_KEY:-}
+      DECISION_MODEL: ${DECISION_MODEL:-}
+      DECISION_URL: ${DECISION_URL:-}
     volumes: ["okayed:/data"]
     restart: unless-stopped
 
