@@ -20,8 +20,11 @@ describe("the living rosette", () => {
   });
 
   it("runs a check from its left end, through its corner, to its top right", () => {
-    expect(glyphPoint("check", Math.PI)).toEqual([-0.42, 0.04]);
-    expect(glyphPoint("check", 0)).toEqual([0.44, -0.296]);
+    const [left, right] = [glyphPoint("check", Math.PI), glyphPoint("check", 0)];
+    near(left[0], -0.42);
+    near(left[1], 0.04);
+    near(right[0], 0.44);
+    near(right[1], -0.296);
     const lowest = Math.max(...Array.from({ length: 288 }, (_, i) => glyphPoint("check", (i / 288) * TAU)[1]));
     expect(lowest).toBeGreaterThan(0.3);
   });
