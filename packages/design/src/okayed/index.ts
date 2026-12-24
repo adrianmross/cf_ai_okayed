@@ -9,5 +9,6 @@ export * from "./money";
 export * from "./approval-actions";
 export * from "./approval";
 export * from "./receipt";
+export * from "./rosette";
 export * from "./rule";
 export * from "./editor";

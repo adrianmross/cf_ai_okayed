@@ -117,11 +117,10 @@ function Cuts({ cuts }: { cuts: Beyond[] }) {
   );
 }
 
-const who = "font-semibold text-[color-mix(in_oklch,var(--ask)_58%,var(--foreground))]";
-const what = "font-semibold text-primary";
-const where = "font-semibold underline decoration-dashed decoration-[1.5px] decoration-muted-foreground/55 underline-offset-[5px]";
+const what = "text-seal";
+const where = "underline decoration-1 decoration-foreground/25 underline-offset-[5px]";
 
-/** "Allow Assistant to merge PR #182 in adrianmross/okayed?": who in one tone, the verb in another, targets underlined. */
+/** "Allow Assistant to merge PR #182 in adrianmross/okayed?": the verb in the seal's blue, each exact target underlined. */
 export function ApprovalQuestion({ agent, act, res }: { agent: string; act: string; res: string[] }) {
   const meta = actionMeta(act);
   const targets = res.map((r, i) => {
@@ -134,7 +133,7 @@ export function ApprovalQuestion({ agent, act, res }: { agent: string; act: stri
   });
   return (
     <span>
-      Allow <span className={who}>{agentName(agent)}</span> to <span className={what}>{meta.verb}</span>
+      Allow {agentName(agent)} to <span className={what}>{meta.verb}</span>
       {targets}?
     </span>
   );
@@ -210,10 +209,10 @@ export function ApprovalCard(p: ApprovalCardProps) {
     ));
 
   return (
-    <div className={cn("relative w-full max-w-md animate-rise rounded-[26px] border bg-card p-5 shadow-sm", !pending && "shadow-none", p.className)}>
+    <div className={cn("relative w-full max-w-md animate-rise rounded-3xl border bg-card p-5 shadow-sheet sm:p-6", !pending && "shadow-none", p.className)}>
       <div className="flex items-center gap-3">
-        {p.serviceIcon ?? <ActionTile act={p.act} size="md" className="size-11 rounded-[13px]" />}
-        <span className="min-w-0 flex-1 truncate font-semibold text-[17px]">{p.service ?? meta.service}</span>
+        {p.serviceIcon ?? <ActionTile act={p.act} size="md" />}
+        <span className="min-w-0 flex-1 truncate font-medium text-[15px]">{p.service ?? meta.service}</span>
         {(p.risk === "high" || p.risk === "critical") && <span className="font-medium text-deny text-sm">{p.risk === "critical" ? "Critical" : "High risk"}</span>}
         <Popover>
           <PopoverTrigger className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label="About this request">
@@ -236,14 +235,14 @@ export function ApprovalCard(p: ApprovalCardProps) {
         </Popover>
       </div>
 
-      <div className="mt-4 font-semibold text-[22px] leading-snug tracking-tight">
+      <div className="okayed-display mt-5 text-[26px] leading-[1.22]">
         <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} />
       </div>
-      {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
+      {p.why && pending && <p className="mt-2.5 text-[15px] text-muted-foreground leading-relaxed">{p.why}</p>}
 
       {pending && (
         <Collapsible open={more} onOpenChange={setMore} className="mt-3">
-          <CollapsibleTrigger className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 font-semibold text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <CollapsibleTrigger className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 font-medium text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {more ? "Hide details" : "Details"}
             <ChevronRightIcon className={cn("size-4 motion-safe:transition-transform", more && "rotate-90")} />
           </CollapsibleTrigger>

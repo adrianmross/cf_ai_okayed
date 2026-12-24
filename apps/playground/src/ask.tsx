@@ -40,9 +40,9 @@ export function AskView() {
     });
 
   return (
-    <main className="mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
-      <section className="space-y-4 rounded-3xl border bg-card p-5 shadow-sm md:p-7">
-        <p className="text-[22px] leading-[2.2] md:text-[26px]">
+    <main className="mx-auto max-w-5xl space-y-12 px-4 py-10 md:px-8 md:py-14">
+      <section className="space-y-4 rounded-3xl border bg-card p-5 shadow-sheet md:p-9">
+        <p className="okayed-display text-[24px] leading-[2] md:text-[32px]">
           Can{" "}
           <Choice label="Agent" value={q.agent} options={AGENTS.map((a): [string, string] => [agentName(a), a])} onPick={(agent) => setQ({ ...q, agent })} />{" "}
           <Choice label="Action" value={q.act} tone="merge" options={Object.keys(CATALOG).map((a): [string, string] => [PHRASE[a] ?? a, a])} onPick={(act) => setQ({ ...q, act })} />{" "}
@@ -52,7 +52,7 @@ export function AskView() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           {/* Same height whatever the answer, so nothing below moves when it changes. */}
           <div className="min-w-0 flex-1">
-            <div className={`font-semibold text-4xl transition-colors duration-300 ${WORD_CLS[d.verdict]}`}>{WORD[d.verdict]}</div>
+            <div className={`okayed-display text-5xl transition-colors duration-300 ${WORD_CLS[d.verdict]}`}>{WORD[d.verdict]}</div>
             <p className="mt-1 line-clamp-2 min-h-[2lh] text-muted-foreground">{d.reason}</p>
             <p className="mt-1 min-h-[1lh] truncate text-muted-foreground text-sm">
               {d.decidedBy?.startsWith("budget:") ? "A rule allows it, but a limit it counts against is used up." : decidedBy ? `Decided by “${decidedBy.note ?? tileTitle(decidedBy).title}”.` : ""}
@@ -63,7 +63,7 @@ export function AskView() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold text-lg">Limits</h2>
+        <h2 className="font-semibold text-[17px]">Limits</h2>
         <div className="flex flex-wrap items-center gap-2">
           {budgets.map((b) => (
             <span key={b.id} className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2 text-sm">
@@ -82,7 +82,7 @@ export function AskView() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-semibold text-lg">Rules</h2>
+            <h2 className="font-semibold text-[17px]">Rules</h2>
             <p className="text-muted-foreground text-sm">Tap one to change it. Start from a preset:</p>
           </div>
           <div className="flex gap-1.5">

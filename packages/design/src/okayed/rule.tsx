@@ -1,8 +1,7 @@
-import { MoreHorizontalIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
-import { actionMeta } from "./actions";
-import { VERDICT } from "./primitives";
+import { ActionTile, VerdictPill } from "./primitives";
 
 export interface RuleTileProps extends ComponentProps<"button"> {
   act: string;
@@ -13,30 +12,24 @@ export interface RuleTileProps extends ComponentProps<"button"> {
 }
 
 
-/** A rule in the library, as Shortcuts shows a shortcut: a colour, an icon, a name, and what it does. */
+/** A rule in the library: its action's mark, what it decides, a name, and what it covers. */
 export function RuleTile({ act, title, subtitle, effect, spent, className, ...props }: RuleTileProps) {
-  const meta = actionMeta(act);
-  const Icon = meta.icon;
   return (
     <button
       type="button"
-      data-tone={effect === "deny" ? "any" : meta.tone}
-      className={cn(
-        "okayed-tile group relative flex aspect-[1.55] w-full flex-col justify-between rounded-2xl p-3.5 text-left shadow-sm outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            className={cn(
+        "group relative flex min-h-34 w-full flex-col justify-between gap-5 rounded-2xl border bg-card p-4 text-left outline-none transition-colors hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50",
         className,
       )}
       {...props}
     >
       <span className="flex items-start justify-between">
-        <Icon className="size-6" strokeWidth={2.2} />
-        <span className="flex items-center gap-1">
-          <span className={cn("rounded-full bg-white/20 px-2 py-0.5 font-medium text-[11px] backdrop-blur-sm", spent && "bg-black/25")}>{spent ? "Limit reached" : VERDICT[effect].label}</span>
-          <MoreHorizontalIcon className="size-5 opacity-70" />
-        </span>
+        <ActionTile act={act} tone={effect === "deny" ? "any" : undefined} />
+        <VerdictPill verdict={spent ? "ask" : effect}>{spent ? "Limit reached" : undefined}</VerdictPill>
       </span>
       <span>
-        <span className="block font-semibold text-[15px] leading-tight">{title}</span>
-        <span className="mt-0.5 block truncate text-[13px] text-white/80">{subtitle}</span>
+        <span className="block font-medium text-[15px] leading-tight">{title}</span>
+        <span className="mt-0.5 block line-clamp-2 text-[13px] text-muted-foreground">{subtitle}</span>
       </span>
     </button>
   );
@@ -47,10 +40,10 @@ export function NewRuleTile({ className, children = "New rule", ...props }: Comp
   return (
     <button
       type="button"
-      className={cn("flex aspect-[1.55] w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed text-muted-foreground transition hover:border-primary/50 hover:text-primary", className)}
+      className={cn("flex min-h-34 w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-input border-dashed text-muted-foreground outline-none transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}
       {...props}
     >
-      <span className="text-3xl leading-none">+</span>
+      <PlusIcon className="size-5" strokeWidth={1.75} aria-hidden="true" />
       <span className="font-medium text-sm">{children}</span>
     </button>
   );

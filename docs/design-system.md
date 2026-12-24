@@ -14,44 +14,57 @@ The same pieces install into any shadcn app from okayed's registry (below).
 
 ## The idea
 
-An approval should feel like pressing a seal on one specific thing. Rules should feel like building a Shortcut:
-pick a coloured action, tap the words that matter, and read back a sentence. So:
+okayed produces signed documents, so it should read like one: ink on paper, exact words, and a seal where someone
+gives their okay. Building a rule should still feel like building a Shortcut: pick an action, tap the words that
+matter, and read back a sentence. So:
 
-- **Quiet ground, loud decisions.** Neutrals are cool and calm. The only strong colours are the action tiles
-  (what kind of thing) and the decision colours (what will happen).
-- **One accent, for the act of approving.** Cobalt "seal" is the primary button, the seal stamp and the focus ring.
-  Nothing else is cobalt.
-- **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
-  shows variables. A value that can't change has no chevron.
+- **Quiet page, loud decisions.** Neutrals are close to white and close to black. Hairlines separate things; only a
+  card that asks for a decision lifts off the page.
+- **One blue, for the act of approving.** The swipe track, the seal, the verb you are allowing and the focus ring.
+  Ordinary buttons are ink. If something is blue and isn't about approving, it's wrong.
+- **What you okay is in the serif.** The approval's question, an amount, a page's title. Everything the app says
+  around it is in the sans, so the words that bind you never look like interface.
+- **Every value you can change is a token.** It's a tinted inline pill with a small chevron, as Shortcuts shows
+  variables. A value that can't change has no chevron.
 - **Say what will happen, in words.** Each card leads with a sentence ("Deploy example.com to production"), and
   the chips under it say exactly what's pinned ("Only commit 3f9a1c2 · Once · For 15 minutes").
 
 ## Colour
 
-All colours are OKLCH tokens, redefined under `.dark`. Components never use a literal colour.
+All colours are OKLCH tokens, redefined under `.dark`. Components never use a literal colour, except the logo and the
+money card, which look the same in both themes.
 
 | Token | Role |
 |---|---|
-| `--background`, `--card`, `--muted`, `--border` | Cool neutrals with a slight blue bias (hue 262–268). |
-| `--primary` / `--seal` | Cobalt. Approve buttons, the seal, focus rings. |
+| `--background`, `--card`, `--muted`, `--border` | Paper: near-white (near-black in dark) with a trace of the seal's hue, 264. |
+| `--foreground`, `--primary` | Ink: text, and ordinary buttons. |
+| `--seal` | The one accent, as text, lines and tints. |
+| `--seal-fill`, `--seal-foreground` | The accent as a ground, with text on it: the swipe track. |
 | `--allow` | Green: allowed. |
 | `--ask` | Amber: asks you. |
 | `--deny` | Red: blocked, refused, taken back, high risk. |
-| `--tile-<family>-from/to` | Gradient pairs for action tiles: `read` slate, `comment` sky, `merge` violet, `deploy` teal, `spend` coral, `policy` cobalt, `any` grey. |
+| `--tone-<family>` | An action's mark: `read` slate, `comment` blue, `merge` violet, `deploy` teal, `spend` rust, `policy` the seal, `any` grey. All at about one lightness, so none shouts. |
+| `--tone-ground` | How much of its tone a mark's ground takes: 9%, 15% in dark. |
 
-Decision colours are semantic and never decorative. Tile colours mean only "what kind of action".
+Decision colours are semantic and never decorative. Tones mean only "what kind of action". Text in each of these
+colours has a contrast of at least 4.5:1 on the grounds it's used on, in both themes; check it again when you change one.
 
 ## Type
 
-- **Onest** (variable) for everything you read. Headings use tight tracking (−0.015em) and `text-wrap: balance`.
+- **Source Serif 4** (variable, with optical sizes) through the `okayed-display` class: page titles, the approval's
+  question, an amount, a verdict. 26px on a card, 36–44px for a page, 52–84px on the front page. Weight 420, tight
+  tracking (−0.022em). Never for labels, buttons or running text.
+- **Instrument Sans** (variable) for everything else. Labels are weight 500 and section headings 600.
 - **JetBrains Mono** (variable) for ids, hashes, events and transcripts.
-- Sizes: 15px chat text and 17px card sentences, with Tailwind's scale elsewhere. Numbers that line up use
-  `tabular-nums`.
+- Sizes: 15px chat and card text, 17px section headings, with Tailwind's scale elsewhere. Numbers that line up use
+  `tabular-nums`. Labels are in sentence case, never spaced capitals.
 
 ## Shape and motion
 
-- The base radius is 14px (`--radius`). Cards and tiles use `rounded-2xl`, tokens `rounded-md`, chips and status pills
-  `rounded-full`.
+- Controls are pills: buttons, toggles, tabs, chips. Inputs are 10px. Tokens use `rounded-md`, tiles and lists
+  `rounded-2xl` (16px), and a card that asks for a decision `rounded-3xl` (24px).
+- Lines, not shadows. `shadow-sheet` is only for what lifts off the page: the approval card, the money card and the
+  composer.
 - Two animations, both turned off for `prefers-reduced-motion`:
   - `animate-rise`: a card arriving in the chat (6px, 360ms).
   - `animate-seal`: the seal pressing down (scale and rotate with a slight overshoot, 520ms).
@@ -62,7 +75,7 @@ Decision colours are semantic and never decorative. Tile colours mean only "what
 
 ### Action tile — `ActionTile`
 
-A rounded square with a gradient by family and a white icon (`lucide`). Sizes `sm` (28px), `md` (40px) and `lg`
+A rounded square in a light tint of its family's tone, with the icon (`lucide`) in that tone. Sizes `sm` (28px), `md` (40px) and `lg`
 (56px). An action looks the same everywhere: the merge tile in the chat, the library and the editor is one tile.
 
 | Action | Icon | Family |
@@ -73,6 +86,11 @@ A rounded square with a gradient by family and a white icon (`lucide`). Sizes `s
 | `site.deploy` | rocket | deploy |
 | `spend.money` | credit card | spend |
 | a rule change | shield | policy |
+
+### Rosette — `Rosette`
+
+The engraving behind a permission, as on a banknote: fine woven lines in the seal's blue. It marks a place where
+someone is asked for their okay. Use it at most once on a page, behind the card, and never under text.
 
 ### Token — `Token`, `Choice`
 
@@ -85,8 +103,8 @@ From top to bottom:
 
 1. Where: the service's tile and name ("Sites", "GitHub", a pack's title), "High risk" when it is, and ⓘ, which says
    how the answer is signed and what Always covers.
-2. The question, in plain words: "Allow **Assistant** to **deploy** example.com to production?" The agent is in
-   one tone, the verb in another, and each exact target is underlined (`ApprovalQuestion`).
+2. The question, in plain words: "Allow **Assistant** to **deploy** example.com to production?" The verb is in
+   the seal's blue, and each exact target is underlined (`ApprovalQuestion`).
 3. The agent's reason, in grey, because it's their claim.
 4. **Details**, a tap away: the scope chips (the commit, the use count, the time, the conditions), what was left out
    of the model's draft, Allow without Face ID, and Make a rule… (the rule editor, prefilled).
@@ -148,8 +166,8 @@ It carries the seal when you approved it yourself.
 
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
-A Shortcuts library tile: the family gradient, the icon, a decision pill (Allowed, Asks you, Blocked, Limit
-reached), a name and a one-line summary. The last tile in the grid is a dashed "+ New rule".
+A white tile in a grid: the action's mark, what the rule decides (a dot and a word: Allowed, Asks you, Blocked, Limit
+reached), a name and a short summary. A blocked action's mark goes grey. The last tile is a dashed "New rule".
 
 ### Rule editor — `RuleEditor`
 
@@ -167,7 +185,7 @@ props and returns rules, so the web app saves to the server and the playground k
 AI Elements' structure:
 
 - a conversation that sticks to the bottom
-- user messages as cobalt bubbles, assistant messages as plain text
+- user messages as grey bubbles, assistant messages as plain text
 - each tool call as a collapsible row with its action tile and a status ("Waiting for you", "Done", "Not allowed")
 
 The approval card and the receipt render directly under the tool call they belong to.
@@ -224,9 +242,9 @@ npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swip
 
 | Item | What |
 |---|---|
-| `okayed-theme` | The tokens, fonts, tile gradients and animations, merged into your CSS. |
+| `okayed-theme` | The tokens, fonts, marks and animations, merged into your CSS. |
 | `okayed-engine` | The policy engine, pure TypeScript. |
-| `okayed-primitives` | Action tiles, avatars, tokens, the seal, verdict pills, steps. |
+| `okayed-primitives` | Action tiles, avatars, tokens, the seal, the rosette, verdict pills, steps. |
 | `swipe-decide` | Swipe to decide, and its gesture model. |
 | `money-card`, `done-mark` | The payment card, and the decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |

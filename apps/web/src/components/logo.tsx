@@ -1,15 +1,9 @@
-/** The okayed mark: a check on a cobalt tile. */
+/** The okayed mark: a check on a tile of the seal's ink. The ink stays the same in both themes, as a stamp's does. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="okayed-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--tile-policy-from)" />
-          <stop offset="1" stopColor="var(--tile-policy-to)" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#okayed-mark)" />
-      <path d="M9 16.5l4.6 4.6L23 11.6" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="32" height="32" rx="8" fill="#1f47b8" />
+      <path d="M9.4 16.6l4.4 4.4 8.8-9.4" fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

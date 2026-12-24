@@ -13,7 +13,7 @@ export interface MoneyCardProps {
   amount: string;
   /** What it's for: "example.org, for a year". */
   what: ReactNode;
-  /** How it would be paid: "Demo card ···· 4242". */
+  /** How it would be paid: "Demo card •••• 4242". */
   method?: string;
   /** Change how it's paid. */
   onMethod?: () => void;
@@ -33,7 +33,7 @@ export interface MoneyCardProps {
 export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, className }: MoneyCardProps) {
   const [unfold, setUnfold] = useState(false);
   const decided = state === "paid" || state === "declined" || state === "expired";
-  const face = "relative w-full max-w-sm overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-md";
+  const face = "relative w-full max-w-sm overflow-hidden rounded-3xl bg-[linear-gradient(160deg,#1C3B2B,#12281D)] text-white shadow-sheet";
   if (decided && !unfold) {
     return (
       <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}>
@@ -60,7 +60,7 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
             <span className="font-semibold text-white/80 text-xs uppercase tracking-wider">Pay</span>
           )}
         </div>
-        <div className="font-semibold text-[40px] tabular leading-[46px] tracking-tight">{amount}</div>
+        <div className="okayed-display text-[46px] tabular leading-[50px]">{amount}</div>
         <div className="text-white/72">{what}</div>
         {method && (
           <button

@@ -15,4 +15,6 @@ This will be 0.1.0, the first release.
 - **Agents:** remote MCP over OAuth, MCP over stdio, an HTTP API and a TypeScript client.
 - **Connectors:** GitHub merges, Cloudflare Pages and DNS, and Slack posts, plus capability packs for other actions.
 - **Organizations:** limits by group from SCIM, OIDC, SAML attributes or Cloudflare Access.
+- **Design system:** ink on paper with one blue for approving, a serif for what you okay, a front page with a card to
+  try, and a registry any shadcn app can install from ([design system](docs/design-system.md)).
 - **Runtimes:** a Cloudflare Worker with the full demo, and the API on Node with SQLite.

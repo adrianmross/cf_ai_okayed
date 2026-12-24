@@ -20,7 +20,7 @@ export const MessageContent = ({ children, className, ...props }: HTMLAttributes
   <div
     className={cn(
       "flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-[15px] leading-relaxed",
-      "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-primary group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-primary-foreground",
+      "group-[.is-user]:rounded-[20px] group-[.is-user]:bg-secondary group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-secondary-foreground",
       "group-[.is-assistant]:text-foreground",
       className,
     )}
@@ -35,7 +35,7 @@ function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/\S+)/g).map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("`") && part.endsWith("`")) return <code key={i} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">{part.slice(1, -1)}</code>;
-    if (/^https?:\/\//.test(part)) return <a key={i} href={part} className="text-primary underline underline-offset-2" target="_blank" rel="noreferrer">{part}</a>;
+    if (/^https?:\/\//.test(part)) return <a key={i} href={part} className="text-seal underline underline-offset-2" target="_blank" rel="noreferrer">{part}</a>;
     return <Fragment key={i}>{part}</Fragment>;
   });
 }

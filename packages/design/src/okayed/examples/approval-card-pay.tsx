@@ -14,7 +14,7 @@ export function ApprovalCardPay() {
       when={[]}
       risk="high"
       what="example.org, for a year"
-      method="Visa ···· 4242"
+      method="Visa •••• 4242"
       state={state}
       passkey="ready"
       onApprove={() => setState("approved")}

@@ -5,7 +5,7 @@ import { Spinner } from "../ui/spinner";
 
 const KNOB = 56;
 const TONES = {
-  primary: { track: "bg-primary/10", fill: "bg-primary/20", knob: "bg-primary text-primary-foreground", text: "text-primary" },
+  primary: { track: "bg-seal/10", fill: "bg-seal/20", knob: "bg-seal-fill text-seal-foreground", text: "text-seal" },
   allow: { track: "bg-allow/10", fill: "bg-allow/20", knob: "bg-allow text-white", text: "text-allow" },
   deny: { track: "bg-deny/10", fill: "bg-deny/18", knob: "bg-deny text-white", text: "text-deny" },
 } as const;
