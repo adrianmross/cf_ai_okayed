@@ -48,7 +48,8 @@ As a loader it's `Loading` for a page, a small `Figure` beside "Thinking…" in 
 of it, inside buttons and on a swipe's knob.
 
 `Aura` puts it behind a card on show, and only behind it, faint, so its petals or thorns just show past the edges. It never
-crosses the card's own text. It follows a swipe on every frame through a `feel` ref: thorns soften and it eases toward
+crosses the card's own text. Below 640px there's no room beside the card, so a smaller one rises whole from behind its top
+edge instead. It follows a swipe on every frame through a `feel` ref: thorns soften and it eases toward
 green as you swipe to allow, and it shrinks as you swipe to deny. Once answered it draws in under the card and is gone,
 while a small figure beside "Allowed" becomes the check. The figure is decorative: the same thing is always said in
 words.

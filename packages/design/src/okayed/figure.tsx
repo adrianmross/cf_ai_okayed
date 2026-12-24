@@ -348,14 +348,20 @@ export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | 
 
 /**
  * Something that asks, with the figure behind it and only behind it: its petals or thorns show faintly past the edges.
- * Once it's answered they draw in under it and are gone.
+ * Once it's answered they draw in under it and are gone. A phone has no room beside the card, so there a smaller one
+ * rises whole from behind its top edge, where neither the screen nor what's under the card can cut it off.
  */
 export function Aura({ on = true, children, className, ...figure }: AuraProps) {
   const box = useRef<HTMLDivElement>(null);
-  const place = useCallback((w: number, h: number) => ({ x: w / 2, y: h / 2, r: (box.current?.offsetWidth ?? w) * 0.61 }), []);
+  const place = useCallback((w: number, h: number) => {
+    const wide = box.current?.offsetWidth ?? w;
+    // The same width as `max-sm`, which puts the canvas's middle on the card's top edge.
+    if (matchMedia("(width < 40rem)").matches) return { x: w / 2, y: h / 2 + wide * 0.18, r: wide * 0.36 };
+    return { x: w / 2, y: h / 2, r: wide * 0.61 };
+  }, []);
   return (
     <div ref={box} className={cn("relative isolate w-full", className)}>
-      {on && <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 dark:opacity-45" />}
+      {on && <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 max-sm:top-0 max-sm:w-full dark:opacity-45" />}
       {children}
     </div>
   );
