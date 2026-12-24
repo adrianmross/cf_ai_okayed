@@ -53,10 +53,44 @@ the engine ends up doing with each draft:
 
 ```bash
 pnpm --filter @okayed/core test interpret                     # the heuristic: 18/20 intent, 17/20 outcome
-EVAL_MODELS="cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast,cf:@cf/openai/gpt-oss-120b" \
-  CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @okayed/core test interpret
-EVAL_MODELS="openai:gpt-5-mini" OPENAI_API_KEY=… pnpm --filter @okayed/core test interpret
 ```
+
+Llama 3.3 on its own reads people worse than the heuristic it falls back to. Three runs on Workers AI, 24 December 2026:
+
+| Drafter | Intent | Outcome | Typical reply |
+|---|---|---|---|
+| Heuristic alone | 18/20 | 17/20 | under 1 ms |
+| Llama 3.3 70B alone | 12/20, 13/20, 12/20 | 11/20, 11/20, 11/20 | 1.5 s |
+
+It handles okays as well as the heuristic does, and misses all six standing rules. Its replies, printed in a fourth run
+(13/20 and 11/20), show why: it labels almost everything a grant. For four of the rules it wrote out a rule and still
+called the message a grant, so the rule was dropped. Every miss ended in a question, a refusal or a proposed rule for
+the person to check, never in a broader grant.
+
+To repeat it, log in to Cloudflare in your own terminal and run the eval. It calls the deployed model through the
+Worker's own drafter, and no token has to be copied anywhere:
+
+```bash
+pnpm install
+pnpm --filter @okayed/worker exec wrangler login              # opens the browser; once
+pnpm eval:interpret                                           # the heuristic, then Llama 3.3 three times
+```
+
+With more than one Cloudflare account, put `CLOUDFLARE_ACCOUNT_ID=…` in front of the last command. The calls run on
+your account and count toward Workers AI's daily free allocation.
+
+Any other model is scored on the same cases, side by side. `EVAL_RUNS` sets how many times each one runs:
+
+```bash
+EVAL_MODELS="workers-ai:@cf/meta/llama-3.3-70b-instruct-fp8-fast,workers-ai:@cf/openai/gpt-oss-120b" pnpm eval:interpret
+EVAL_MODELS="openai:gpt-5-mini" OPENAI_API_KEY=… EVAL_RUNS=1 pnpm eval:interpret
+EVAL_MODELS="compat:llama3.3" OPENAI_BASE_URL=http://localhost:11434/v1 pnpm eval:interpret
+```
+
+Each run is reported on its own, because a model's answers can vary even at temperature 0. A reply that isn't a usable
+draft misses both columns, although in the app the heuristic would answer instead. If a call fails (no login, a rate
+limit, the network), the model gets no score rather than a low one, and the command exits with an error. `EVAL_RAW=1`
+prints each Workers AI reply word for word.
 
 Part of the work is a bounded choice (is this an okay, a rule or a question; which pending request; which site), and
 the intent column scores it on its own. Decision models fit that part: they answer closed questions with a

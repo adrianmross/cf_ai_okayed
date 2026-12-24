@@ -9,7 +9,8 @@
     "dev:local": "mkdir -p ../web/dist && wrangler dev --env local",
     "deploy": "pnpm --dir ../.. build:site && wrangler queues create okayed-approver-wake 2>/dev/null; wrangler deploy --env=\"\"",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:interpret": "vitest run --config eval/vitest.config.ts"
   },
   "dependencies": {
     "@cloudflare/ai-chat": "^0.12.2",
