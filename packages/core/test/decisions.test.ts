@@ -1,6 +1,6 @@
 import { defaultPolicy, type Request } from "@okayed/engine";
 import { describe, expect, it } from "vitest";
-import { DecisionDrafter, HeuristicDrafter, HttpDecider, chatCard, withDecisions, type ChoiceAnswer, type Decider, type Draft, type Drafter } from "../src/index.ts";
+import { DECISION_PROVIDERS, DecisionDrafter, HeuristicDrafter, HttpDecider, chatCard, withDecisions, type ChoiceAnswer, type Decider, type Draft, type Drafter } from "../src/index.ts";
 import { NOW, PR, TARGETS } from "./interpret.cases.ts";
 
 const req = (id: string, act: string, res: string): Request => ({ id, aud: "agent:assistant", act, res: [res], why: "", at: NOW - 60, exp: NOW + 1800 });
@@ -109,13 +109,26 @@ describe("HttpDecider", () => {
     expect(seen[0]!.body).toEqual({ model: "m", state: "hi", questions: { intent: { type: "choice", instructions: "which?", criteria: { a: "A", b: "B" } } } });
   });
 
-  it("speaks Gemini's variant, chosen by host", async () => {
+  it("speaks Gemini's variant", async () => {
     const { fetch, seen } = serve(200, answer);
-    await new HttpDecider({ url: "https://generativelanguage.googleapis.com/v1beta/decisions", model: "gemini-decision-1", apiKey: "k", fetch }).choose("hi", q);
+    await new HttpDecider({ ...DECISION_PROVIDERS.gemini!, apiKey: "k", fetch }).choose("hi", q);
     expect(seen[0]!.headers).toMatchObject({ "x-goog-api-key": "k" });
     expect(seen[0]!.headers).not.toHaveProperty("authorization");
     expect(seen[0]!.body).toMatchObject({ model: "gemini-decision-1", input: "hi" });
     expect(seen[0]!.body).not.toHaveProperty("state");
+  });
+
+  it("speaks OpenAI's variant, with lists both ways", async () => {
+    const { fetch, seen } = serve(200, { answers: [{ type: "choice", name: "intent", choice: "b", probabilities: [{ value: "a", probability: 0.1 }, { value: "b", probability: 0.9 }], confidence: 0.8 }] });
+    expect(await new HttpDecider({ ...DECISION_PROVIDERS.openai!, apiKey: "k", fetch }).choose("hi", q)).toEqual({ intent: { choice: "b", p: 0.9 } });
+    expect(seen[0]!.headers.authorization).toBe("Bearer k");
+    expect(seen[0]!.body).toEqual({
+      model: "gpt-6-luna",
+      input: "hi",
+      questions: [{ type: "choice", name: "intent", instructions: "which?", choices: [{ value: "a", description: "A" }, { value: "b", description: "B" }] }],
+    });
+    const refused = serve(200, { answers: [{ type: "refusal", name: "intent" }] });
+    expect(await new HttpDecider({ ...DECISION_PROVIDERS.openai!, fetch: refused.fetch }).choose("hi", q)).toEqual({});
   });
 
   it("drops answers it can't use", async () => {
@@ -134,10 +147,16 @@ describe("HttpDecider", () => {
 });
 
 describe("withDecisions", () => {
-  it("is off until both the URL and the model are set", () => {
-    const h = new HeuristicDrafter();
+  const h = new HeuristicDrafter();
+  it("is off until a provider, or a URL and a model, are set", () => {
     expect(withDecisions(h, {})).toBe(h);
     expect(withDecisions(h, { DECISION_URL: "http://localhost:1/v1/systemone" })).toBe(h);
     expect(withDecisions(h, { DECISION_URL: "http://localhost:1/v1/systemone", DECISION_MODEL: "m" }).name).toBe("m (then: heuristic)");
+  });
+
+  it("takes a provider by name, with its model or another, and refuses an unknown one", () => {
+    expect(withDecisions(h, { DECISION_PROVIDER: "typesafe" }).name).toBe("jev-latest (then: heuristic)");
+    expect(withDecisions(h, { DECISION_PROVIDER: "decision-1", DECISION_MODEL: "Decision-1.0-Lux-9B" }).name).toBe("Decision-1.0-Lux-9B (then: heuristic)");
+    expect(() => withDecisions(h, { DECISION_PROVIDER: "nope" })).toThrow("known: decision-1, openai, typesafe, gemini, openrouter");
   });
 });

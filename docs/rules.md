@@ -60,13 +60,17 @@ EVAL_MODELS="openai:gpt-5-mini" OPENAI_API_KEY=… pnpm --filter @okayed/core te
 
 Part of the work is a bounded choice (is this an okay, a rule or a question; which pending request; which site), and
 the intent column scores it on its own. Decision models fit that part: they answer closed questions with a
-probability per option. Set `DECISION_URL` and `DECISION_MODEL` and one reads every message first, on any runtime:
+probability per option. Set `DECISION_PROVIDER` and one reads every message first, on any runtime:
 
-| Model | `DECISION_URL` | `DECISION_MODEL` | `DECISION_API_KEY` |
+| `DECISION_PROVIDER` | Runs | Model by default | `DECISION_API_KEY` |
 |---|---|---|---|
-| Decision 1.0, self-hosted (`vllm-srun serve vllm-sr/Decision-1.0-Kai-0.6B --port 8100`) | `http://localhost:8100/v1/systemone` | `Decision-1.0-Kai-0.6B` | none |
-| Gemini Decision 1 | `https://generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | a Gemini API key |
-| Microsoft-Decision-1, through OpenRouter | `https://openrouter.ai/api/v1/decisions` | `microsoft/microsoft-decision-1` | an OpenRouter key |
+| `decision-1` | Decision 1.0, open weights, on your own machine (`localhost:8100`) | `Decision-1.0-Kai-0.6B` | none |
+| `openai` | OpenAI's Decisions API | `gpt-6-luna` | an OpenAI key |
+| `typesafe` | TypeSafe AI's Jev | `jev-latest` | a TypeSafe key |
+| `gemini` | Google's Decisions API | `gemini-decision-1` | a Gemini API key |
+| `openrouter` | Any decision model OpenRouter carries | `typesafe/jev-1.14` | an OpenRouter key |
 
-These follow each provider's published API. okayed's own tests use a stand-in server, so try yours before relying on it.
+`DECISION_MODEL` picks another model and `DECISION_URL` another address, such as your own server's. With no provider
+named, setting both reaches anything that speaks the System One API, as Decision 1.0 and Jev do. The hosted ones
+follow each provider's published API and are tested against a stand-in, so try yours before relying on it.
 See [`design.md`](design.md#interpreting-people).
