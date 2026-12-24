@@ -71,7 +71,7 @@ export function WordsView() {
   );
 }
 
-// Color only: a change of weight or padding would pull the overlay off the caret.
+// Color only: a change of weight would pull the overlay off the caret.
 const SPAN_CLS: Record<Span["kind"], string> = {
   act: "bg-primary/12 text-primary",
   target: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
@@ -84,11 +84,15 @@ const SPAN_CLS: Record<Span["kind"], string> = {
   injection: "bg-deny/18 text-deny underline decoration-wavy",
 };
 
+/** Room between words for the capsules around them, the same in the text box and in the overlay on it. */
+const WORDS = "[word-spacing:4px]";
+
 function Highlighted({ text }: { text: string }) {
   const out: React.ReactNode[] = [];
   let at = 0;
+  // Each side's padding is taken back by its margin, so the words stay under the caret.
   for (const s of highlight(text, TARGETS)) {
-    out.push(text.slice(at, s.start), <span key={s.start} className={`rounded-sm ${SPAN_CLS[s.kind]}`}>{text.slice(s.start, s.end)}</span>);
+    out.push(text.slice(at, s.start), <span key={s.start} className={`-mx-[3px] rounded-[7px] px-[3px] ${SPAN_CLS[s.kind]}`}>{text.slice(s.start, s.end)}</span>);
     at = s.end;
   }
   out.push(text.slice(at));
@@ -130,8 +134,8 @@ function GhostInput({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <div className="space-y-1.5">
       <div className="relative">
-        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className="text-[15px] text-transparent caret-foreground md:text-[15px]" spellCheck={false} aria-label="What the person says" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-[15px]">
+        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className={`${WORDS} text-[15px] text-transparent caret-foreground md:text-[15px]`} spellCheck={false} aria-label="What the person says" />
+        <div aria-hidden="true" className={`${WORDS} pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-[15px]`}>
           <Highlighted text={value} />
           <span className="pointer-events-auto cursor-pointer text-muted-foreground/60" onClick={take}>{ghost}</span>
         </div>
