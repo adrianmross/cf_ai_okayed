@@ -74,7 +74,7 @@ export function ChatView() {
   const send = (text: string) => text.trim() && chat.sendMessage({ text: text.trim() });
 
   return (
-    <div className="flex h-svh min-h-0 flex-1 flex-col md:h-[calc(100svh-1rem)]">
+    <div className="flex h-[calc(100svh-3rem)] min-h-0 shrink-0 flex-col md:h-[calc(100svh-1rem)]">
       <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2.5 md:px-6">
         <div className="flex items-center gap-2">
           <ActionTile tone="policy" icon={<span className="font-semibold text-sm">A</span>} size="sm" />

@@ -10,12 +10,10 @@ import { BadgeCheckIcon, GitBranchIcon, KeyRoundIcon, PlugIcon, ScanFaceIcon, Sl
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/logo";
-import { DEFAULT_API, accessSession, createUser, type Session } from "../lib/session";
+import { DEFAULT_API, TURNSTILE, accessSession, createUser, type Session } from "../lib/session";
 
 /** The old name on purpose: GitHub redirects it once the repository is renamed, and it works before then. */
 const REPO = "https://github.com/adrianmross/cf_ai_okayed";
-
-const TURNSTILE = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
 declare global {
   interface Window {
@@ -27,19 +25,28 @@ declare global {
 function useTurnstile(el: RefObject<HTMLDivElement | null>): string | undefined {
   const [token, setToken] = useState<string>();
   useEffect(() => {
-    if (!TURNSTILE || !el.current) return;
+    const sitekey = TURNSTILE;
+    if (!sitekey || !el.current) return;
     const s = document.createElement("script");
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     s.async = true;
-    s.onload = () => el.current && window.turnstile?.render(el.current, { sitekey: TURNSTILE, callback: setToken, "expired-callback": () => setToken(undefined) });
+    s.onload = () => el.current && window.turnstile?.render(el.current, { sitekey, callback: setToken, "expired-callback": () => setToken(undefined) });
     document.head.append(s);
     return () => s.remove();
   }, [el]);
   return token;
 }
 
-/** First visit: what okayed is, a card to try, and one button. Behind Cloudflare Access, nothing to do at all. */
-export function Welcome({ onSession, note }: { onSession: (s: Session) => void; note?: string }) {
+interface WelcomeProps {
+  /** Whether this browser has an account already: the demo then opens as it was. */
+  signedIn: boolean;
+  onSession: (s: Session) => void;
+  onOpen: () => void;
+  note?: string;
+}
+
+/** The home page, whoever is looking: what okayed is, a card to try, and one button to the demo. */
+export function Welcome({ signedIn, onSession, onOpen, note }: WelcomeProps) {
   const [busy, setBusy] = useState(false);
   const [api, setApi] = useState(DEFAULT_API);
   const [user, setUser] = useState("");
@@ -48,13 +55,16 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
   const human = useTurnstile(challenge);
   const done = useRef(onSession);
   done.current = onSession;
+  // Behind Cloudflare Access the person is known already, so there's no account to start.
   useEffect(() => {
-    void accessSession(DEFAULT_API).then((s) => s && done.current(s));
-  }, []);
+    if (!signedIn) void accessSession(DEFAULT_API).then((s) => s && done.current(s));
+  }, [signedIn]);
   const start = async () => {
+    if (signedIn) return onOpen();
     setBusy(true);
     try {
       onSession(await createUser(api.replace(/\/$/, ""), human));
+      onOpen();
     } catch (e) {
       toast.error(`Couldn't reach ${api}: ${(e as Error).message}`);
     } finally {
@@ -66,7 +76,7 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
       <header className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-5 md:px-8">
         <span className="flex items-center gap-2 font-semibold text-lg tracking-tight"><Logo className="size-7" />okayed</span>
         <nav className="ml-auto flex items-center gap-5 text-muted-foreground text-sm [&_a:hover]:text-foreground" aria-label="okayed">
-          <a href="playground/">Playground</a>
+          <a href="/playground/">Playground</a>
           <a href={`${REPO}#documentation`} className="hidden sm:block">Docs</a>
           <a href={REPO}>GitHub</a>
         </nav>
@@ -82,21 +92,21 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
               Your agent asks before it pushes, deploys or buys. Your okay becomes a signed permission for that one action, and nothing else.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Button size="lg" onClick={start} disabled={busy || (!!TURNSTILE && !human)}>
-                {busy && <Spinner />}Start the demo
+              <Button size="lg" onClick={start} disabled={busy || (!signedIn && !!TURNSTILE && !human)}>
+                {busy && <Spinner />}{signedIn ? "Open the demo" : "Start the demo"}
               </Button>
-              {!note && <Button size="lg" variant="outline" asChild><a href="playground/">Open the playground</a></Button>}
+              {!note && <Button size="lg" variant="outline" asChild><a href="/playground/">Open the playground</a></Button>}
             </div>
-            {TURNSTILE && <div ref={challenge} className="mt-5" />}
-            <Collapsible className="mt-6 max-w-md text-sm">
+            {!signedIn && TURNSTILE && <div ref={challenge} className="mt-5" />}
+            {!signedIn && <Collapsible className="mt-6 max-w-md text-sm">
               <CollapsibleTrigger className="rounded-md text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">Use an existing account or another server</CollapsibleTrigger>
               <CollapsibleContent className="mt-3 space-y-2">
                 <Input value={api} onChange={(e) => setApi(e.target.value)} aria-label="Server" />
                 <Input value={user} onChange={(e) => setUser(e.target.value)} placeholder="User id" aria-label="User id" />
                 <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Owner token (own_…)" aria-label="Owner token" />
-                <Button variant="secondary" disabled={!user || !token} onClick={() => onSession({ api: api.replace(/\/$/, ""), userId: user.trim(), ownerToken: token.trim() })}>Use this account</Button>
+                <Button variant="secondary" disabled={!user || !token} onClick={() => { onSession({ api: api.replace(/\/$/, ""), userId: user.trim(), ownerToken: token.trim() }); onOpen(); }}>Use this account</Button>
               </CollapsibleContent>
-            </Collapsible>
+            </Collapsible>}
           </div>
           <TryCard />
         </section>

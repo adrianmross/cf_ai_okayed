@@ -34,6 +34,13 @@ async function latestTrack(name) {
   await track.waitFor({ timeout: 20000 });
   await track.scrollIntoViewIfNeeded();
   await page.waitForTimeout(900);
+  // Still moving on a slow machine: wait until it has stayed put, as a person would.
+  for (let i = 0, still = 0, last = ""; still < 4 && i < 60; i++) {
+    const at = JSON.stringify(await track.boundingBox());
+    still = at === last ? still + 1 : 0;
+    last = at;
+    await page.waitForTimeout(100);
+  }
   return track;
 }
 
@@ -106,16 +113,27 @@ try {
   await page.waitForFunction(() => document.body.innerText.split("Okay, I won't").length > 2, null, { timeout: 20000 });
   check(true, "holding Deny, resting on 1d and swiping left blocks requests like it for a day, and refuses this one");
 
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), "a long chat scrolls inside its own page, so a new card is never below the screen");
+
   await page.click('button:has-text("Transcript")');
   check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's Face ID assurance");
 
-  await page.goto(`${WEB}/#activity`);
+  await page.click('a[title="Home"]');
+  await page.click('button:has-text("Open the demo")');
+  await page.waitForSelector("text=Deploy buzz.dev to production", { timeout: 20000 });
+  check(new URL(page.url()).pathname === "/chat", "the home page stays at /, and opens the demo at /chat as it was");
+  await page.goBack();
+  await page.waitForSelector('button:has-text("Open the demo")', { timeout: 20000 });
+  check(new URL(page.url()).pathname === "/", "going back shows the home page again");
+
+  await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');
   await page.waitForSelector("text=/^[0-9a-f]{8}…[0-9a-f]{4}$/", { timeout: 10000 });
   const receipts = await page.locator("text=/^[0-9a-f]{8}…[0-9a-f]{4}$/").count();
   check(receipts >= 3, `History keeps a signed receipt for each permission (${receipts})`);
 
   await page.goto(`${WEB}/#rules`);
+  check(await page.waitForURL("**/rules", { timeout: 5000 }).then(() => true, () => false), "an old link to a view (/#rules) opens it at its own path");
   const rule = await page.waitForSelector("text=Deploy to production", { timeout: 10000 }).catch(() => null);
   check(rule !== null, "the new rule is in Rules");
   check(await page.locator("button", { hasText: "Deploy" }).filter({ hasText: "Blocked" }).count() >= 1, "so is the block, as a Blocked tile");
@@ -125,7 +143,7 @@ try {
   await page.waitForSelector("text=Rule saved.", { timeout: 10000 });
   check(true, "a rule can be changed in the Shortcuts-style editor");
 } catch (e) {
-  check(false, `the flow ran to the end (${e.message.split("\n")[0]})`);
+  check(false, `the flow ran to the end (${e.stack.replace(/\n\s*/g, " | ").slice(0, 700)})`);
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
 }
 check(errors.length === 0, `no page errors${errors.length ? `: ${errors[0]}` : ""}`);
