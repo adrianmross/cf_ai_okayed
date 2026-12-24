@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { FallbackDrafter, HeuristicDrafter, OpenAICompatibleDrafter, scriptedModel, type Drafter } from "@okayed/core";
+import { FallbackDrafter, HeuristicDrafter, OpenAICompatibleDrafter, scriptedModel, withDecisions, type DecisionEnv, type Drafter } from "@okayed/core";
 import { simulateStreamingMiddleware, wrapLanguageModel, type LanguageModel } from "ai";
 
 /** Which model this server uses, if any. Everything that picks one is here. */
@@ -10,10 +10,13 @@ export interface ModelOptions {
   apiKey?: string;
 }
 
-/** What turns people's words into proposals: the model, with the model-free heuristic behind it, or just that. */
-export function drafterFor(o?: ModelOptions): Drafter {
+/**
+ * What turns people's words into proposals: the model, with the model-free heuristic behind it, or just that. A decision
+ * model reads what kind of message it is first, when DECISION_* sets one.
+ */
+export function drafterFor(o: ModelOptions | undefined, env: DecisionEnv): Drafter {
   const heuristic = new HeuristicDrafter();
-  return o ? new FallbackDrafter(new OpenAICompatibleDrafter(o), heuristic) : heuristic;
+  return withDecisions(o ? new FallbackDrafter(new OpenAICompatibleDrafter(o), heuristic) : heuristic, env);
 }
 
 /** What plays the demo's assistant: the model, or a scripted stand-in. */

@@ -71,7 +71,7 @@ export function okayedServer(o: NodeOptions): Server {
   const clock = new SystemClock();
   const env = o.env ?? {};
   const issuers: PersonIssuer[] = o.oidc ? [oidcBearer(o.oidc.issuer, o.oidc.audience)] : [];
-  const drafter = drafterFor(o.model);
+  const drafter = drafterFor(o.model, env);
   const assistant = assistantFor(o.model);
   const site = o.site && existsSync(o.site) ? siteHandler(o.site) : null;
   const outbound = outboundFetch(o.allowPrivate ?? false);

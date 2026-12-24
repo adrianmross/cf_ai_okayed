@@ -8,6 +8,7 @@ export * from "./memory.ts";
 export * from "./prompts.ts";
 export * from "./heuristic.ts";
 export * from "./openai.ts";
+export * from "./decisions.ts";
 export * from "./approvers.ts";
 export * from "./connectors.ts";
 export * from "./http.ts";

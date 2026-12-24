@@ -4,7 +4,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DecisionDrafter } from "@okayed/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { drafterFor } from "../src/models.ts";
 import { isPublic, outboundFetch } from "../src/outbound.ts";
 import { addressOf, okayedServer } from "../src/server.ts";
 import { boot, people, type Booted } from "./helpers.ts";
@@ -156,6 +158,16 @@ describe("OAuth for MCP clients", () => {
     await s.call("DELETE", `${p.u}/agents/${encodeURIComponent(agent)}`, p.owner);
     expect(await mcp(t2.access_token)).toBe(401);
     expect((await refresh(t2.refresh_token)).status).toBe(400);
+  });
+});
+
+describe("a decision model", () => {
+  it("reads messages first when one is set, and only then", () => {
+    const plain = drafterFor(undefined, { DECISION_PROVIDER: "", DECISION_URL: "" });
+    const decided = drafterFor(undefined, { DECISION_PROVIDER: "openai", DECISION_API_KEY: "k" });
+    expect(plain).not.toBeInstanceOf(DecisionDrafter);
+    expect(decided).toBeInstanceOf(DecisionDrafter);
+    expect(() => drafterFor(undefined, { DECISION_PROVIDER: "nope" })).toThrow(/unknown DECISION_PROVIDER/);
   });
 });
 

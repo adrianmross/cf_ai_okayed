@@ -67,6 +67,7 @@ Only `OKAYED_SECRET` is required.
 | `SITE_DIR` | The built site. With none there, only the API and MCP are served |
 | `WEB_ORIGINS` | Other origins the web app is served from, comma-separated |
 | `DRAFT_BASE_URL`, `MODEL`, `DRAFT_API_KEY` | Any OpenAI-compatible model, for drafting and for the demo chat. Without one, drafting uses the built-in heuristic and the chat is scripted |
+| `DECISION_PROVIDER`, `DECISION_API_KEY`, `DECISION_MODEL`, `DECISION_URL` | A decision model that reads what kind of message each one is, before drafting ([rules.md](rules.md)) |
 | `OIDC_ISSUER`, `OIDC_AUDIENCE` | Accept ID tokens from your provider, sent as the bearer token, in place of owner tokens |
 | `ORG_POLICY`, `SCIM_TOKEN`, `SCIM_SUBJECT` | An organization's limits and directory ([interop.md](interop.md)) |
 | `CAPABILITY_PACKS`, `CAPABILITY_PACKS_JSON` | More actions to approve ([platform.md](platform.md)) |

@@ -99,8 +99,8 @@ sequenceDiagram
     WF->>DO: at exp: expire (or end early on revoke)
 ```
 
-**The model drafts; a deterministic engine decides.** Llama 3.3 does two things: it turns plain language into a
-*proposed* grant or policy, and it explains requests in plain words. Allow and deny, narrowing, risk, lifetimes and
+**The model drafts; a deterministic engine decides.** Clef 2, a decision model, tells an okay from a rule or a
+question. Llama 3.3 drafts a *proposed* grant or policy when that isn't enough, and explains requests in plain words. Allow and deny, narrowing, risk, lifetimes and
 use counts all come from pure, tested TypeScript in [`packages/engine`](packages/engine). The engine treats the
 model's output as hostile input. A prompt injection can at most make the model propose something the engine then
 cuts, and the cut is shown on the card ("asked for X, granted Y, refused Z because …").
