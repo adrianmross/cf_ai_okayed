@@ -15,9 +15,9 @@ const lasting = (s: number | null | undefined) =>
 
 /** What the showcase card asks for. */
 const ASKS = {
-  deploy: { act: "site.deploy", res: ["site:openmeadow.org/production"], ttl: 1800, when: [], why: "I want to ship the latest build to production." },
+  deploy: { act: "site.deploy", res: ["site:example.com/production"], ttl: 1800, when: [], why: "I want to ship the latest build to production." },
   merge: { act: "github.pr.merge", res: [PR], ttl: 900, when: [{ c: "checks.pass" }], why: "Checks are green on #182, so it's ready to merge." },
-  pay: { act: "spend.money", res: ["money:card-1/USD/12"], ttl: 900, when: [], why: "I want to buy openmeadow.dev for you." },
+  pay: { act: "spend.money", res: ["money:card-1/USD/12"], ttl: 900, when: [], why: "I want to buy example.org for you." },
 } as const;
 type Ask = keyof typeof ASKS;
 
@@ -103,7 +103,7 @@ export function ComponentsView() {
               when={[...ASKS[ask].when]}
               risk="high"
               why={ASKS[ask].why}
-              what={ask === "pay" ? "openmeadow.dev, for a year" : undefined}
+              what={ask === "pay" ? "example.org, for a year" : undefined}
               method={ask === "pay" ? "Visa ···· 4242" : undefined}
               state={state}
               passkey={passkey}

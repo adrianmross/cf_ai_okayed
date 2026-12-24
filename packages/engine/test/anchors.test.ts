@@ -12,9 +12,9 @@ describe("extractAnchors", () => {
   });
 
   it("reads a deploy with site and environment", () => {
-    const a = extractAnchors("go ahead and deploy openmeadow to staging", targets);
+    const a = extractAnchors("go ahead and deploy example to staging", targets);
     expect(a.acts).toEqual(["site.deploy"]);
-    expect(a.sites).toEqual(["openmeadow.org"]);
+    expect(a.sites).toEqual(["example.com"]);
     expect(a.envs).toEqual(["staging"]);
   });
 

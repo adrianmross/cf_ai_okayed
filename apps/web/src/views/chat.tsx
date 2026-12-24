@@ -32,9 +32,9 @@ const TOOLS: Record<string, { act: string; title: (i: Record<string, unknown>) =
 
 const SUGGESTIONS: [string, string][] = [
   ["github.pr.merge", "Merge PR #182 in okayed"],
-  ["site.deploy", "Deploy openmeadow to production"],
+  ["site.deploy", "Deploy example to production"],
   ["github.pr.comment", "Comment on PR #182: ship it"],
-  ["spend.money", "Buy openmeadow.dev for $12"],
+  ["spend.money", "Buy example.org for $12"],
   ["policy", "Always allow merges in okayed for 2 weeks, up to 30 merges"],
   ["github.read", "Read the okayed repo"],
 ];

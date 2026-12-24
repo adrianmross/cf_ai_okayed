@@ -61,24 +61,24 @@ describe("the demo assistant", () => {
     const { svc, backend } = setup();
     await svc.claim();
     await svc.setRules([]);
-    const first = await turn(backend, [{ role: "user", content: "deploy openmeadow to production" }]);
+    const first = await turn(backend, [{ role: "user", content: "deploy example to production" }]);
     const ask = first.messages.flatMap((m) => (m.role === "assistant" && Array.isArray(m.content) ? m.content : [])).find((c) => c.type === "tool-approval-request");
     expect(ask).toBeTruthy();
     const snap = await svc.snapshot();
     const card = snap.cards.find((c) => c.status === "open")!;
-    expect(card.draft).toMatchObject({ act: "site.deploy", res: ["site:openmeadow.org/production"] });
+    expect(card.draft).toMatchObject({ act: "site.deploy", res: ["site:example.com/production"] });
     await svc.confirm(card.id);
     await settle();
     const approvalId = (ask as { approvalId: string }).approvalId;
     const second = await turn(backend, [...first.messages, { role: "tool", content: [{ type: "tool-approval-response", approvalId, approved: true }] }]);
-    expect(second.text).toBe("Deployed openmeadow.org to production.");
+    expect(second.text).toBe("Deployed example.com to production.");
   });
 
   it("is refused outright when a policy says never", async () => {
     const { svc, backend } = setup();
     await svc.claim();
     await svc.setRules([{ id: "no-prod", effect: "deny", act: "site.deploy", res: "site:*/production", note: "never deploy to production" }]);
-    const out = await turn(backend, [{ role: "user", content: "deploy openmeadow to production" }]);
+    const out = await turn(backend, [{ role: "user", content: "deploy example to production" }]);
     expect(out.text).toMatch(/^Okay, I won't\. \(Refused by you: never deploy to production/);
   });
 

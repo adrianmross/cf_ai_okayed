@@ -54,7 +54,7 @@ describe("Cloudflare Pages with just-in-time API tokens", () => {
   it("refuses a site or environment it doesn't manage, before minting anything", async () => {
     const { svc, agent } = await okayed();
     const cf = cloudflare();
-    expect(await performWithGrant(svc, deploy(cf), { grant: null, site: "openmeadow.org", env: "production" }, agent, NOW)).toMatchObject({ ok: false, stage: "input" });
+    expect(await performWithGrant(svc, deploy(cf), { grant: null, site: "example.com", env: "production" }, agent, NOW)).toMatchObject({ ok: false, stage: "input" });
     expect(cf.calls).toEqual([]);
   });
 

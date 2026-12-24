@@ -148,7 +148,7 @@ describe("ruleFromRequest", () => {
     });
   });
   it("keeps a deploy to its site and environment, and a purchase to its exact amount", () => {
-    expect(ruleFromRequest({ act: "site.deploy", res: ["site:openmeadow.org/production"] }, "r2").res).toBe("site:openmeadow.org/production");
+    expect(ruleFromRequest({ act: "site.deploy", res: ["site:example.com/production"] }, "r2").res).toBe("site:example.com/production");
     expect(ruleFromRequest({ act: "spend.money", res: ["money:card-1/USD/12"] }, "r3").res).toBe("money:card-1/USD/12");
   });
   it("covers the next request like it, and nothing broader", () => {
