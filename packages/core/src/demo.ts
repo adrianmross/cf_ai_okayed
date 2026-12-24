@@ -177,15 +177,98 @@ Keep replies to one short sentence: the chat already shows each action, how it w
 
 const POLICY_WORDS = /\b(?:auto[- ]?approve|always|never|ask me|from now on|don't ask|without asking|whenever|let (?:assistant|it|them) \w+ (?:anything|any|all|every))\b|\bup to \d+ \w+|\bfor (?:\d+|a|one|two) (?:days?|weeks?)\b/i;
 
-function lastUserText(prompt: LanguageModelV4Prompt): string {
-  for (let i = prompt.length - 1; i >= 0; i--) {
-    const m = prompt[i]!;
-    if (m.role === "user") return m.content.map((c) => (c.type === "text" ? c.text : "")).join(" ");
-  }
-  return "";
+function textOf(m: LanguageModelV4Prompt[number] | undefined): string {
+  if (m?.role !== "user" && m?.role !== "assistant") return "";
+  return m.content.map((c) => (c.type === "text" ? c.text : "")).join("");
 }
 
-type Step = { text: string } | { tool: string; input: Record<string, unknown> };
+/** An ask that may still miss something. `question` is what the assistant says to get it. */
+type Draft =
+  | { tool: "merge_pull_request"; repo: string; number?: number }
+  | { tool: "comment_on_pull_request"; repo: string; number?: number; comment: string }
+  | { tool: "deploy_site"; site: string; environment?: string }
+  | { tool: "buy"; item?: string; amount_usd?: number };
+
+type Step = { text: string; open?: Draft } | { tool: string; input: Record<string, unknown> };
+
+const HELLO = /\b(?:hi|hello|hey|help|what can you)\b/i;
+const CANCEL = /^\s*(?:no|nope|nah|never ?mind|cancel|stop|forget (?:it|that)|don't|nothing)\b(?:[\s,]+(?:thanks|thank you|please|it|that))*[\s.!]*$/i;
+const FALLBACK = "I can read repos, comment on and merge pull requests, deploy sites, and buy things. Each one goes through okayed first. What should I do?";
+
+const MONEY = /\$\s?(\d[\d,]*(?:\.\d+)?)|\b(\d[\d,]*(?:\.\d+)?)\s?(?:usd|dollars?|bucks)\b/i;
+const PRICE = new RegExp(`(?:[\\s,(-]+(?:for|of|at|under|about|around|up to|max|costs?))*[\\s,(-]*(?:${MONEY.source})\\)?`, "i");
+
+function amountIn(said: string): number | undefined {
+  const m = MONEY.exec(said);
+  const n = Number((m?.[1] ?? m?.[2])?.replace(/,/g, ""));
+  return n > 0 ? n : undefined;
+}
+
+/** "my burger, please" is "burger"; "it" and "something" name nothing. */
+function itemName(words: string): string | undefined {
+  const item = words
+    .replace(/[\s,]+(?:please|thanks|now)\b/gi, "")
+    .replace(/^[\s,]*(?:(?:an?|the|my|our|some)\s+)?/i, "")
+    .replace(/[\s.,!?]+$/, "");
+  return item && !/^(?:it|this|that|something|stuff|things?)$/i.test(item) ? item : undefined;
+}
+
+/** What to buy: "buy me a coffee", "pay for my burger of $10", "pay $10 for lunch", "spend $10 on lunch". */
+function itemIn(said: string): string | undefined {
+  const m = /\b(?:buy|purchase|pay|spend)\b(?:\s+(?:me|us)\b)?(?:\s+(?:for|on)\b)?(.*)$/i.exec(said.replace(PRICE, " ").replace(/\s+/g, " "));
+  return m ? itemName(m[1]!) : undefined;
+}
+
+/** Runs a draft that has everything, or asks for the first thing it misses. */
+function stepFor(d: Draft): Step {
+  const { tool, ...input } = d;
+  if (d.tool === "merge_pull_request" && !d.number) return { text: `Which pull request in ${d.repo} should I merge?`, open: d };
+  if (d.tool === "comment_on_pull_request" && !d.number) return { text: "Which pull request should I comment on?", open: d };
+  if (d.tool === "deploy_site" && !d.environment) return { text: `Deploy ${d.site} to production, staging or preview?`, open: d };
+  if (d.tool === "buy" && !d.item) return { text: "What should I buy?", open: d };
+  if (d.tool === "buy" && !d.amount_usd) return { text: "How much may I spend?", open: d };
+  return { tool, input };
+}
+
+/** Fills what `open` misses from a reply like "$10", "#182" or "staging". Null when the reply doesn't answer it. */
+function answer(open: Draft, said: string): Draft | null {
+  const a = extractAnchors(said, DEMO_TARGETS);
+  // Another ask, not an answer. "Spend $10" repeats this one's verb, so it still counts.
+  if (a.negatedActs.length || a.acts.some((x) => x !== SPECS[open.tool].act)) return null;
+  if (open.tool === "buy") {
+    if (open.item) {
+      const bare = /^\s*(?:(?:up to|about|around|max|it's|it was)\s+)?(\d[\d,]*(?:\.\d+)?)(?:\s+(?:max|please))?[\s.!]*$/i.exec(said)?.[1];
+      const amount_usd = amountIn(said) ?? Number(bare?.replace(/,/g, ""));
+      // "Buy a coffee for $4" is a new purchase, not the price of this one.
+      return amount_usd > 0 && !(a.acts.length && itemIn(said)) ? { ...open, amount_usd } : null;
+    }
+    if (POLICY_WORDS.test(said) || HELLO.test(said) || /\?\s*$/.test(said)) return null;
+    const item = a.acts.length ? itemIn(said) : itemName(said.replace(PRICE, " "));
+    const amount_usd = amountIn(said) ?? open.amount_usd;
+    return item ? { ...open, item, ...(amount_usd ? { amount_usd } : {}) } : null;
+  }
+  if (POLICY_WORDS.test(said)) return null;
+  if (open.tool === "deploy_site") {
+    const environment = a.envs[0];
+    return environment ? { ...open, environment } : null;
+  }
+  // A bare number counts only when it's the whole reply: "in 5 minutes" is not PR #5.
+  const number = a.prNumbers[0] ?? Number(/^\s*(?:(?:number|it's|the)\s+)*(\d{1,9})(?:\s+(?:in|on|from)\s+\S+)?(?:\s+please)?[\s.!]*$/i.exec(said)?.[1]);
+  return number > 0 ? { ...open, number, repo: a.repos[0] ?? open.repo } : null;
+}
+
+/** Reads the person's messages in order, so a reply to the assistant's question completes the ask it was about. */
+function readConversation(prompt: LanguageModelV4Prompt): Step {
+  let step: Step = { text: FALLBACK };
+  let open: Draft | undefined;
+  prompt.forEach((m, i) => {
+    if (m.role !== "user") return;
+    step = read(textOf(m), open);
+    // The question is open only if the assistant really asked it, and only for the next message.
+    open = "text" in step && step.open && textOf(prompt[i + 1]) === step.text ? step.open : undefined;
+  });
+  return step;
+}
 
 /** What the scripted assistant does next: call a tool for the person's ask, or report the tool's result. */
 export function scriptedStep(prompt: LanguageModelV4Prompt): Step {
@@ -207,36 +290,42 @@ export function scriptedStep(prompt: LanguageModelV4Prompt): Step {
     }
     return { text: "That didn't work." };
   }
-  const said = lastUserText(prompt);
-  const t = said.toLowerCase();
+  return readConversation(prompt);
+}
+
+/** What one message asks for, given the question it may be answering. */
+function read(said: string, open?: Draft): Step {
+  if (open) {
+    if (CANCEL.test(said)) return { text: "Okay, I won't." };
+    const filled = answer(open, said);
+    if (filled) return stepFor(filled);
+  }
   if (POLICY_WORDS.test(said)) return { tool: "propose_policy", input: { sentence: said } };
   const a = extractAnchors(said, DEMO_TARGETS);
   const repo = a.repos[0] ?? "adrianmross/okayed";
+  const number = a.prNumbers[0];
   if (a.negatedActs.length && !a.acts.length) return { text: "Got it, I won't." };
-  if (a.acts.includes("github.pr.merge")) {
-    const n = a.prNumbers[0];
-    return n ? { tool: "merge_pull_request", input: { repo, number: n } } : { text: `Which pull request in ${repo} should I merge?` };
-  }
+  if (a.acts.includes("github.pr.merge")) return stepFor({ tool: "merge_pull_request", repo, ...(number ? { number } : {}) });
   if (a.acts.includes("github.pr.comment")) {
-    const n = a.prNumbers[0];
-    const body = /(?:saying|that says|:)\s*["“]?([^"”]+)["”]?$/i.exec(said)?.[1] ?? "Looks good to me.";
-    return n ? { tool: "comment_on_pull_request", input: { repo, number: n, comment: body } } : { text: "Which pull request should I comment on?" };
+    const comment = /(?:saying|that says|:)\s*["“]?([^"”]+)["”]?$/i.exec(said)?.[1] ?? "Looks good to me.";
+    return stepFor({ tool: "comment_on_pull_request", repo, comment, ...(number ? { number } : {}) });
   }
   if (a.acts.includes("site.deploy")) {
     const site = a.sites[0] ?? "openmeadow.org";
     const env = a.envs[0];
-    return env ? { tool: "deploy_site", input: { site, environment: env } } : { text: `Deploy ${site} to production, staging or preview?` };
+    return stepFor({ tool: "deploy_site", site, ...(env ? { environment: env } : {}) });
   }
   if (a.acts.includes("spend.money")) {
-    const amount = Number(/\$\s?(\d+(?:\.\d+)?)/.exec(said)?.[1] ?? /(\d+(?:\.\d+)?)\s?(?:usd|dollars)/i.exec(said)?.[1]);
-    const item = /\bbuy\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(.+?)(?:\s+for\s+\$?\d.*)?$/i.exec(said)?.[1] ?? "it";
-    return amount > 0 ? { tool: "buy", input: { item, amount_usd: amount } } : { text: "How much may I spend?" };
+    const item = itemIn(said);
+    const amount_usd = amountIn(said);
+    return stepFor({ tool: "buy", ...(item ? { item } : {}), ...(amount_usd ? { amount_usd } : {}) });
   }
   if (a.acts.includes("github.read")) return { tool: "read_repository", input: { repo } };
-  if (/\b(hi|hello|hey|help|what can you)\b/.test(t)) {
+  if (HELLO.test(said)) {
     return { text: "Hi! Ask me to merge a pull request, deploy a site, comment, or buy something. Your rules decide whether each one is allowed, asks you, or is blocked." };
   }
-  return { text: "I can read repos, comment on and merge pull requests, deploy sites, and buy things. Each one goes through okayed first. What should I do?" };
+  // Not an answer and not a new ask: ask again rather than drop what the person wanted.
+  return open ? stepFor(open) : { text: FALLBACK };
 }
 
 const ZERO_USAGE = { inputTokens: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 0, text: 0, reasoning: 0 } };
