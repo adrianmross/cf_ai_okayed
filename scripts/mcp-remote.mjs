@@ -84,7 +84,7 @@ const reader = new Client({ name: "reader", version: "0" });
 await reader.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${narrow.token.access_token}` } } }));
 const may = await reader.callTool({ name: "okayed_request", arguments: { action: "github.read", resources: ["github:adrianmross/okayed"], why: "smoke test", wait_seconds: 5 } });
 check(/^Granted by standing policy/.test(may.content[0].text), "it can read GitHub");
-const mayNot = await reader.callTool({ name: "okayed_request", arguments: { action: "site.deploy", resources: ["site:openmeadow.org/staging"], why: "smoke test", wait_seconds: 5 } });
+const mayNot = await reader.callTool({ name: "okayed_request", arguments: { action: "site.deploy", resources: ["site:acme.dev/staging"], why: "smoke test", wait_seconds: 5 } });
 check(/^Refused .*the access you gave reader/.test(mayNot.content[0].text), "a staging deploy the person's rules allow is refused to it");
 await reader.close();
 const two = await connectAs("Two", "github.read site.deploy");
