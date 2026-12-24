@@ -39,7 +39,7 @@ tapping a word, or in words. The model's draft of a rule can't widen what you sa
 
 Every approval signs the same thing: the card, a hash of its exact draft, and a nonce. Today the approver is local, a
 passkey in the browser. The approver is a port, so an approval can also go to an app on another device, such as a
-phone: pair the app's public key (`POST /approvers`), and okayed keeps what's waiting in an inbox the app reads with
+phone: pair the app's public key (Settings, or `POST /approvers`), and okayed keeps what's waiting in an inbox the app reads with
 a signed request (NIP-98). The app answers with a signed approval event (kind 4845), which becomes the grant's proof
 (`assurance.method: "approver"`). A `Notifier` port can wake the app; the wake carries nothing. okayed's side is
 built and tested end to end. No app ships with it yet.

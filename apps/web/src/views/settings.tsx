@@ -10,6 +10,7 @@ import { DEFAULT_POSTURE, type Rule } from "@okayed/engine";
 import { ChevronRightIcon, CopyIcon, KeyRoundIcon, PlugIcon, RotateCcwIcon, ScanFaceIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ApproverApps } from "../components/approver-apps";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
 import { useApprovalStyle } from "../lib/style";
@@ -67,6 +68,8 @@ export function SettingsView() {
             )}
           </div>
         </Section>
+
+        <ApproverApps />
 
         <ApprovalButtons />
 
