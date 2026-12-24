@@ -101,6 +101,26 @@ A `ScopeDef` says what a scope covers in okayed's terms, values included:
 Presets: `GITHUB_SCOPES` (`repo`), `SLACK_SCOPES` (`chat:write`), `SITE_SCOPES` (`deploy:{env}`), and
 `actionScopes()` (okayed's own actions as scopes).
 
+### okayed's own scopes, for MCP clients
+
+A remote MCP client signs in through okayed's OAuth server (the Worker), which offers `accessScopes()`:
+
+| Scope | What the client's agent may ask for |
+|---|---|
+| `okayed` | anything, up to the person's rules |
+| `github.read`, `site.deploy`, … | that action only; `github.read` alone is read-only GitHub |
+| `github.*`, `site.*`, … | every action of that pack |
+
+- **A scope allows nothing by itself.** It becomes a limit on the client's agent (`accessLimit`, a `scopeCeiling`), so
+  the person's rules still decide what it covers, and everything else is refused, even where a rule allows it.
+- **The person has the last word.** The Connect screen lists each action the client asked for, and any can be turned
+  off. What's left is what the token carries, never more than was asked for.
+- **No scope means `okayed`**, as most MCP clients name none. OpenID's `openid`, `profile`, `email` and
+  `offline_access` count as none. Other unknown scopes are dropped, and a request with only those gets `invalid_scope`.
+- **The limit is the agent's, not one token's.** A token request for fewer scopes than the person allowed gets
+  `invalid_scope`, rather than a token that says less than it can do.
+- Clients connected before these scopes existed keep full access. Disconnect and reconnect one to narrow it.
+
 ## Rich Authorization Requests (RFC 9396)
 
 RFC 9396's `authorization_details` is OAuth's way to ask for something finer than a scope, and okayed's requests fit
@@ -146,5 +166,6 @@ Entra, AD FS, Auth0, Keycloak, Google, eduPerson). Pass your own names when your
   connector checks ("`user:ada` is `editor` of `doc:x`"), using the same facts mechanism `checks.pass` uses.
 - **Cedar and IAM-style policies.** An organization's policy could be written in Cedar and compiled to an
   `OrgPolicy` layer, or checked as one more layer at decision time.
-- **Scopes for remote MCP clients.** okayed's own OAuth server offers one scope today. Offering `actionScopes()` would
-  let a client be authorized for, say, only `github.read`, as a limit on its agent.
+- **Resources in okayed's own scopes.** A connected client can be held to `github.read`, but not to reading one
+  repository: scopes name actions. Rules can (`agent` with `res`), and a scope that carries a value could.
+- **Changing a connected client's access.** It's chosen when connecting; to change it, disconnect and connect again.

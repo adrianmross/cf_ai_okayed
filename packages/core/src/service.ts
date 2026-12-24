@@ -170,6 +170,8 @@ export class OkayedService implements FlowTarget {
   async removeAgent(id: string): Promise<void> {
     await this.d.store.transaction(async (tx) => {
       await tx.delete(id);
+      // Its own limit goes too: a later agent of the same name gets the same id, and mustn't inherit it.
+      await tx.delete(`ceiling:${id}`);
       const t = await this.targets(tx);
       t.agents = t.agents.filter((a) => a !== id);
       await tx.put("targets", t);
@@ -197,7 +199,7 @@ export class OkayedService implements FlowTarget {
    * Limits set from outside the person: their organization's (from its directory or identity provider), a token's
    * OAuth scopes, a regulator's. Each is a layer above the person's own rules, so it can only narrow them: a limit
    * that blocks wins, and one that allows still leaves the person's rules to decide. Only the deployment sets these;
-   * the person's API can't. `null` removes one.
+   * the person's API can't. `null` removes one. A limit whose id is an agent's id goes when that agent is removed.
    */
   async setCeiling(id: string, layer: Layer | null): Promise<void> {
     if (!/^[a-z0-9][a-z0-9:._-]{0,63}$/.test(id)) throw new OkayedError(400, "a limit's id must be a short lowercase name");

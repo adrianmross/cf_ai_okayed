@@ -62,7 +62,9 @@ The agent never holds the token.
 
 okayed is a **remote MCP server** at `/mcp`. Add `https://<your okayed>/mcp` to Claude, Cursor or any MCP client. The
 client registers itself and sends you to okayed's Connect screen; allowing it makes the client one of your agents.
-Its OAuth token can ask for permission and use what it's given, and nothing else. Disconnect it in Settings.
+Its OAuth token can ask for permission and use what it's given, and nothing else. To give it less, turn actions off on
+the Connect screen (leave only "Reading GitHub" on for read-only GitHub), or have the client ask for a
+[narrower scope](interop.md#okayeds-own-scopes-for-mcp-clients) such as `github.read`. Disconnect it in Settings.
 
 The tools:
 
