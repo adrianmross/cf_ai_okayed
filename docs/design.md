@@ -253,9 +253,9 @@ Decision models fit the bounded part. `DecisionDrafter` asks one, in a single ca
 - **Which pending request does it mean?** Asked only when several are waiting. Below 0.85, none is picked and the engine
   asks the person.
 
-A one-off okay then needs no language model, since the engine reads targets, durations, counts and conditions from the
-words. Rules, explanations, and any message the decision model is unsure about, or fails on within three seconds, go to
-the next drafter. It can't widen anything: a picked request that doesn't fit the person's words is dropped, and the
+The engine reads targets, durations, counts and conditions from the words, so a one-off okay and most rules then need no
+language model. Explanations, a rule the words alone don't give, and any message the decision model is unsure about, or
+fails on within three seconds, go to the next drafter. It can't widen anything: a picked request that doesn't fit the person's words is dropped, and the
 person still confirms the card. Allow, ask, block and risk are never put to a decision model; they stay in the engine.
 Set one up in [`rules.md`](rules.md#interpreting-people).
 

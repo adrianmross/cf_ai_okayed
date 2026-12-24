@@ -76,15 +76,18 @@ probability per option. Set `DECISION_PROVIDER` and one reads every message firs
 named, setting both reaches anything that speaks the System One API, as Decision 1.0 and Jev do. The hosted ones
 follow each provider's published API and are tested against a stand-in, so try yours before relying on it.
 
-Decision 1.0 has been run for real, over the heuristic, on the twenty cases (four CPU cores, one run each):
+The Worker uses `cloudflare` unless you change it. On the twenty cases (December 2026):
 
-| Drafter | Intent | Outcome | Typical reply |
-|---|---|---|---|
-| Heuristic alone | 18/20 | 17/20 | under 1 ms |
-| Decision 1.0 Kai, 0.6B | 18/20 | 17/20 | 0.13 s |
-| Decision 1.0 Sol, 2B | 16/20 | 16/20 | 1.8 s |
+| Reads the message | Outcome, of 20 | Typical reply |
+|---|---|---|
+| Clef 2, then Llama 3.3 (the Worker's setup) | 18, 18, 18 | 0.11 s |
+| Clef 2, then the heuristic | 18, 18, 18 | 0.10 s |
+| Clef-flash, then the heuristic | 17, 17, 17 | 0.13 s |
+| The heuristic alone | 17 | under 1 ms |
+| Decision 1.0 Kai (0.6B, on a CPU), then the heuristic | 17 | 0.13 s |
+| Decision 1.0 Sol (2B, on a CPU), then the heuristic | 16 | 1.8 s |
+| Llama 3.3 alone | 11, 11, 11 | 1.5 s |
 
-So the small ones don't yet read people better than the heuristic. Kai was mostly under the 0.7 bar, so the heuristic
-answered. Sol read two okays with extra demands tacked on as rules, which made okayed ask a question; nothing was
-allowed that shouldn't be. Neither has been compared here with Llama 3.3 behind it.
+Llama 3.3 calls most standing rules one-off okays. Twenty cases is a small set, so a difference of one means little.
+OpenAI's, TypeSafe's and Google's models haven't been scored.
 See [`design.md`](design.md#interpreting-people).

@@ -108,7 +108,7 @@ extend a grant.
 | Workers + Static Assets | `ASSETS` | one Worker serves the web app, the playground (`/playground`) and the shadcn registry (`/r`) | Free |
 | Durable Objects (SQLite) | `OkayedAgent`, `OkayedChat`, `OkayedMcp`, `OkayedDirectory` | above | Free |
 | Workflows | `GRANT_LIFECYCLE` | propose → await decision → issue → await revoke or expiry, durable across restarts | Free |
-| Workers AI | `AI` | Llama 3.3 drafts what people say into a proposal (never a decision); Whisper hears voice okays | Free allocation |
+| Workers AI | `AI` | Clef 2 tells an okay from a rule or a question; Llama 3.3 drafts what that leaves into a proposal (never a decision); Whisper hears voice okays | Free allocation |
 | AI Gateway | `AI_GATEWAY` | logs, caching and rate limits for every model call | Free |
 | KV | `OAUTH_KV` | OAuth clients, codes and tokens for remote MCP (`workers-oauth-provider`) | Free |
 | Queues | `APPROVER_WAKE` | wakes paired approver apps without holding up a request | Free since Feb 2026 |
