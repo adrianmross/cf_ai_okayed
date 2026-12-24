@@ -150,13 +150,14 @@ light sweeps across it once as it arrives. Decided, it folds to a small receipt 
 ### Swipe to decide — `SwipeDecide`
 
 Every approval's one gesture. The answer it names is a swipe right ("Swipe to allow", "Swipe to pay", "Swipe to
-connect"). The other answer is never a plain swipe or a tap, so neither is ever given by accident.
+connect"). The other answer is never a plain swipe or a tap, so neither is ever given by accident. Press anywhere on the
+track and the knob comes to your finger, so a swipe can start in the middle; a press alone, even at the far end, does nothing.
 
 | | On a card with Always | One row (no Always) |
 |---|---|---|
 | **Allow** | swipe right past 85% of the track | swipe right the full length; the track grows over Not now as you go |
 | **Always**, for how long | hold Always: its spans pop up as chips (1d, 30d, ∞); rest on one, slide up into the track and swipe right. Or tap Always and pick from the spans that replace the pills | — |
-| **Deny** | hold Deny: the track turns red, knob at the end; slide into it and swipe left. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
+| **Deny** | hold Deny: the track turns red; slide straight up into it, anywhere, and swipe left past 85%. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
 
 A chip is picked only when the finger rests on it (180 ms); passing over one picks nothing, and the pick stays until
 another is rested on. Lifted anywhere short of a swipe, nothing happens. A tapped Deny goes back to Allow after a few

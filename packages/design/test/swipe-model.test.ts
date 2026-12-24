@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARMED_MS, CHIP_GAP, CHIP_H, CHIP_W, COMMIT_AT, DWELL_MS, KNOB, PAD, chipAt, chipsOf, grabs, holdCommits, holdDwell, holdHome, holdMove, holdStart,
-  knobAt, knobMax, letGo, slide, tapBack, type Hold, type Rect,
+  ARMED_MS, CHIP_GAP, CHIP_H, CHIP_W, COMMIT_AT, DWELL_MS, KNOB, MIN_SWIPE, PAD, chipAt, chipsOf, grabs, holdCommits, holdDwell, holdHome, holdMove, holdStart,
+  knobAt, knobMax, letGo, swipeFrom, tapBack, type Hold, type Rect,
 } from "../src/okayed/swipe-model.ts";
 
 // A 360-wide track at the top; the pills 60 below it, Always on the left half and Deny on the right.
@@ -15,8 +15,7 @@ const mid = (r: Rect) => [r.x + r.w / 2, r.y + r.h / 2] as const;
 describe("the knob", () => {
   it("travels the track less itself, and follows the finger inside it", () => {
     expect(MAX).toBe(360 - KNOB - 2 * PAD);
-    expect(slide(0, 500, MAX)).toBe(MAX);
-    expect(slide(MAX, -500, MAX)).toBe(0);
+    expect(knobAt(TRACK, 500)).toBe(MAX);
     expect(knobAt(TRACK, 0)).toBe(0);
     expect(knobAt(TRACK, 200)).toBe(200 - PAD - KNOB / 2);
   });
@@ -26,13 +25,27 @@ describe("the knob", () => {
     expect(letGo(MAX * COMMIT_AT - 1, MAX, 0, false)).toEqual({ done: false, to: 0 });
   });
 
+  it("decides a left swipe past 85% too, on a card with Always", () => {
+    expect(letGo(MAX * 0.1, MAX, MAX, false)).toEqual({ done: true, to: 0 });
+    expect(letGo(MAX * 0.2, MAX, MAX, false)).toEqual({ done: false, to: MAX });
+  });
+
+  it("can start anywhere: from the middle to the end decides, and a press at the end alone doesn't", () => {
+    expect(letGo(MAX, MAX, 0, false, MAX / 2).done).toBe(true);
+    expect(letGo(MAX, MAX, 0, false, MAX)).toEqual({ done: false, to: 0 });
+    expect(letGo(MAX, MAX, 0, false, MAX - MIN_SWIPE + 1).done).toBe(false);
+    expect(letGo(0, MAX, MAX, false, 0)).toEqual({ done: false, to: MAX });
+    expect(letGo(0, MAX, MAX, true, MAX / 2).done).toBe(true);
+    // Pressed at the end, back a way, and across again.
+    expect(swipeFrom(swipeFrom(MAX, 100, false), MAX, false)).toBe(100);
+    expect(swipeFrom(swipeFrom(0, 200, true), 0, true)).toBe(200);
+  });
+
   it("decides the other swipes only at the far end", () => {
-    expect(letGo(MAX - 10, MAX, 0, true).done).toBe(false);
+    expect(letGo(MAX - 20, MAX, 0, true).done).toBe(false);
     expect(letGo(MAX - 2, MAX, 0, true).done).toBe(true);
     expect(letGo(20, MAX, MAX, true)).toEqual({ done: false, to: MAX });
     expect(letGo(2, MAX, MAX, true)).toEqual({ done: true, to: 0 });
-    // A left swipe never decides by percentage.
-    expect(letGo(MAX * 0.1, MAX, MAX, false).done).toBe(false);
   });
 
   it("never decides in a track too small to swipe", () => {
@@ -68,11 +81,11 @@ describe("chips", () => {
 });
 
 describe("the track takes the knob", () => {
-  it("near its start for Always, near its end for Deny", () => {
+  it("anywhere along it, and a little above it", () => {
     expect(grabs(TRACK, 30, 20)).toBe(true);
-    expect(grabs(TRACK, 200, 20)).toBe(false);
-    expect(grabs(TRACK, 340, 20, true)).toBe(true);
-    expect(grabs(TRACK, 30, 20, true)).toBe(false);
+    expect(grabs(TRACK, 200, 20)).toBe(true);
+    expect(grabs(TRACK, 340, -30)).toBe(true);
+    expect(grabs(TRACK, 30, -80)).toBe(false);
     expect(grabs(TRACK, 30, 200)).toBe(false);
   });
 });
@@ -128,6 +141,19 @@ describe("holding Deny", () => {
     const h = hold("deny", [[270, 60, 0], [x, y, DWELL_MS + 5], [340, 20, 0], [0, 20, 0]], DENY_CHIPS);
     expect(h).toMatchObject({ picked: 0, grabbed: true });
     expect(holdCommits(h, MAX)).toBe(true);
+  });
+
+  it("straight up from the pill and then left denies once, even slowly across a chip", () => {
+    const up = Array.from({ length: 8 }, (_, i): [number, number, number] => [270, 82 - i * 9, 100]);
+    const h = hold("deny", [...up, [30, 16, 0]], DENY_CHIPS);
+    expect(h).toMatchObject({ picked: -1, grabbed: true });
+    expect(holdCommits(h, MAX)).toBe(true);
+    // Up and no further isn't an answer.
+    expect(holdCommits(hold("deny", up, DENY_CHIPS), MAX)).toBe(false);
+  });
+
+  it("isn't an answer where it lands, only by swiping", () => {
+    expect(holdCommits(hold("deny", [[270, 60, 0], [20, 20, 0]], DENY_CHIPS), MAX)).toBe(false);
   });
 
   it("waits at the end, and only a long left swipe decides", () => {
