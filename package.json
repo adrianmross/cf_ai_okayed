@@ -2,7 +2,7 @@
   "name": "okayed",
   "version": "0.1.0",
   "private": true,
-  "description": "Scoped-authority approvals for AI agents: plain-language okays become exact, signed, expiring grants.",
+  "description": "A new permission system for AI agents: plain-language okays become exact, signed, expiring grants.",
   "license": "MIT",
   "author": "Adrian Ross",
   "repository": {
