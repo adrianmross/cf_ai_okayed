@@ -195,6 +195,7 @@ function TryCard() {
           risk={at.risk}
           service={at.service}
           serviceIcon={at.icon && <ActionTile tone="merge" icon={at.icon} className="size-11 rounded-[13px]" />}
+          aura
           words={at.words}
           why={at.why}
           state={state}

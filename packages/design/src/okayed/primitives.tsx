@@ -16,6 +16,18 @@ export function ActionTile({ act, tone, icon, size = "md", className }: { act?: 
   );
 }
 
+/**
+ * An action's icon as a card's artwork: larger than the card can hold, cut off by its edges, in a darker shade of the
+ * card itself. Put it first in a positioned, isolated card and set `text-*` to the shade.
+ */
+export function Artwork({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("-z-10 pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] [&>svg]:absolute", className)}>
+      {children}
+    </span>
+  );
+}
+
 const AGENT_HUES = [266, 200, 150, 30, 330, 90];
 
 /** An agent id as people read it: `agent:assistant` → "Assistant". */

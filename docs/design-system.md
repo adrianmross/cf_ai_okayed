@@ -20,7 +20,7 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 
 - **Quiet ground, coloured actions.** Neutrals are cool and calm. A tile's colour says what kind of thing it is.
 - **One accent.** Cobalt is the primary button, your own words in the chat, the selected thing and the focus ring.
-- **One figure.** The rosette is the loader and the risk behind a card, and its lines become the answer's check (below).
+- **One figure.** The rosette is the loader and, on a card on show, the risk behind it, and its lines become the answer's check (below).
 - **High risk looks like it.** The card, its swipe and its figure turn red, and a line says what will happen.
 - **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
   shows variables. A value that can't change has no chevron.
@@ -44,7 +44,10 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 | `always` | The same, into an endless loop. |
 | `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
 
-`Aura` puts it behind a card, and only behind it, faint, so its petals or thorns just show past the edges. It never
+As a loader it's `Loading` for a page, a small `Figure` beside "Thinking…" in the chat, and `Spinner`, a tiny drawing
+of it, inside buttons and on a swipe's knob.
+
+`Aura` puts it behind a card on show, and only behind it, faint, so its petals or thorns just show past the edges. It never
 crosses the card's own text. It follows a swipe on every frame through a `feel` ref: thorns soften and it eases toward
 green as you swipe to allow, and it shrinks as you swipe to deny. Once answered it draws in under the card and is gone,
 while a small figure beside "Allowed" becomes the check. The figure is decorative: the same thing is always said in
@@ -136,6 +139,9 @@ From top to bottom:
 6. Decided, it folds to a line: what happened, with a small figure beside it that becomes the
    check, the loop or the cross (`Decided` with its own `mark`).
 
+`aura` shows the figure behind the card. It's for cards on show: the home page, the Settings preview and the component
+view. A card in use, in the chat or in Activity, goes without it.
+
 A payment (`spend.money`) is a **money card** instead (`MoneyCard`): a deep green wallet card, the same in both
 themes, with the amount big, what it's for, how it's paid, and **Swipe to pay** with **Not now** at the row's end. A
 light sweeps across it once as it arrives. Decided, it folds to a small receipt that a tap opens again.
@@ -191,7 +197,8 @@ It carries the seal when you approved it yourself.
 
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
-A Shortcuts library tile: the family gradient, the icon, a decision pill (Allowed, Asks you, Blocked, Limit
+A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off by its
+edge, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit
 reached), a name and a one-line summary. The last tile in the grid is a dashed "+ New rule".
 
 ### Rule editor — `RuleEditor`

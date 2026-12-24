@@ -107,6 +107,7 @@ export function ComponentsView() {
         <div className="space-y-3">
           <div className={buttons ? "pt-28" : ""}>
             <ApprovalCard
+              aura
               layout={layout}
               flow={flow}
               agent="agent:assistant"
