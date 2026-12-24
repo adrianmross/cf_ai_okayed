@@ -6,7 +6,7 @@
       "name": "okayed-theme",
       "type": "registry:theme",
       "title": "okayed theme",
-      "description": "Cool neutrals, one cobalt seal accent, semantic allow/ask/deny colours, Shortcuts-style action tiles, and the seal, rise, tick and sheen animations.",
+      "description": "Ink on paper, one blue seal accent, semantic allow/ask/deny colours, quiet action marks, a serif for what you okay, and the seal, rise, tick and sheen animations.",
       "css": "src/styles/okayed.css"
     },
     {
@@ -21,7 +21,7 @@
       "name": "okayed-primitives",
       "type": "registry:component",
       "title": "okayed primitives",
-      "description": "Action tiles, agent avatars, tokens, the seal, verdict pills and Shortcuts-style steps.",
+      "description": "Action marks, agent avatars, tokens, the seal, the rosette, verdict pills and Shortcuts-style steps.",
       "dependencies": [
         "lucide-react"
       ],
@@ -31,7 +31,8 @@
       ],
       "files": [
         "src/okayed/actions.ts",
-        "src/okayed/primitives.tsx"
+        "src/okayed/primitives.tsx",
+        "src/okayed/rosette.tsx"
       ]
     },
     {
@@ -170,7 +171,7 @@
       "name": "rule-tile",
       "type": "registry:component",
       "title": "Rule tile",
-      "description": "A rule in a library grid, as Shortcuts shows a shortcut, plus the dashed New rule tile.",
+      "description": "A rule in a library grid: its action's mark, what it decides and what it covers, plus the dashed New rule tile.",
       "dependencies": [
         "lucide-react"
       ],

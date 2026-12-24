@@ -92,7 +92,7 @@ export function Choice<T>({ value, options, onPick, tone = "plain", label }: { v
           >
             {icon}
             <span className="flex-1">{text}</span>
-            {text === current && <CheckCircle2Icon className="size-4 text-primary" />}
+            {text === current && <CheckCircle2Icon className="size-4 text-seal" />}
           </button>
         ))}
       </PopoverContent>
@@ -215,12 +215,12 @@ export function RuleEditor({ rule, isNew, rules, world, onSave, onClose, describ
 
         <div className="space-y-3 p-4">
           <div className="rounded-xl border p-3">
-            <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">In plain words</div>
+            <div className="mb-1 font-medium text-muted-foreground text-xs ">In plain words</div>
             <p>{describeRule(r, now)}.</p>
           </div>
           {trial && (
             <div className="rounded-xl border p-3">
-              <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">Try it</div>
+              <div className="mb-1 font-medium text-muted-foreground text-xs ">Try it</div>
               <p className="flex flex-wrap items-center gap-1.5">
                 If {agentName(asker)} asked to {trial.ask} right now: <VerdictPill verdict={trial.verdict} />
               </p>
@@ -265,7 +265,7 @@ function ActionPicker({ value, onPick }: { value: string; onPick: (act: string) 
         <Token tone={meta.tone} interactive aria-label="Action">{PHRASE[value] ?? meta.noun}</Token>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-3" align="start">
-        <div className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">Actions</div>
+        <div className="mb-2 font-medium text-muted-foreground text-xs ">Actions</div>
         <div className="grid grid-cols-3 gap-2">
           {[...Object.values(ACTIONS), ...Object.keys(CATALOG).filter((a) => !ACTIONS[a]).map((a) => actionMeta(a)), { act: "*", title: "Anything", tone: "any" as const }].map((a) => (
             <button

@@ -24,17 +24,17 @@ export function App() {
     <div className="min-h-svh">
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3 md:px-8">
-          <a href="#ask" className="flex items-center gap-2 font-semibold text-lg">
-            <img src="./favicon.svg" alt="" className="size-7" />
+          <a href="#ask" className="flex items-center gap-2 font-semibold text-[17px] tracking-tight">
+            <img src="./favicon.svg" alt="" className="size-6" />
             okayed <span className="font-normal text-muted-foreground">playground</span>
           </a>
-          <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && (location.hash = v)} className="ml-auto max-w-full overflow-x-auto">
+          <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && (location.hash = v)} className="order-last w-full overflow-x-auto md:order-none md:ml-auto md:w-fit">
             <ToggleGroupItem value="ask">Ask your rules</ToggleGroupItem>
             <ToggleGroupItem value="words">Words → grant</ToggleGroupItem>
             <ToggleGroupItem value="orgs">Sign-in &amp; orgs</ToggleGroupItem>
             <ToggleGroupItem value="components">Components</ToggleGroupItem>
           </ToggleGroup>
-          <a href={WEB} className="text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
+          <a href={WEB} className="ml-auto md:ml-0 whitespace-nowrap text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline">Try the demo ↗</a>
         </div>
       </header>
       <Suspense fallback={<div className="min-h-svh" />}>

@@ -38,13 +38,13 @@ export function ComponentsView() {
   const commands = `npx shadcn add ${REGISTRY}/${example}.json\n# or, with "@okayed": "${REGISTRY}/{name}.json" in components.json:\nnpx shadcn add @okayed/${example}`;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
+    <main className="mx-auto max-w-5xl space-y-12 px-4 py-10 md:py-14 md:px-8">
       <section className="space-y-1">
-        <h1 className="font-semibold text-2xl">Components</h1>
+        <h1 className="okayed-display text-4xl leading-[1.1] md:text-[44px]">Components</h1>
         <p className="text-muted-foreground">Everything here installs into any shadcn app from okayed's registry. Pick how the decision looks and how it's made.</p>
       </section>
 
-      <section className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+      <section className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="space-y-5">
           <Control label="Request" hint="What the agent asks for. A payment is a money card.">
             <ToggleGroup type="single" variant="outline" size="sm" value={ask} onValueChange={(v) => v && (setAsk(v as Ask), setState("pending"))}>
@@ -104,7 +104,7 @@ export function ComponentsView() {
               risk="high"
               why={ASKS[ask].why}
               what={ask === "pay" ? "example.org, for a year" : undefined}
-              method={ask === "pay" ? "Visa ···· 4242" : undefined}
+              method={ask === "pay" ? "Visa •••• 4242" : undefined}
               state={state}
               passkey={passkey}
               onApprove={() => (say("onApprove()"), setState("approved"))}
@@ -121,10 +121,10 @@ export function ComponentsView() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="font-semibold text-lg">The pieces on their own</h2>
+          <h2 className="font-semibold text-[17px]">The pieces on their own</h2>
           <p className="text-muted-foreground text-sm">Build your own decision area from these and pass it to the card as <code className="font-mono">actions</code>.</p>
         </div>
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Piece name="swipe-decide" title="SwipeDecide">
             <SwipeDecide
               onAllow={() => say("SwipeDecide: onAllow()")}
@@ -165,7 +165,7 @@ function Control({ label, hint, children }: { label: string; hint: string; child
 
 function Piece({ name, title, children }: { name: string; title: string; children: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-2xl border bg-card p-4">
+    <div className="min-w-0 space-y-3 rounded-2xl border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono font-semibold text-sm">{title}</span>
         <code className="truncate font-mono text-muted-foreground text-xs">npx shadcn add @okayed/{name}</code>
@@ -178,7 +178,7 @@ function Piece({ name, title, children }: { name: string; title: string; childre
 function Log({ entries }: { entries: { n: number; text: string }[] }) {
   return (
     <div className="rounded-2xl border bg-card p-3">
-      <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">Calls</div>
+      <div className="mb-1 font-medium text-muted-foreground text-xs">Calls</div>
       {entries.length === 0 ? (
         <p className="text-muted-foreground text-sm">Make a decision on the card to see what it calls.</p>
       ) : (

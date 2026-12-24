@@ -372,8 +372,8 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
   const backSays = back ? (blockSpan?.says ?? back.swipe ?? `Swipe ${/^not\b/i.test(back.word) ? "for" : "to"} ${back.word.toLowerCase()}`) : "";
   const progress = max ? x / max : 0;
   const ease = dragging ? "" : "motion-safe:transition-[transform,opacity,right,left,background-color] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]";
-  const backTone = single ? (light ? "bg-white/16 text-white" : "bg-muted text-foreground") : "bg-deny text-white";
-  const mainTone = light ? "bg-white/16 text-white" : "bg-foreground text-background";
+  const backTone = single ? (light ? "bg-white/16 text-white" : "bg-muted text-foreground") : "bg-deny text-white dark:text-background";
+  const mainTone = light ? "bg-white/16 text-white" : "bg-seal-fill text-seal-foreground";
   const inset = single && !wide && mode !== "deny" ? asideW + GAP : 0;
 
   return (
@@ -398,7 +398,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
             className={cn("absolute inset-y-0 right-0 flex items-center overflow-hidden rounded-full", backTone, ease)}
             style={single ? { left: mode === "deny" ? 0 : Math.max(0, w - asideW), opacity: mode === "deny" ? 1 : 0 } : { left: 0, opacity: mode === "deny" ? 1 : 0 }}
           >
-            <span className="w-full truncate pr-14 pl-5 text-center font-semibold text-[15px]" style={{ opacity: mode === "deny" ? 1 - (max ? (max - x) / max : 0) * 0.9 : 0 }}>
+            <span className="w-full truncate pr-14 pl-5 text-center font-medium text-[15px]" style={{ opacity: mode === "deny" ? 1 - (max ? (max - x) / max : 0) * 0.9 : 0 }}>
               {backSays}
             </span>
           </div>
@@ -407,7 +407,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
           className={cn("absolute inset-y-0 left-0 flex items-center overflow-hidden rounded-full", mainTone, ease)}
           style={{ right: inset, opacity: mode === "deny" ? 0 : 1 }}
         >
-          <span className={cn("w-full truncate text-center font-semibold text-[15px]", busy ? "pr-14 pl-5" : "pr-5 pl-14")} style={{ opacity: busy ? 1 : (canRight ? 1 : 0.6) * (1 - progress) }}>
+          <span className={cn("w-full truncate text-center font-medium text-[15px]", busy ? "pr-14 pl-5" : "pr-5 pl-14")} style={{ opacity: busy ? 1 : (canRight ? 1 : 0.6) * (1 - progress) }}>
             {says}
           </span>
         </div>
@@ -415,7 +415,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
           aria-hidden="true"
           className={cn(
             "absolute grid place-items-center rounded-full shadow-sm [&_svg]:size-5",
-            light ? "bg-white text-[#21452F]" : fromEnd && single ? "bg-foreground text-background" : "bg-background text-foreground",
+            light ? "bg-white text-[#21452F]" : fromEnd && single ? "bg-foreground text-background" : "bg-white text-seal-fill",
             fromEnd && !single && "text-deny",
             ease,
           )}
@@ -435,7 +435,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
             onClick={(e) => e.detail === 0 && arm(tapBack(now.current.armed))}
             aria-label={back.word}
             className={cn(
-              "absolute inset-y-0 right-0 inline-flex touch-none items-center gap-1 rounded-full px-4 font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "absolute inset-y-0 right-0 inline-flex touch-none items-center gap-1 rounded-full px-4 font-medium text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               light ? "bg-white/16 text-white" : "bg-muted text-foreground",
               (wide || mode === "deny") && "pointer-events-none opacity-0",
               ease,
@@ -457,7 +457,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
               role="radio"
               aria-checked={i === span}
               onClick={() => setSpan(i)}
-              className={cn("h-11 flex-1 truncate rounded-full px-2 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", i === span ? "bg-foreground text-background" : "bg-muted text-foreground")}
+              className={cn("h-11 flex-1 truncate rounded-full px-2 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", i === span ? "bg-seal-fill text-seal-foreground" : "bg-muted text-foreground")}
             >
               {s.words}
             </button>
@@ -486,8 +486,8 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
                 onPointerCancel={(e) => endPress(e, true)}
                 onClick={onPillClick(kind)}
                 className={cn(
-                  "inline-flex h-11 flex-1 touch-none items-center justify-center gap-2 rounded-full font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
-                  on ? (kind === "deny" ? "bg-deny text-white" : "bg-foreground text-background") : "bg-muted text-foreground",
+                  "inline-flex h-11 flex-1 touch-none items-center justify-center gap-2 rounded-full font-medium text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
+                  on ? (kind === "deny" ? "bg-deny text-white dark:text-background" : "bg-seal-fill text-seal-foreground") : "bg-muted text-foreground",
                   "motion-safe:transition-colors",
                 )}
               >
@@ -510,8 +510,8 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
                 key={s.id}
                 data-chip={s.id}
                 className={cn(
-                  "absolute grid place-items-center rounded-full font-semibold text-[15px] shadow-lg shadow-black/20 motion-safe:transition-transform motion-safe:duration-150 motion-safe:animate-in motion-safe:zoom-in-75",
-                  on ? (holding.kind === "deny" ? "scale-110 bg-deny text-white" : "scale-110 bg-foreground text-background") : "bg-card text-foreground",
+                  "absolute grid place-items-center rounded-full font-medium text-[15px] shadow-lg shadow-black/20 motion-safe:transition-transform motion-safe:duration-150 motion-safe:animate-in motion-safe:zoom-in-75",
+                  on ? (holding.kind === "deny" ? "scale-110 bg-deny text-white ring-2 ring-white dark:text-background" : "scale-110 bg-seal-fill text-seal-foreground ring-2 ring-white") : "bg-card text-foreground",
                 )}
                 style={{ left: r.x, top: r.y, width: r.w, height: CHIP_H }}
               >

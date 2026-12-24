@@ -77,10 +77,10 @@ export function SettingsView() {
                 key={p.name}
                 type="button"
                 onClick={() => okayed.run("PUT", "/policy", { rules: p.rules }, `Switched to ${p.name.toLowerCase()}.`)}
-                className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm"
+                className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left outline-none transition-colors hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <ActionTile tone={p.tone} icon={<KeyRoundIcon />} size="sm" />
-                <span className="font-semibold">{p.name}</span>
+                <span className="mt-1 font-medium">{p.name}</span>
                 <span className="text-muted-foreground text-sm">{p.text}</span>
               </button>
             ))}

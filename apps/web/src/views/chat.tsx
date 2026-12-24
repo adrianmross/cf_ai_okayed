@@ -4,7 +4,7 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@ok
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
-import { ActionTile, ApprovalCard, Decided, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, AgentAvatar, ApprovalCard, Decided, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
@@ -71,9 +71,9 @@ export function ChatView() {
     <div className="flex h-svh min-h-0 flex-1 flex-col md:h-[calc(100svh-1rem)]">
       <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2.5 md:px-6">
         <div className="flex items-center gap-2">
-          <ActionTile tone="policy" icon={<span className="font-semibold text-sm">A</span>} size="sm" />
+          <AgentAvatar agent="agent:assistant" />
           <div className="hidden leading-tight sm:block">
-            <div className="font-semibold">Assistant</div>
+            <div className="font-medium text-sm">Assistant</div>
             <div className="hidden text-muted-foreground text-xs sm:block">{busy ? "working…" : "every action goes through okayed"}</div>
           </div>
         </div>
@@ -115,9 +115,9 @@ export function ChatView() {
 function Suggestions({ onPick }: { onPick: (t: string) => void }) {
   return (
     <div className="flex flex-col items-center gap-6 py-[8vh] text-center">
-      <div className="space-y-2">
-        <h2 className="font-semibold text-3xl">What should we do?</h2>
-        <p className="mx-auto max-w-[46ch] text-muted-foreground">
+      <div className="space-y-3">
+        <h2 className="okayed-display text-[40px] leading-tight md:text-5xl">What should we do?</h2>
+        <p className="mx-auto max-w-[48ch] text-[15px] text-muted-foreground leading-relaxed">
           Ask for something that needs permission. Your rules decide whether it's allowed, and when they ask you, you allow it with Face ID right here.
         </p>
       </div>
@@ -127,7 +127,7 @@ function Suggestions({ onPick }: { onPick: (t: string) => void }) {
             key={text}
             type="button"
             onClick={() => onPick(text)}
-            className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+            className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm outline-none transition-colors hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ActionTile act={act} size="sm" />
             <span>{text}</span>
@@ -149,7 +149,7 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
   return (
     <div className="shrink-0 px-4 pt-2 pb-4 md:px-6">
       <form className="mx-auto max-w-3xl" onSubmit={(e) => (e.preventDefault(), submit())}>
-        <InputGroup className="rounded-2xl bg-card shadow-sm">
+        <InputGroup className="rounded-3xl bg-card shadow-sheet dark:bg-card">
           <InputGroupTextarea
             ref={ref}
             value={text}
@@ -162,7 +162,7 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
             }}
             placeholder="Ask the assistant to merge, deploy, comment or buy…"
             aria-label="Message the assistant"
-            className="min-h-12 text-[15px]"
+            className="min-h-12 px-4 text-[15px] md:text-[15px]"
           />
           <InputGroupAddon align="block-end" className="justify-between">
             <span className="flex items-center gap-2 text-muted-foreground text-xs">
@@ -352,7 +352,7 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
         {done ? <CheckIcon className="size-4 shrink-0 animate-rise text-allow" /> : part.state === "output-denied" || (part.state === "output-available" && !output?.done && name !== "propose_policy") ? <XIcon className="size-4 shrink-0 animate-rise text-muted-foreground" /> : null}
         {/* Keyed by what it says, so each change eases in instead of swapping. */}
         <span key={settled ? part.state : asks ? "asks" : "working"} className="shrink-0 animate-rise whitespace-nowrap">{status}</span>
-        {grant && settled && <span className="ml-auto flex shrink-0 animate-rise items-center gap-1 text-muted-foreground text-xs">Receipt<ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", open && "rotate-90")} /></span>}
+        {grant && settled && <span className="ml-auto flex shrink-0 animate-rise items-center gap-1 text-muted-foreground text-xs"><span className="max-sm:sr-only">Receipt</span><ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", open && "rotate-90")} /></span>}
       </button>
 
       {waiting && card?.draft && (
@@ -367,7 +367,7 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
           why={req?.request.why}
           cuts={card.beyond}
           what={name === "buy" ? String(input.item ?? "") : undefined}
-          method={name === "buy" ? "Demo card ···· 4242" : undefined}
+          method={name === "buy" ? "Demo card •••• 4242" : undefined}
           state={approving && stateOf(card) === "pending" ? "approving" : stateOf(card)}
           passkey={passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported"}
           onApprove={() => approve()}
@@ -419,10 +419,10 @@ function RuleProposal({ cardId }: { cardId: string }) {
   if (!card || card.kind !== "policy") return card ? <p className="text-muted-foreground text-sm">{card.sentence}</p> : null;
   const now = okayed.snap?.now ?? Date.now() / 1000;
   return (
-    <div className="w-full max-w-md animate-rise space-y-3 rounded-[26px] border bg-card p-5 shadow-sm">
+    <div className="w-full max-w-md animate-rise space-y-4 rounded-3xl border bg-card p-5 shadow-sheet sm:p-6">
       <div className="flex items-center gap-3">
-        <ActionTile act="policy" className="size-11 rounded-[13px]" />
-        <span className="font-semibold text-[17px]">A new rule</span>
+        <ActionTile act="policy" />
+        <span className="okayed-display text-[26px] leading-tight">A new rule</span>
       </div>
       <div className="space-y-2">
         {(card.rules ?? []).map((r) => (

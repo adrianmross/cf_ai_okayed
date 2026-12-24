@@ -82,8 +82,8 @@ function Shell() {
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset">
         <SidebarHeader>
-          <a href="#chat" className="flex items-center gap-2 px-1.5 py-1 font-semibold text-lg tracking-tight">
-            <Logo className="size-7 shrink-0" />
+          <a href="#chat" className="flex items-center gap-2 px-1.5 py-1 font-semibold text-[17px] tracking-tight">
+            <Logo className="size-6 shrink-0" />
             <span className="group-data-[collapsible=icon]:hidden">okayed</span>
           </a>
         </SidebarHeader>
@@ -107,7 +107,7 @@ function Shell() {
         <SidebarFooter className="group-data-[collapsible=icon]:hidden">
           {snap?.paused ? (
             <Badge variant="secondary" className="justify-center bg-deny/12 py-1 text-deny">Rules paused</Badge>
-          ) : (
+          ) : route === "chat" ? null : (
             <p className="px-2 text-muted-foreground text-xs leading-relaxed">Every action an agent takes here is simulated. The permissions are real.</p>
           )}
         </SidebarFooter>
