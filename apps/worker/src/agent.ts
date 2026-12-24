@@ -15,8 +15,6 @@ import {
   handleApi,
   oidcBearer,
   personOf,
-  staticCredential,
-  type Connector,
   type Drafter,
   type FlowEvent,
   type FlowParams,
@@ -25,8 +23,8 @@ import {
   type RelyingParty,
   type Snapshot,
 } from "@okayed/core";
-import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCredential, githubMerge, prHead, slackPost, zoneScope } from "@okayed/connectors";
-import { parseRes, type Layer } from "@okayed/engine";
+import { checkHeads, connectorsFromEnv } from "@okayed/connectors";
+import type { Layer } from "@okayed/engine";
 import { readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter } from "./adapters.ts";
@@ -40,27 +38,6 @@ export function issuersFor(env: Env): PersonIssuer[] {
   const out: PersonIssuer[] = [];
   if (env.ACCESS_TEAM && env.ACCESS_AUD) out.push(cloudflareAccess(env.ACCESS_TEAM, env.ACCESS_AUD));
   if (env.OIDC_ISSUER && env.OIDC_AUDIENCE) out.push(oidcBearer(env.OIDC_ISSUER, env.OIDC_AUDIENCE));
-  return out;
-}
-
-/** The tools this deployment can act through, from its configuration. */
-function connectorsFor(env: Env): Connector<any>[] {
-  const out: Connector<any>[] = [];
-  const github = env.GITHUB_APP_ID && env.GITHUB_APP_KEY && env.GITHUB_APP_INSTALLATION
-    ? githubAppCredential({ appId: env.GITHUB_APP_ID, privateKey: env.GITHUB_APP_KEY, installationId: env.GITHUB_APP_INSTALLATION, permissions: { pull_requests: "write", contents: "write", checks: "read" } })
-    : env.GITHUB_TOKEN
-      ? staticCredential(env.GITHUB_TOKEN)
-      : null;
-  if (github) out.push(githubMerge({ credential: github }));
-  if (env.CF_ACCOUNT_ID && env.CF_API_TOKEN && env.CF_PAGES_SITES) {
-    const credential = cloudflareToken({ accountId: env.CF_ACCOUNT_ID, token: env.CF_API_TOKEN, permissions: [env.CF_PAGES_WRITE_GROUP ?? "Pages Write"] });
-    out.push(cloudflarePagesDeploy({ accountId: env.CF_ACCOUNT_ID, sites: JSON.parse(env.CF_PAGES_SITES), credential }));
-  }
-  if (env.CF_ACCOUNT_ID && env.CF_API_TOKEN && env.CF_DNS_ZONES) {
-    const credential = cloudflareToken({ accountId: env.CF_ACCOUNT_ID, token: env.CF_API_TOKEN, permissions: ["DNS Write"], resources: zoneScope });
-    out.push(cloudflareDnsEdit({ zones: JSON.parse(env.CF_DNS_ZONES), credential }));
-  }
-  if (env.SLACK_BOT_TOKEN && env.SLACK_WORKSPACE) out.push(slackPost({ workspace: env.SLACK_WORKSPACE, credential: staticCredential(env.SLACK_BOT_TOKEN) }));
   return out;
 }
 
@@ -216,12 +193,12 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
   async api(req: Request): Promise<Response> {
     const path = /^\/api\/u\/[0-9a-f]{32}(\/.*)$/.exec(new URL(req.url).pathname)?.[1] ?? "/";
     return handleApi(this.svc, req, path, {
-      connectors: connectorsFor(this.env),
+      connectors: connectorsFromEnv(this.env),
       relyingParty: (o, r) => this.rp(o, r),
       isOwner: async (r) => (await personOf(r, issuersFor(this.env)))?.userId === this.name,
       allowAgent: async (agent) => !this.env.AGENT_LIMIT || (await this.env.AGENT_LIMIT.limit({ key: `${this.name}:${agent}` })).success,
       readRequest: readRichRequests(),
-      beforeRequest: (input) => this.checkHeads(input),
+      beforeRequest: (input) => checkHeads(this.svc, input, this.env.GITHUB_TOKEN),
       extra: async (route, { body }) => {
         if (route === "POST /transcribe") return this.transcribe(body.audio);
         if (route === "GET /archive") return this.archived();
@@ -233,20 +210,6 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       },
       observe: (kind, outcome, act) => this.metric(kind, outcome, act),
     });
-  }
-
-  /** With a GitHub token, a merge request must name the PR's real head commit; the binder then learns it from GitHub. */
-  private async checkHeads(input: { act?: unknown; res?: unknown }): Promise<void> {
-    const token = this.env.GITHUB_TOKEN;
-    if (!token || input.act !== "github.pr.merge" || !Array.isArray(input.res)) return;
-    for (const r of input.res) {
-      const x = typeof r === "string" ? parseRes(r) : null;
-      if (x?.kind !== "github.pr" || !x.sha) continue;
-      const head = await prHead(fetch, token, x.owner, x.repo, x.number);
-      if (!head) continue;
-      if (head.toLowerCase() !== x.sha) throw new OkayedError(409, `PR #${x.number} is at ${head.slice(0, 7)}, not ${x.sha.slice(0, 7)}`);
-      await this.svc.notePr(`${x.owner}/${x.repo}`, x.number, head);
-    }
   }
 
   /**

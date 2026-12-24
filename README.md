@@ -143,6 +143,7 @@ every binding and a request's path through them.
 - [Running okayed](docs/running.md): locally, as an agent, over MCP, deployed, and the repository layout
 - [Rules, approvers and interpreting people](docs/rules.md): words, standing rules and limits, approver apps, model evals
 - [Built to plug into anything](docs/platform.md): any runtime, capability packs, connectors, identity, interop
+- [Running it on your own servers](docs/self-hosting.md): Docker, with SQLite or Postgres
 - [okayed on Cloudflare](docs/cloudflare.md): Durable Objects, every binding, a request's path
 - [Design](docs/design.md), [grant format](docs/grant-format.md), [design system](docs/design-system.md),
   [other permission systems](docs/interop.md)

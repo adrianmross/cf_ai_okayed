@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.wrangler
+**/.dev.vars
+**/.env
+**/*.log
+**/*.sqlite*
+.git
+.github
+.devenv*
+.direnv
+docs/img

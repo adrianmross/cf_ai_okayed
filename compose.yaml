@@ -1,0 +1,31 @@
+# okayed on your own machine: OKAYED_SECRET=$(openssl rand -hex 32) docker compose up --build
+# Keep the secret: it signs every permission. With Postgres instead of SQLite, add: --profile postgres, and
+# DATABASE_URL=postgres://okayed:okayed@postgres:5432/okayed
+services:
+  okayed:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      OKAYED_SECRET: ${OKAYED_SECRET:?run openssl rand -hex 32 and keep the result}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DRAFT_BASE_URL: ${DRAFT_BASE_URL:-}
+      DRAFT_API_KEY: ${DRAFT_API_KEY:-}
+      MODEL: ${MODEL:-}
+    volumes: ["okayed:/data"]
+    restart: unless-stopped
+
+  # Reachable only from okayed, on compose's own network.
+  postgres:
+    image: postgres:17-alpine
+    profiles: [postgres]
+    environment:
+      POSTGRES_USER: okayed
+      POSTGRES_PASSWORD: okayed
+      POSTGRES_DB: okayed
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    restart: unless-stopped
+
+volumes:
+  okayed:
+  postgres:
