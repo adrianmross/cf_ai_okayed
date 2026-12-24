@@ -198,6 +198,10 @@ A ticket with a dashed tear line:
 
 It carries the seal when you approved it yourself.
 
+### Beta badge — `BetaBadge`
+
+A small cobalt "Beta" pill after a feature's heading, for something that works but may still change. Limits has one.
+
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
 A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
