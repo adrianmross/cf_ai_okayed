@@ -59,6 +59,11 @@ export interface ApprovalCardProps {
   serviceIcon?: ReactNode;
   /** The question's verb and target, in your own words. */
   words?: ApprovalWords;
+  /**
+   * Show the living rosette behind the card: for a card on show, such as a home page or a settings preview. Without it,
+   * the card says its risk in its own colours and words.
+   */
+  aura?: boolean;
   /** A payment's purpose and how it would be paid, for the money card. */
   what?: ReactNode;
   method?: string;
@@ -182,8 +187,8 @@ const MONEY: Record<ApprovalState, MoneyState> = { pending: "open", approving: "
  * under it as their claim, the details a tap away, and one decision. Allowing with Face ID signs a passkey assertion
  * over this exact request, and the permission carries it. A payment is a money card.
  *
- * The rosette behind it shows the risk (calm and blue, or red and thorned, with the card in red) and follows the swipe.
- * Answered, it draws in, and its lines become the mark of the answer.
+ * High risk turns it red. Answered, a small rosette becomes the mark of the answer. With `aura`, a larger one behind the
+ * card shows the risk too and follows the swipe.
  */
 export function ApprovalCard(p: ApprovalCardProps) {
   const [more, setMore] = useState(p.detailsOpen ?? false);
@@ -202,6 +207,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
         <MoneyCard
           head={<span className="flex items-center gap-2"><AgentAvatar agent={p.agent} className="size-5 text-[10px]" />{agentName(p.agent)} asks to pay</span>}
           amount={amount}
+          aura={p.aura}
           what={p.what ?? p.why ?? labelRes(p.res[0]!)}
           method={p.method}
           state={MONEY[p.state]}
@@ -243,7 +249,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
     ));
 
   return (
-    <Aura mood={mood} feel={feel} busy={p.state === "approving"} className={cn("max-w-md", p.className)}>
+    <Aura on={!!p.aura} mood={mood} feel={feel} busy={p.state === "approving"} className={cn("max-w-md", p.className)}>
     <div
       className={cn(
         "relative w-full animate-rise rounded-[26px] border bg-card p-5 shadow-sheet transition-[box-shadow,border-color] duration-500",

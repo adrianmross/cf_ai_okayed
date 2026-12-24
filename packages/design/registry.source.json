@@ -152,7 +152,7 @@
       "name": "approval-card",
       "type": "registry:component",
       "title": "Approval card",
-      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card and the figure behind it red. A payment is a money card.",
+      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card red, and `aura` puts the living rosette behind it. A payment is a money card.",
       "dependencies": [
         "lucide-react"
       ],

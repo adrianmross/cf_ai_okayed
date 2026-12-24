@@ -22,6 +22,8 @@ export interface MoneyCardProps {
   note?: string;
   onPay?: () => void;
   onDecline?: () => void;
+  /** Show the living rosette behind the card. */
+  aura?: boolean;
   className?: string;
 }
 
@@ -34,13 +36,13 @@ const GREEN: [number, number, number] = [58, 134, 92];
  * Not now at the end of the row. Decided, it folds to a small receipt, which a tap opens again. A light sweeps across
  * it once as it arrives. Its face is a deep green in both themes, as a card in a wallet is.
  */
-export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, className }: MoneyCardProps) {
+export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, aura, className }: MoneyCardProps) {
   const [unfold, setUnfold] = useState(false);
   const feel = useRef<Feel | null>(null);
   const decided = state === "paid" || state === "declined" || state === "expired";
   const face = "relative w-full overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-sheet";
   const mood = state === "paid" ? "allowed" : state === "declined" ? "denied" : state === "expired" ? "expired" : "critical";
-  const around = (card: ReactNode) => <Aura mood={mood} feel={feel} busy={state === "paying"} ink={GREEN} className={cn("max-w-sm", className)}>{card}</Aura>;
+  const around = (card: ReactNode) => <Aura on={!!aura} mood={mood} feel={feel} busy={state === "paying"} ink={GREEN} className={cn("max-w-sm", className)}>{card}</Aura>;
   if (decided && !unfold) {
     return around(
       <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>

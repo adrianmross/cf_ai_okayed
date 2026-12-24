@@ -9,6 +9,7 @@ import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
 import { Smooth } from "@okayed/design/ui/smooth";
+import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { describeRule } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
@@ -67,6 +68,9 @@ export function ChatView() {
   }, []);
   const [view, setView] = useState<View>("conversation");
   const busy = chat.status === "submitted" || chat.status === "streaming";
+  // Until there's something of the reply to show.
+  const last = chat.messages.at(-1);
+  const thinking = chat.status === "submitted" || (chat.status === "streaming" && last?.role === "assistant" && !last.parts.some((p) => isToolUIPart(p) || (p.type === "text" && p.text.trim())));
   const send = (text: string) => text.trim() && chat.sendMessage({ text: text.trim() });
 
   return (
@@ -97,9 +101,9 @@ export function ChatView() {
             ) : (
               chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)
             )}
-            {chat.status === "submitted" && (
+            {thinking && (
               <Message from="assistant">
-                <Shimmer className="text-sm">Thinking…</Shimmer>
+                <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
               </Message>
             )}
           </ConversationContent>
@@ -335,7 +339,7 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
   const settled = part.state.startsWith("output-");
   const status =
     part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded" || (part.state === "approval-requested" && !asks) ? (
-      <Shimmer className="text-muted-foreground">working…</Shimmer>
+      <span className="inline-flex items-center gap-1.5"><Spinner className="text-seal" /><Shimmer className="text-muted-foreground">working…</Shimmer></span>
     ) : part.state === "approval-requested" ? (
       <span className="text-[color-mix(in_oklch,var(--ask)_70%,var(--foreground))]">needs you</span>
     ) : done ? (

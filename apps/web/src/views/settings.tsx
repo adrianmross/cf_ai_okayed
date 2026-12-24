@@ -224,6 +224,7 @@ function ApprovalButtons() {
           risk="high"
           why="I want to ship the latest build to production."
           state="pending"
+          aura
           passkey="ready"
           layout={style.layout}
           flow={style.flow}

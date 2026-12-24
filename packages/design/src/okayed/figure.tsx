@@ -249,7 +249,9 @@ export function Figure({ className, ...props }: FigureProps) {
           // One weave becomes the answer, line after line; the other goes.
           const f = weave > 0 ? smooth(at.form * 1.5 - share * 0.5) : 0;
           const swell = weave < 0 ? mix(at.swell, 0.1, at.form) : at.swell;
-          const reveal = born < 1.3 && !still.matches ? smooth((born * 1.5 - share * 0.6) / 0.9) : 1;
+          // Drawn in as it arrives, and quicker when it's small.
+          const age = at.r < 40 ? born * 4 : born;
+          const reveal = age < 1.3 && !still.matches ? smooth((age * 1.5 - share * 0.6) / 0.9) : 1;
           const ringed = weave < 0 && !p.plain ? 1 - smooth(at.form * 1.3) : 1;
           const alpha = clamp(at.alpha * fade * ringed * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f));
           if (alpha < 0.01 || reveal <= 0) continue;
@@ -338,6 +340,8 @@ export function Figure({ className, ...props }: FigureProps) {
 }
 
 export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | "ink"> {
+  /** Whether the figure shows; without it, this is only the box. */
+  on?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -346,12 +350,12 @@ export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | 
  * Something that asks, with the figure behind it and only behind it: its petals or thorns show faintly past the edges.
  * Once it's answered they draw in under it and are gone.
  */
-export function Aura({ children, className, ...figure }: AuraProps) {
+export function Aura({ on = true, children, className, ...figure }: AuraProps) {
   const box = useRef<HTMLDivElement>(null);
   const place = useCallback((w: number, h: number) => ({ x: w / 2, y: h / 2, r: (box.current?.offsetWidth ?? w) * 0.61 }), []);
   return (
     <div ref={box} className={cn("relative isolate w-full", className)}>
-      <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 dark:opacity-45" />
+      {on && <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 dark:opacity-45" />}
       {children}
     </div>
   );
