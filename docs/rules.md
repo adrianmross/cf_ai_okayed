@@ -68,9 +68,23 @@ probability per option. Set `DECISION_PROVIDER` and one reads every message firs
 | `openai` | OpenAI's Decisions API | `gpt-6-luna` | an OpenAI key |
 | `typesafe` | TypeSafe AI's Jev | `jev-latest` | a TypeSafe key |
 | `gemini` | Google's Decisions API | `gemini-decision-1` | a Gemini API key |
+| `vercel` | Any decision model on Vercel's AI Gateway | `typesafe-ai/jev` | an AI Gateway key |
+| `cloudflare` (the Worker only) | Workers AI, on the binding the Worker already has | `@cf/cloudflare/clef-flash` | none |
 | `openrouter` | Any decision model OpenRouter carries | `typesafe/jev-1.14` | an OpenRouter key |
 
 `DECISION_MODEL` picks another model and `DECISION_URL` another address, such as your own server's. With no provider
 named, setting both reaches anything that speaks the System One API, as Decision 1.0 and Jev do. The hosted ones
 follow each provider's published API and are tested against a stand-in, so try yours before relying on it.
+
+Decision 1.0 has been run for real, over the heuristic, on the twenty cases (four CPU cores, one run each):
+
+| Drafter | Intent | Outcome | Typical reply |
+|---|---|---|---|
+| Heuristic alone | 18/20 | 17/20 | under 1 ms |
+| Decision 1.0 Kai, 0.6B | 18/20 | 17/20 | 0.13 s |
+| Decision 1.0 Sol, 2B | 16/20 | 16/20 | 1.8 s |
+
+So the small ones don't yet read people better than the heuristic. Kai was mostly under the 0.7 bar, so the heuristic
+answered. Sol read two okays with extra demands tacked on as rules, which made okayed ask a question; nothing was
+allowed that shouldn't be. Neither has been compared here with Llama 3.3 behind it.
 See [`design.md`](design.md#interpreting-people).

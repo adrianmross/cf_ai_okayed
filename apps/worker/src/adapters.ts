@@ -1,4 +1,21 @@
-import { DRAFT_SCHEMA, DRAFT_SYSTEM, EXPLAIN_SYSTEM, draftUser, parseDraft, type Draft, type DraftContext, type Drafter, type Store } from "@okayed/core";
+import {
+  DRAFT_SCHEMA,
+  DRAFT_SYSTEM,
+  DecisionDrafter,
+  EXPLAIN_SYSTEM,
+  draftUser,
+  parseDraft,
+  readAnswers,
+  withDecisions,
+  type ChoiceAnswer,
+  type ChoiceQuestion,
+  type Decider,
+  type Draft,
+  type DraftContext,
+  type Drafter,
+  type Store,
+} from "@okayed/core";
+import type { Env } from "./env.ts";
 
 /** `Store` on Durable Object storage. The DO is the single writer for its user; transactions are atomic. */
 export class DurableStore implements Store {
@@ -68,4 +85,43 @@ export class WorkersAIDrafter implements Drafter {
     } as never, this.options)) as { response?: unknown };
     return typeof out.response === "string" && out.response.trim() ? out.response.trim() : null;
   }
+}
+
+/** A decision model on the Workers AI binding, so it needs no key: Cloudflare's own Clef by default. */
+export class WorkersAIDecider implements Decider {
+  readonly name: string;
+  private readonly options: AiOptions | undefined;
+  constructor(
+    private ai: Ai,
+    private model = "@cf/cloudflare/clef-flash",
+    gateway?: string,
+    private timeoutMs = 3000,
+  ) {
+    this.name = model.replace(/^@cf\//, "");
+    this.options = gateway ? { gateway: { id: gateway } } : undefined;
+  }
+
+  async choose(state: string, questions: Record<string, ChoiceQuestion>): Promise<Record<string, ChoiceAnswer>> {
+    const input = {
+      // Clef also wants its short name in the body.
+      ...(this.model.startsWith("@cf/cloudflare/") ? { model: this.model.slice("@cf/cloudflare/".length) } : {}),
+      state,
+      questions: Object.fromEntries(Object.entries(questions).map(([id, q]) => [id, { type: "choice", ...q }])),
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, no) => {
+      timer = setTimeout(() => no(new Error(`${this.name}: no reply in ${this.timeoutMs} ms`)), this.timeoutMs);
+    });
+    try {
+      return readAnswers(await Promise.race([this.ai.run(this.model as keyof AiModels, input as never, this.options), late]), questions);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+}
+
+/** `drafter` with the configured decision model in front: Workers AI's for `cloudflare`, otherwise any core provider. */
+export function withWorkerDecisions(drafter: Drafter, env: Pick<Env, "AI" | "AI_GATEWAY" | "DECISION_PROVIDER" | "DECISION_URL" | "DECISION_MODEL" | "DECISION_API_KEY">): Drafter {
+  if (env.DECISION_PROVIDER !== "cloudflare") return withDecisions(drafter, env);
+  return env.AI ? new DecisionDrafter(new WorkersAIDecider(env.AI, env.DECISION_MODEL || undefined, env.AI_GATEWAY), drafter) : drafter;
 }

@@ -157,6 +157,6 @@ describe("withDecisions", () => {
   it("takes a provider by name, with its model or another, and refuses an unknown one", () => {
     expect(withDecisions(h, { DECISION_PROVIDER: "typesafe" }).name).toBe("jev-latest (then: heuristic)");
     expect(withDecisions(h, { DECISION_PROVIDER: "decision-1", DECISION_MODEL: "Decision-1.0-Lux-9B" }).name).toBe("Decision-1.0-Lux-9B (then: heuristic)");
-    expect(() => withDecisions(h, { DECISION_PROVIDER: "nope" })).toThrow("known: decision-1, openai, typesafe, gemini, openrouter");
+    expect(() => withDecisions(h, { DECISION_PROVIDER: "nope" })).toThrow("known: decision-1, openai, typesafe, gemini, vercel, openrouter");
   });
 });

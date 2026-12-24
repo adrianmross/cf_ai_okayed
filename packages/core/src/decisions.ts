@@ -37,6 +37,7 @@ export const DECISION_PROVIDERS: Record<string, { url: string; model: string; ap
   openai: { url: "https://api.openai.com/v1/decisions", model: "gpt-6-luna", api: "openai" },
   typesafe: { url: "https://api.typesafe.ai/v1/systemone", model: "jev-latest", api: "standard" },
   gemini: { url: "https://generativelanguage.googleapis.com/v1beta/decisions", model: "gemini-decision-1", api: "gemini" },
+  vercel: { url: "https://ai-gateway.vercel.sh/v1/decisions", model: "typesafe-ai/jev", api: "openai" },
   openrouter: { url: "https://openrouter.ai/api/v1/decisions", model: "typesafe/jev-1.14", api: "standard" },
 };
 
@@ -66,6 +67,19 @@ function requestBody(api: DecisionApi, model: string, state: string, questions: 
   return { model, [api === "gemini" ? "input" : "state"]: state, questions: Object.fromEntries(all.map(([id, q]) => [id, { type: "choice", ...q }])) };
 }
 
+/** The usable answers in a reply. */
+export function readAnswers(body: unknown, questions: Record<string, ChoiceQuestion>): Record<string, ChoiceAnswer> {
+  const answers = (body as { answers?: unknown } | null | undefined)?.answers;
+  const out: Record<string, ChoiceAnswer> = {};
+  for (const [id, q] of Object.entries(questions)) {
+    // `confidence` means different things on different models, so only the option's own probability counts. A refusal
+    // or a per-question error has neither, and is left out.
+    const { choice, p } = readAnswer(answers, id);
+    if (typeof choice === "string" && Object.hasOwn(q.criteria, choice) && probability(p)) out[id] = { choice, p };
+  }
+  return out;
+}
+
 /** One question's answer as an option and its probability, from either reply shape: keyed maps, or OpenAI's lists. */
 function readAnswer(answers: unknown, id: string): { choice?: unknown; p?: unknown } {
   const a = (Array.isArray(answers) ? answers.find((x) => x?.name === id) : (answers as Record<string, unknown> | undefined)?.[id]) as { choice?: unknown; probabilities?: unknown } | undefined;
@@ -93,15 +107,7 @@ export class HttpDecider implements Decider {
       signal: AbortSignal.timeout(this.o.timeoutMs ?? 3000),
     });
     if (!r.ok) throw new Error(`${this.name}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
-    const body = (await r.json()) as { answers?: unknown } | null;
-    const out: Record<string, ChoiceAnswer> = {};
-    for (const [id, q] of Object.entries(questions)) {
-      // `confidence` means different things on different models, so only the option's own probability counts. A refusal
-      // or a per-question error has neither, and is left out.
-      const { choice, p } = readAnswer(body?.answers, id);
-      if (typeof choice === "string" && Object.hasOwn(q.criteria, choice) && probability(p)) out[id] = { choice, p };
-    }
-    return out;
+    return readAnswers(await r.json(), questions);
   }
 }
 
