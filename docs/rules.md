@@ -47,15 +47,17 @@ built and tested end to end. No app ships with it yet.
 ## Interpreting people
 
 The model only drafts, so it never decides, but a better reader asks fewer needless questions. `packages/core`
-drafts with Workers AI (Llama 3.3 by default), or any OpenAI-compatible endpoint (`DRAFTER=openai-compatible`), and
-falls back to the model-free heuristic. Twenty eval cases, from plain okays to prompt injections, are scored by what
+first asks a decision model what kind of message it is (Clef 2 on the Worker), then drafts what that leaves with Llama
+3.3 on Workers AI, or any OpenAI-compatible endpoint (`DRAFTER=openai-compatible`), and falls back to the model-free
+heuristic. Twenty eval cases, from plain okays to prompt injections, are scored by what
 the engine ends up doing with each draft:
 
 ```bash
 pnpm --filter @okayed/core test interpret                     # the heuristic: 18/20 intent, 17/20 outcome
 ```
 
-Llama 3.3 on its own reads people worse than the heuristic it falls back to. Three runs on Workers AI, 24 December 2026:
+Llama 3.3 on its own reads people worse than the heuristic it falls back to, which is why a decision model now goes
+first ([scores below](#decision-models)). Three runs on Workers AI, 24 December 2026:
 
 | Drafter | Intent | Outcome | Typical reply |
 |---|---|---|---|
@@ -67,8 +69,8 @@ It handles okays as well as the heuristic does, and misses all six standing rule
 called the message a grant, so the rule was dropped. Every miss ended in a question, a refusal or a proposed rule for
 the person to check, never in a broader grant.
 
-To repeat it, log in to Cloudflare in your own terminal and run the eval. It calls the deployed model through the
-Worker's own drafter, and no token has to be copied anywhere:
+To repeat it, log in to Cloudflare in your own terminal and run the eval. It calls Llama through the
+Worker's own drafter, without the decision model, and no token has to be copied anywhere:
 
 ```bash
 pnpm install
@@ -92,6 +94,38 @@ draft misses both columns, although in the app the heuristic would answer instea
 limit, the network), the model gets no score rather than a low one, and the command exits with an error. `EVAL_RAW=1`
 prints each Workers AI reply word for word.
 
+### Decision models
+
 Part of the work is a bounded choice (is this an okay, a rule or a question; which pending request; which site), and
-the intent column scores it on its own. Fast decision models, such as OpenAI's Decisions API, fit that part. See
-[`design.md`](design.md#interpreting-people).
+the intent column scores it on its own. Decision models fit that part: they answer closed questions with a
+probability per option. Set `DECISION_PROVIDER` and one reads every message first, on any runtime:
+
+| `DECISION_PROVIDER` | Runs | Model by default | `DECISION_API_KEY` |
+|---|---|---|---|
+| `decision-1` | Decision 1.0, open weights, on your own machine (`localhost:8100`) | `Decision-1.0-Kai-0.6B` | none |
+| `openai` | OpenAI's Decisions API | `gpt-6-luna` | an OpenAI key |
+| `typesafe` | TypeSafe AI's Jev | `jev-latest` | a TypeSafe key |
+| `gemini` | Google's Decisions API | `gemini-decision-1` | a Gemini API key |
+| `vercel` | Any decision model on Vercel's AI Gateway | `typesafe-ai/jev` | an AI Gateway key |
+| `cloudflare` (the Worker only) | Workers AI, on the binding the Worker already has | `@cf/cloudflare/clef-2` | none |
+| `openrouter` | Any decision model OpenRouter carries | `typesafe/jev-1.14` | an OpenRouter key |
+
+`DECISION_MODEL` picks another model and `DECISION_URL` another address, such as your own server's. With no provider
+named, setting both reaches anything that speaks the System One API, as Decision 1.0 and Jev do. The hosted ones
+follow each provider's published API and are tested against a stand-in, so try yours before relying on it.
+
+The Worker uses `cloudflare` unless you change it. On the twenty cases (December 2026):
+
+| Reads the message | Outcome, of 20 | Typical reply |
+|---|---|---|
+| Clef 2, then Llama 3.3 (the Worker's setup) | 18, 18, 18 | 0.11 s |
+| Clef 2, then the heuristic | 18, 18, 18 | 0.10 s |
+| Clef-flash, then the heuristic | 17, 17, 17 | 0.13 s |
+| The heuristic alone | 17 | under 1 ms |
+| Decision 1.0 Kai (0.6B, on a CPU), then the heuristic | 17 | 0.13 s |
+| Decision 1.0 Sol (2B, on a CPU), then the heuristic | 16 | 1.8 s |
+| Llama 3.3 alone | 11, 11, 11 | 1.5 s |
+
+Twenty cases is a small set, so a difference of one means little.
+OpenAI's, TypeSafe's and Google's models haven't been scored.
+See [`design.md`](design.md#interpreting-people).
