@@ -105,7 +105,7 @@ export function ComponentsView() {
         </div>
 
         <div className="space-y-3">
-          <div className={buttons ? "pt-28" : ""}>
+          <div className={buttons ? "pt-28" : "max-sm:pt-24"}>
             <ApprovalCard
               aura
               layout={layout}

@@ -207,8 +207,8 @@ function TryCard() {
         />
       </div>
       </div>
-      <div className="mt-4 flex min-h-[4.5rem] items-start justify-center text-center text-muted-foreground text-sm">
-        <p className="max-w-sm rounded-2xl bg-background/80 px-3 py-1.5 backdrop-blur-sm" aria-live="polite">
+      <div className="mt-2.5 flex min-h-[4.5rem] items-start justify-center text-center text-muted-foreground text-sm">
+        <p className="max-w-sm bg-[radial-gradient(closest-side,var(--background)_55%,transparent)] px-8 py-3" aria-live="polite">
         {says}{" "}
         {state !== "pending" && <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => answer("pending")}>Ask again</button>}
         </p>
