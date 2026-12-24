@@ -17,7 +17,6 @@ import {
   personOf,
   staticCredential,
   type Connector,
-  type Drafter,
   type FlowEvent,
   type FlowParams,
   type Lifecycle,
@@ -29,7 +28,7 @@ import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCre
 import { parseRes, type Layer } from "@okayed/engine";
 import { readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
-import { DurableStore, WorkersAIDrafter } from "./adapters.ts";
+import { DurableStore, WorkersAIDrafter, withWorkerDecisions } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
 import type { Env } from "./env.ts";
 
@@ -84,7 +83,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
         : this.env.DRAFTER !== "heuristic" && this.env.AI
           ? new WorkersAIDrafter(this.env.AI, this.env.MODEL ?? "@cf/meta/llama-3.3-70b-instruct-fp8-fast", this.env.AI_GATEWAY)
           : null;
-    const drafter: Drafter = model ? new FallbackDrafter(model, heuristic) : heuristic;
+    const drafter = withWorkerDecisions(model ? new FallbackDrafter(model, heuristic) : heuristic, this.env);
     const lifecycle: Lifecycle = {
       start: async (id: string, params: FlowParams) => {
         await this.runWorkflow("GRANT_LIFECYCLE", params, { id });
