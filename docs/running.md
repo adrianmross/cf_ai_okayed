@@ -1,6 +1,7 @@
 # Running okayed
 
-Locally with no Cloudflare login, as an agent would use it, and deployed to Cloudflare.
+Locally with no Cloudflare login, as an agent would use it, and deployed to Cloudflare. To run it on your own servers
+instead, with Docker, see [self-hosting.md](self-hosting.md).
 
 ## Run it locally
 
@@ -152,7 +153,7 @@ apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedCh
 apps/web             the demo (Chat, Rules, Activity, Settings), React on @okayed/design, and /r/ (the registry)
 apps/playground      at /playground: ask your rules, build one, see every component configuration, and watch words
                      narrow into a grant; the engine in the browser
-apps/node            the same API on Node: SQLite, in-process timers, no build step
+apps/node            the whole app on Node: SQLite or Postgres, in Docker or with no build step (self-hosting.md)
 apps/mcp             MCP server so any MCP agent asks okayed before acting
 docs/                design notes, grant format, design system, Cloudflare architecture, other permission
                      systems

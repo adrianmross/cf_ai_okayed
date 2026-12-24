@@ -15,3 +15,5 @@ export * from "./identity.ts";
 export * from "./packs.ts";
 export * from "./passkeys.ts";
 export * from "./demo.ts";
+export * from "./assistant.ts";
+export * from "./durable.ts";

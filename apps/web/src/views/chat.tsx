@@ -1,4 +1,3 @@
-import { useAgentChat } from "@cloudflare/ai-chat/react";
 import type { Card, RequestRecord } from "@okayed/core";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@okayed/design/ai/conversation";
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
@@ -11,11 +10,11 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } fro
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { describeRule } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { useAgent } from "agents/react";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuleFromCard } from "../components/always-allow";
+import { savedMessages, useCloudflareChat, useHttpChat, type Chat } from "../lib/chat";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
 import { passkeysSupported } from "../lib/passkey";
@@ -45,19 +44,38 @@ type View = "conversation" | "receipts" | "transcript";
 export const RESET_CHAT = "okayed:reset-chat";
 
 export function ChatView() {
+  const { server } = useOkayed();
+  if (!server) return null;
+  return server.http ? <HttpChat /> : <CloudflareChat />;
+}
+
+function CloudflareChat() {
   const { session } = useOkayed();
-  const url = new URL(session.api);
-  const agent = useAgent({
-    agent: "okayed-chat",
-    name: session.userId,
-    host: url.host,
-    protocol: url.protocol === "https:" ? "wss" : "ws",
-    query: { token: session.ownerToken },
-  } as never);
-  const chat = useAgentChat({ agent: agent as never });
-  // Settings clears the chat from another page; the chat's socket lives here.
-  const clear = useRef(chat.clearHistory);
-  clear.current = chat.clearHistory;
+  return <ChatPanel chat={useCloudflareChat(session)} />;
+}
+
+function HttpChat() {
+  const { session } = useOkayed();
+  const [saved, setSaved] = useState<UIMessage[] | null>(null);
+  useEffect(() => {
+    savedMessages(session).then(setSaved, (e: Error) => {
+      toast.error(e.message);
+      setSaved([]);
+    });
+  }, [session]);
+  return saved && <LoadedHttpChat saved={saved} />;
+}
+
+function LoadedHttpChat({ saved }: { saved: UIMessage[] }) {
+  const { session } = useOkayed();
+  const onError = useCallback((e: Error) => void toast.error(e.message), []);
+  return <ChatPanel chat={useHttpChat(session, saved, onError)} />;
+}
+
+function ChatPanel({ chat }: { chat: Chat }) {
+  // Settings clears the chat from another page; the chat itself lives here.
+  const clear = useRef(chat.clear);
+  clear.current = chat.clear;
   useEffect(() => {
     const on = () => clear.current();
     addEventListener(RESET_CHAT, on);
@@ -65,7 +83,7 @@ export function ChatView() {
   }, []);
   const [view, setView] = useState<View>("conversation");
   const busy = chat.status === "submitted" || chat.status === "streaming";
-  const send = (text: string) => text.trim() && chat.sendMessage({ text: text.trim() });
+  const send = (text: string) => text.trim() && chat.send(text.trim());
 
   return (
     <div className="flex h-svh min-h-0 flex-1 flex-col md:h-[calc(100svh-1rem)]">
@@ -82,7 +100,7 @@ export function ChatView() {
           <ToggleGroupItem value="receipts">Receipts</ToggleGroupItem>
           <ToggleGroupItem value="transcript">Transcript</ToggleGroupItem>
         </ToggleGroup>
-        <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clearHistory()}>
+        <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clear()}>
           <SquarePenIcon /><span className="hidden sm:inline">Reset chat</span><span className="sr-only sm:hidden">Reset chat</span>
         </Button>
       </div>
@@ -93,7 +111,7 @@ export function ChatView() {
             {chat.messages.length === 0 ? (
               <Suggestions onPick={send} />
             ) : (
-              chat.messages.map((m) => <ChatMessage key={m.id} message={m} respond={chat.addToolApprovalResponse} />)
+              chat.messages.map((m) => <ChatMessage key={m.id} message={m} respond={chat.respond} />)
             )}
             {chat.status === "submitted" && (
               <Message from="assistant">
@@ -184,14 +202,14 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
 }
 
 /**
- * Say it instead of typing it: Whisper on Workers AI hears it, and the words land in the box for you to read before
+ * Say it instead of typing it, where the server can listen: Whisper on Workers AI hears it, and the words land in the box for you to read before
  * sending. Nothing is sent or approved by voice alone.
  */
 function Mic({ onText }: { onText: (t: string) => void }) {
   const okayed = useOkayed();
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState(false);
-  if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
+  if (!okayed.server?.voice || typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
   const start = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });

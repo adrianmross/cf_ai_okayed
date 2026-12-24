@@ -97,6 +97,7 @@ function newUserId(): string {
 
 const INFO = {
   name: "okayed",
+  runtime: "cloudflare",
   what: "Scoped-authority approvals for AI agents: plain-language okays become exact, signed, expiring grants.",
   docs: "https://github.com/adrianmross/okayed",
   api: {

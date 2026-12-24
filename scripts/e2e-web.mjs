@@ -1,5 +1,5 @@
 // The demo in a real browser, end to end: node scripts/e2e-web.mjs [web-url]
-// Needs the Worker (wrangler dev --env local) and the web app (vite) running. A virtual platform authenticator
+// Needs a server that also serves the web app: the Worker (wrangler dev --env local), or okayed on Node. A virtual platform authenticator
 // stands in for Face ID, so the passkey ceremony is the real WebAuthn one.
 import { chromium } from "playwright";
 

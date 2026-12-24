@@ -69,3 +69,16 @@ export async function accessSession(api: string): Promise<Session | null> {
     return null;
   }
 }
+
+/** What this server offers. Cloudflare's speaks the Agents SDK over WebSockets; others use plain HTTP. */
+export interface ServerInfo {
+  runtime: string;
+  /** Live updates and the chat over HTTP (server-sent events, the AI SDK's stream), instead of the Agents SDK. */
+  http: boolean;
+  voice: boolean;
+}
+
+export async function serverInfo(api: string): Promise<ServerInfo> {
+  const j = await parse<{ runtime?: string; features?: { live?: string; voice?: boolean } }>(await fetch(`${api}/api`));
+  return { runtime: j.runtime ?? "cloudflare", http: j.features?.live === "sse", voice: j.features?.voice ?? true };
+}

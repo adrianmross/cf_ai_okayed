@@ -40,9 +40,9 @@ organization's directory pulling access. Each guarantee needs a single writer fo
 | **Isolation** | A query forgets a `WHERE user_id = ?` | There's no shared table. Each person's object can only see its own storage. |
 | **Limits before sign-in** | A new hire's first session predates their limits | The directory writes their organization's limits into their object, by name, the moment they're provisioned |
 
-Without Durable Objects, the Node runtime gets the first five from one process and SQLite: one writer, with each
-person's transactions in a queue (`apps/node/src/sqlite.ts`). That's fine on one machine. Across machines it needs
-a lock service or `SELECT … FOR UPDATE` on a shared Postgres. On Cloudflare there's nothing to run.
+Without Durable Objects, the Node runtime gets the first five from one process and SQLite, with each person's
+transactions in a queue (`apps/node/src/sqlite.ts`), or across machines from a shared Postgres, where each transaction
+holds that person's advisory lock (`apps/node/src/postgres.ts`). On Cloudflare there's no database to run.
 
 The trade-offs are real but small for okayed. An object lives in one location, near where it was first used, so
 a person far from it pays some latency. Its throughput has a ceiling, roughly hundreds to a thousand small requests
@@ -124,16 +124,19 @@ Only the Durable Objects, the Workflow and `ISSUER_SECRET` are required. Everyth
 
 ## The same core, other runtimes
 
-The Cloudflare pieces are adapters behind okayed's ports, which is why `apps/node` can run the same core:
+The Cloudflare pieces are adapters behind okayed's ports, which is why `apps/node` can run the same core ([self-hosting.md](self-hosting.md)):
 
 | Port | On Cloudflare | On Node |
 |---|---|---|
-| `Store`: one person's transactional state | `DurableStore` on Durable Object storage | `SqliteStore` on `node:sqlite`, one queue per person |
-| `Lifecycle`: durable waiting | `GrantLifecycle` on Workflows | `InlineLifecycle` on timers (a restart forgets them) |
-| `Notifier`: wake approver apps | `QueueNotifier` on Queues | none (apps poll) |
+| `Store`: one person's transactional state | `DurableStore` on Durable Object storage | `SqliteStore` on `node:sqlite`, one queue per person; or Postgres, one lock per person |
+| `Lifecycle`: durable waiting | `GrantLifecycle` on Workflows | `DurableLifecycle`: steps and waits in the same store, carried on after a restart |
+| `Notifier`: wake approver apps | `QueueNotifier` on Queues | `DirectNotifier`: a POST, tried three times |
 | `Drafter`: words into a proposal | Workers AI, through AI Gateway | any OpenAI-compatible model, or the heuristic |
 | Person identity | Access, or any OIDC provider | any OIDC provider |
-| Organization directory | `OkayedDirectory` | a `ScimDirectory` on the same SQLite |
+| Organization directory | `OkayedDirectory` | a `ScimDirectory` in the same database |
+| Live state | the Agents SDK over WebSockets | server-sent events |
+| Demo chat | `AIChatAgent` | the AI SDK's chat over HTTP |
+| Remote MCP and its OAuth | `McpAgent`, `workers-oauth-provider` | the MCP SDK's own server and OAuth handlers |
 
 ## Running it
 
