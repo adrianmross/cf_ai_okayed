@@ -12,12 +12,12 @@ import { z } from "zod";
 export const DEMO_AGENT = "agent:assistant";
 export const DEMO_OWNER = "adrianmross";
 
-/** The demo's world, so words like "okayed" and "openmeadow" bind to exact targets. */
+/** The demo's world, so words like "okayed" and "example" bind to exact targets. */
 export const DEMO_TARGETS: Targets = {
   repos: ["adrianmross/okayed", "adrianmross/matrix", "adrianmross/pump"],
   prs: [],
   sites: [
-    { host: "openmeadow.org", envs: ["production", "staging", "preview"] },
+    { host: "example.com", envs: ["production", "staging", "preview"] },
     { host: "buzz.dev", envs: ["production", "staging"] },
   ],
   agents: [DEMO_AGENT],
@@ -79,7 +79,7 @@ const SPECS = {
   deploy_site: {
     description: "Deploy a website to an environment.",
     input: z.object({
-      site: z.string().describe("host, e.g. openmeadow.org"),
+      site: z.string().describe("host, e.g. example.com"),
       // People say "prod" and "stage"; the model passes their word along.
       environment: z.preprocess((v) => (typeof v === "string" ? ({ prod: "production", stage: "staging" }[v.toLowerCase()] ?? v.toLowerCase()) : v), z.enum(["production", "staging", "preview"])),
     }),
@@ -170,7 +170,7 @@ Rules:
 - Greetings, small talk and questions about you or okayed get a friendly one-sentence answer in words, with no tool. Say hello back and ask what they'd like to do; never act on a greeting. If asked how you were built: Llama 3.3 on Cloudflare Workers AI, running as a Cloudflare Agent, with okayed checking each tool call.
 - For something you have no tool for, say so and name what you can do instead.
 - Never claim something happened unless the tool result says done: true. If a tool was refused, failed or wasn't approved, say so plainly, with the reason if you have one, and don't retry.
-- Call propose_policy only when the person describes a rule for a specific target ("always allow merges in okayed for two weeks", "never deploy openmeadow.org to production"), with their sentence.
+- Call propose_policy only when the person describes a rule for a specific target ("always allow merges in okayed for two weeks", "never deploy example.com to production"), with their sentence.
 Keep replies to one short sentence: the chat already shows each action, how it was allowed and its receipt, so don't repeat those.`;
 
 // ---------- a scripted model, for running without Workers AI ----------
@@ -223,7 +223,7 @@ export function scriptedStep(prompt: LanguageModelV4Prompt): Step {
     return n ? { tool: "comment_on_pull_request", input: { repo, number: n, comment: body } } : { text: "Which pull request should I comment on?" };
   }
   if (a.acts.includes("site.deploy")) {
-    const site = a.sites[0] ?? "openmeadow.org";
+    const site = a.sites[0] ?? "example.com";
     const env = a.envs[0];
     return env ? { tool: "deploy_site", input: { site, environment: env } } : { text: `Deploy ${site} to production, staging or preview?` };
   }

@@ -217,7 +217,7 @@ function ApprovalButtons() {
         <ApprovalCard
           agent="agent:assistant"
           act="site.deploy"
-          res={["site:openmeadow.org/production"]}
+          res={["site:example.com/production"]}
           uses={1}
           ttl={1800}
           when={[]}

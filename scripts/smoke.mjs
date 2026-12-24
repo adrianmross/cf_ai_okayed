@@ -82,7 +82,7 @@ const { publicKeyOf, signEvent } = await import("../packages/grant/src/index.ts"
 const { answerTemplate } = await import("../packages/core/src/approvers.ts");
 const phone = crypto.getRandomValues(new Uint8Array(32));
 await call("POST", `${u}/approvers`, ownerToken, { pubkey: publicKeyOf(phone), name: "Phone" });
-const s5 = await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:openmeadow.org/production"], why: "launch" });
+const s5 = await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:example.com/production"], why: "launch" });
 const inboxUrl = `${BASE}${u}/approvers/inbox`;
 const nip98 = signEvent({ kind: 27235, created_at: Math.floor(Date.now() / 1000), tags: [["u", inboxUrl], ["method", "GET"]], content: "" }, phone);
 const inbox = await (await fetch(inboxUrl, { headers: { authorization: `Nostr ${btoa(JSON.stringify(nip98))}` } })).json();
@@ -134,7 +134,7 @@ const hook = createServer((req, res) => (woken.push(req.url), res.end("ok"))).li
 const wakeUrl = `http://127.0.0.1:${hook.address().port}/wake`;
 const tablet = crypto.getRandomValues(new Uint8Array(32));
 await call("POST", `${u}/approvers`, ownerToken, { pubkey: publicKeyOf(tablet), name: "Tablet", wake: wakeUrl });
-await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:openmeadow.org/production"], why: "again" });
+await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:example.com/production"], why: "again" });
 for (let i = 0; i < 40 && !woken.length; i++) await new Promise((r) => setTimeout(r, 500));
 check(woken.length > 0, "the queue wakes the paired app with an empty nudge");
 hook.close();

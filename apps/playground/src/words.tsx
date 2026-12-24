@@ -18,7 +18,7 @@ const TARGETS_FOR: Record<string, string[]> = {
   "github.read": ["github:adrianmross/okayed", "github:adrianmross/matrix"],
   "github.pr.comment": [PR],
   "github.pr.merge": [PR],
-  "site.deploy": ["site:openmeadow.org/production", "site:openmeadow.org/staging", "site:buzz.dev/production"],
+  "site.deploy": ["site:example.com/production", "site:example.com/staging", "site:buzz.dev/production"],
   "spend.money": ["money:card-1/USD/20"],
 };
 

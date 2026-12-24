@@ -10,7 +10,7 @@ export const targets: Targets = {
     { repo: "adrianmross/okayed", number: 182, head: SHA },
     { repo: "adrianmross/matrix", number: 7, head: SHA2 },
   ],
-  sites: [{ host: "openmeadow.org", envs: ["production", "staging"] }],
+  sites: [{ host: "example.com", envs: ["production", "staging"] }],
   agents: ["agent:assistant"],
 };
 
@@ -31,7 +31,7 @@ export const deployReq: Request = {
   id: "r_deploy",
   aud: "agent:assistant",
   act: "site.deploy",
-  res: ["site:openmeadow.org/production"],
+  res: ["site:example.com/production"],
   why: "ship the new landing page",
   at: NOW - 30,
   exp: NOW + 1800,

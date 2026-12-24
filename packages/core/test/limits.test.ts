@@ -19,7 +19,7 @@ describe("limits from outside the person", () => {
   it("block what the organization doesn't allow, even when the person's rules would", async () => {
     const { svc, ci } = await okayed();
     await svc.setCeiling("organization", org);
-    const deploy = await svc.submitRequest(ci, { act: "site.deploy", res: ["site:openmeadow.org/preview"], why: "preview" });
+    const deploy = await svc.submitRequest(ci, { act: "site.deploy", res: ["site:example.com/preview"], why: "preview" });
     expect(deploy).toMatchObject({ status: "denied", reason: "Refused by your organization: nothing here covers site.deploy." });
     const read = await svc.submitRequest(ci, { act: "github.read", res: ["github:adrianmross/okayed"], why: "notes" });
     expect(read.status).toBe("approving");
@@ -61,7 +61,7 @@ describe("agent groups", () => {
   it("let one rule cover every agent in a group", async () => {
     const { svc, ci, owner } = await okayed();
     await svc.setRules([{ id: "deployers", effect: "allow", act: "site.deploy", res: "site:*/staging", agent: "group:deployers" }]);
-    const ask = () => svc.submitRequest(ci, { act: "site.deploy", res: ["site:openmeadow.org/staging"], why: "x" });
+    const ask = () => svc.submitRequest(ci, { act: "site.deploy", res: ["site:example.com/staging"], why: "x" });
     expect((await ask()).status).toBe("pending");
     const put = await handleApi(svc, new Request(`http://x/agents/${encodeURIComponent(ci)}/groups`, { method: "PUT", headers: { authorization: `Bearer ${owner}` }, body: JSON.stringify({ groups: ["deployers"] }) }), `/agents/${encodeURIComponent(ci)}/groups`);
     expect(put.status).toBe(200);

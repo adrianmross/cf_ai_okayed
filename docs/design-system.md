@@ -23,7 +23,7 @@ pick a coloured action, tap the words that matter, and read back a sentence. So:
   Nothing else is cobalt.
 - **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
   shows variables. A value that can't change has no chevron.
-- **Say what will happen, in words.** Each card leads with a sentence ("Deploy openmeadow.org to production"), and
+- **Say what will happen, in words.** Each card leads with a sentence ("Deploy example.com to production"), and
   the chips under it say exactly what's pinned ("Only commit 3f9a1c2 · Once · For 15 minutes").
 
 ## Colour
@@ -85,7 +85,7 @@ From top to bottom:
 
 1. Where: the service's tile and name ("Sites", "GitHub", a pack's title), "High risk" when it is, and ⓘ, which says
    how the answer is signed and what Always covers.
-2. The question, in plain words: "Allow **Assistant** to **deploy** openmeadow.org to production?" The agent is in
+2. The question, in plain words: "Allow **Assistant** to **deploy** example.com to production?" The agent is in
    one tone, the verb in another, and each exact target is underlined (`ApprovalQuestion`).
 3. The agent's reason, in grey, because it's their claim.
 4. **Details**, a tap away: the scope chips (the commit, the use count, the time, the conditions), what was left out
