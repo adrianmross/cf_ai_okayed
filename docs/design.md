@@ -35,7 +35,7 @@ okayed sits between the sentence and the tool:
   come from the person's words or from the one pending request those words unambiguously point at. If the proposal
   goes beyond that, the engine refuses the excess and reports it: "asked for X, granted Y, refused Z because …".
 - **Ambiguity is a question.** If two pending requests or two known sites fit the words, or no environment can be
-  bound, the engine returns a question ("Which site: openmeadow.org or buzz.dev?") instead of a grant.
+  bound, the engine returns a question ("Which site: example.com or buzz.dev?") instead of a grant.
 - **Once means once.** The use counter lives in the user's Durable Object, the single writer for that user, and is
   decremented within one storage transaction.
 - **Everything can be taken back.** Grants are revocable at any time. An emergency stop (kind 4844) revokes every
@@ -255,8 +255,6 @@ engine, scored by the same evals.
 
 ## How it fits
 
-- **OpenMeadow** asks who an agent acts for, what it can touch, and how you take it back. okayed answers that one
-  grant at a time, and its format is plain enough to show in a Meadow UI.
 - **Nostr relays** can carry okayed's events as they are: they are ordinary signed events on placeholder kinds
   (4840–4845, 34840) with NIP-40 expiration.
 - **Agents** connect over MCP (`apps/mcp`) or the client (`packages/client`): `POST /requests` before a merge or
