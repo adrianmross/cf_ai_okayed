@@ -1,4 +1,4 @@
-import { ActionTile, ApprovalCard, Figure, RuleTile, Step, StepJoin, Token, moodOf, type ApprovalState, type Feel } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, RuleTile, Step, StepJoin, Token, type ApprovalState, type ApprovalWords } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
@@ -6,7 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@okayed/des
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import type { Risk } from "@okayed/engine";
-import { BadgeCheckIcon, KeyRoundIcon, PlugIcon, ScanFaceIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
+import { BadgeCheckIcon, GitBranchIcon, KeyRoundIcon, PlugIcon, ScanFaceIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/logo";
@@ -73,13 +73,13 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
       </header>
 
       <main className="flex-1">
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-16 px-5 pt-8 pb-20 md:px-8 lg:min-h-[720px] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:pt-10">
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-24 px-5 pt-8 pb-20 md:px-8 lg:min-h-[720px] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:pt-10">
           <div className="okayed-stagger">
             {note && <p className="mb-8 max-w-md rounded-2xl border bg-card px-4 py-3 text-sm shadow-sheet">{note}</p>}
             <h1 className="okayed-display text-[54px] leading-[1] sm:text-7xl md:text-[84px]">Your okay,<br />made exact.</h1>
             <p className="mt-6 font-semibold text-xl tracking-tight md:text-2xl">A new permission system for AI agents.</p>
             <p className="mt-3 max-w-[44ch] text-lg text-muted-foreground leading-relaxed">
-              Your agent asks before it merges, deploys or buys. Your okay becomes a signed permission for that one action, and nothing else.
+              Your agent asks before it pushes, deploys or buys. Your okay becomes a signed permission for that one action, and nothing else.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={start} disabled={busy || (!!TURNSTILE && !human)}>
@@ -122,20 +122,28 @@ export function Welcome({ onSession, note }: { onSession: (s: Session) => void; 
   );
 }
 
-type Try = { risk: Risk; word: string; act: string; res: string[]; why: string; after: string };
+type Try = { risk: Risk; word: string; act: string; res: string[]; why: string; after: string; service?: string; icon?: ReactNode; words?: ApprovalWords };
 
-const TRIES: [Try, ...Try[]] = [
-  { risk: "low", word: "Low", act: "github.read", res: ["github:adrianmross/okayed"], why: "I want to read the code before I answer.", after: "that signs a permission to read this one repository, once." },
-  { risk: "medium", word: "Medium", act: "github.pr.comment", res: ["github:adrianmross/okayed/pull/182"], why: "I found a small mistake and want to point it out.", after: "that signs a permission for one comment on this pull request." },
-  { risk: "high", word: "High", act: "site.deploy", res: ["site:example.com/production"], why: "I want to ship the latest build.", after: "that signs a permission for this one deploy, good for 30 minutes." },
+const TRIES: Try[] = [
+  { risk: "low", word: "Low", act: "github.read", res: ["github:adrianmross/okayed"], why: "I want to read the code before I answer.", after: "In the demo, that signs a permission to read this one repository, once." },
+  { risk: "medium", word: "Medium", act: "github.push", res: ["github:adrianmross/okayed/tree/feature/search"], why: "The fix is ready. I want to push it to my branch.", after: "Allowed: one push to this branch, and not to main.", service: "GitHub", icon: <GitBranchIcon />, words: { verb: "push to", target: "feature/search", in: "adrianmross/okayed" } },
+  { risk: "high", word: "High", act: "site.deploy", res: ["site:example.com/production"], why: "I want to ship the latest build.", after: "In the demo, that signs a permission for this one deploy, good for 30 minutes." },
 ];
 
 /** A real approval card to try before starting, at each risk. It stays on this page: nothing is signed or sent. */
 function TryCard() {
-  const [at, setAt] = useState<Try>(TRIES[0]);
+  // A different one from visit to visit.
+  const [at, setAt] = useState<Try>(() => TRIES[Math.floor(Math.random() * TRIES.length)]!);
   const [state, setState] = useState<ApprovalState>("pending");
   const [always, setAlways] = useState(false);
-  const feel = useRef<Feel | null>(null);
+  // Without a mouse to hover with, a tap on the card shows the risks, and one anywhere else puts them away.
+  const card = useRef<HTMLDivElement>(null);
+  const [tapped, setTapped] = useState(false);
+  useEffect(() => {
+    const on = (e: PointerEvent) => e.pointerType !== "mouse" && setTapped(!!card.current?.contains(e.target as Node));
+    addEventListener("pointerdown", on);
+    return () => removeEventListener("pointerdown", on);
+  }, []);
   const answer = (next: ApprovalState, rule = false) => {
     setAlways(rule);
     setState(next);
@@ -144,29 +152,39 @@ function TryCard() {
     state === "pending" ? "Try it. Nothing here is sent anywhere."
     : state === "denied" ? "In the demo, the assistant is told no and carries on without it."
     : always ? "In the demo, that also adds a rule, so requests like this stop asking."
-    : `In the demo, ${at.after}`;
+    : at.after;
   return (
-    <div className="relative isolate mx-auto w-full max-w-[27rem]">
-      <Figure mood={moodOf(state, at.risk, always)} feel={feel} plain lines={16} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 size-[41rem] max-w-none opacity-45 sm:size-[54rem] dark:opacity-50" />
-      <div className="mb-5 flex items-center justify-center gap-3">
-        <span className="rounded-full bg-background/80 px-2 py-0.5 text-muted-foreground text-sm backdrop-blur-sm" id="try-risk">Risk</span>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={at.risk}
-          aria-labelledby="try-risk"
-          onValueChange={(v) => {
-            const next = TRIES.find((t) => t.risk === v);
-            if (!next) return;
-            setAt(next);
-            answer("pending");
-          }}
-        >
-          {TRIES.map((t) => <ToggleGroupItem key={t.risk} value={t.risk} className="px-4">{t.word}</ToggleGroupItem>)}
-        </ToggleGroup>
-      </div>
+    <div className="mx-auto w-full max-w-[27rem]">
       {/* Room for the tallest of the three, so what's under it stays put. */}
-      <div className="flex min-h-[23.5rem] items-center">
+      <div className="min-h-[22.5rem]">
+      <div ref={card} className="group/try relative">
+        <div
+          className={cn(
+            "-translate-x-1/2 absolute bottom-full left-1/2 z-10 origin-bottom pb-3.5 transition-[opacity,scale] duration-300 ease-spring motion-reduce:transition-none",
+            "group-hover/try:pointer-events-auto group-hover/try:scale-100 group-hover/try:opacity-100 group-has-[:focus-visible]/try:pointer-events-auto group-has-[:focus-visible]/try:scale-100 group-has-[:focus-visible]/try:opacity-100",
+            !tapped && "pointer-events-none scale-60 opacity-0",
+          )}
+        >
+          <div className="relative flex items-center gap-2 rounded-full border bg-popover py-1.5 pr-1.5 pl-4 shadow-sheet">
+            <span aria-hidden="true" className="-translate-x-1/2 -bottom-[7px] absolute left-1/2 size-3 rotate-45 rounded-br-[3px] border-r border-b bg-popover" />
+            <span className="font-medium text-muted-foreground text-sm" id="try-risk">Risk</span>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={at.risk}
+              aria-labelledby="try-risk"
+              onValueChange={(v) => {
+                const next = TRIES.find((t) => t.risk === v);
+                if (!next) return;
+                setAt(next);
+                answer("pending");
+              }}
+            >
+              {TRIES.map((t) => <ToggleGroupItem key={t.risk} value={t.risk} className="px-3.5">{t.word}</ToggleGroupItem>)}
+            </ToggleGroup>
+          </div>
+        </div>
         <ApprovalCard
           agent="agent:assistant"
           act={at.act}
@@ -175,15 +193,18 @@ function TryCard() {
           ttl={1800}
           when={[]}
           risk={at.risk}
+          service={at.service}
+          serviceIcon={at.icon && <ActionTile tone="merge" icon={at.icon} className="size-11 rounded-[13px]" />}
+          words={at.words}
           why={at.why}
           state={state}
           passkey="unsupported"
           approvedVia="only on this page"
-          feel={feel}
           onApprove={() => answer("approved")}
           onDeny={() => answer("denied")}
           onAlwaysAllow={(s) => s !== undefined && answer("approved", true)}
         />
+      </div>
       </div>
       <div className="mt-4 flex min-h-[4.5rem] items-start justify-center text-center text-muted-foreground text-sm">
         <p className="max-w-sm rounded-2xl bg-background/80 px-3 py-1.5 backdrop-blur-sm" aria-live="polite">

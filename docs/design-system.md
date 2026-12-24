@@ -20,32 +20,35 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 
 - **Quiet ground, coloured actions.** Neutrals are cool and calm. A tile's colour says what kind of thing it is.
 - **One accent.** Cobalt is the primary button, your own words in the chat, the selected thing and the focus ring.
-- **One figure.** The rosette is the logo, the loader, the risk on a card and the mark of an answer (below).
+- **One figure.** The rosette is the loader and the risk behind a card, and its lines become the answer's check (below).
 - **High risk looks like it.** The card, its swipe and its figure turn red, and a line says what will happen.
 - **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
   shows variables. A value that can't change has no chevron.
 - **Everything moves, and settles.** Things slide, open and fold to where they're going. Nothing jumps or loops for
   attention.
 
-## The figure — `Mark`, `Rosette`, `Figure`, `Loading`
+## The mark and the figure — `Mark`, `Figure`, `Aura`, `Loading`
 
-Two weaves of fine lines turning against each other, as on a banknote. `Mark` is the logo: a check on the rosette, on a
-cobalt tile. `Rosette` is the plain drawing. `Figure` is the living one, drawn on a canvas from a `mood`:
+`Mark` is the logo: a plain check on a cobalt tile.
+
+`Figure` is a rosette, two weaves of fine lines turning against each other as on a banknote, drawn on a canvas from a
+`mood` (`Rosette` is a still drawing of it):
 
 | Mood | What it does |
 |---|---|
 | `loading` | Draws itself, then breathes. `Loading` is this with a label, and `index.html` has a still simpler one for before the code arrives. |
 | `low` | Blue, small soft petals, barely turning. |
 | `medium` | Blue, deeper petals. |
-| `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles. |
-| `allowed` | One weave runs together into a check, and the other settles round it: the logo, in green. |
+| `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles a little. |
+| `allowed` | Its lines run together into a plain green check. |
 | `always` | The same, into an endless loop. |
 | `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
 
-Give it the same `feel` ref as the card and it follows a swipe on every frame: thorns soften and it eases toward
-green as you swipe to allow, and it shrinks as you swipe to deny. `place` says where it sits on its canvas, and it
-glides when that changes, which is how the figure in a card's corner lands beside "Allowed". `plain` keeps the rosette
-and takes only the answer's colour. The figure is decorative: the same thing is always said in words beside it.
+`Aura` puts it behind a card, and only behind it, faint, so its petals or thorns just show past the edges. It never
+crosses the card's own text. It follows a swipe on every frame through a `feel` ref: thorns soften and it eases toward
+green as you swipe to allow, and it shrinks as you swipe to deny. Once answered it draws in under the card and is gone,
+while a small figure beside "Allowed" becomes the check. The figure is decorative: the same thing is always said in
+words.
 
 ## Colour
 
@@ -130,8 +133,8 @@ From top to bottom:
    of the model's draft, Allow without Face ID, and Make a rule… (the rule editor, prefilled).
 5. One decision: by default, swipe to decide (below). `flow`, `layout` and `actions` change how it looks and how it's
    made.
-6. Decided, it folds to a line: what happened, and the figure from the card's corner, which
-   lands beside it and becomes the check, the loop or the cross (`Decided` with its own `mark`).
+6. Decided, it folds to a line: what happened, with a small figure beside it that becomes the
+   check, the loop or the cross (`Decided` with its own `mark`).
 
 A payment (`spend.money`) is a **money card** instead (`MoneyCard`): a deep green wallet card, the same in both
 themes, with the amount big, what it's for, how it's paid, and **Swipe to pay** with **Not now** at the row's end. A

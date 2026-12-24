@@ -95,7 +95,7 @@ export function ChatView() {
             {chat.messages.length === 0 ? (
               <Suggestions onPick={send} />
             ) : (
-              chat.messages.map((m) => <ChatMessage key={m.id} message={m} respond={chat.addToolApprovalResponse} />)
+              chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)
             )}
             {chat.status === "submitted" && (
               <Message from="assistant">
@@ -235,7 +235,7 @@ function Mic({ onText }: { onText: (t: string) => void }) {
 
 type Respond = (r: { id: string; approved: boolean; reason?: string }) => unknown;
 
-function ChatMessage({ message, respond }: { message: UIMessage; respond: Respond }) {
+function ChatMessage({ message, latest, respond }: { message: UIMessage; latest: boolean; respond: Respond }) {
   return (
     <Message from={message.role} className="animate-rise">
       {message.parts.map((part, i) => {
@@ -249,7 +249,7 @@ function ChatMessage({ message, respond }: { message: UIMessage; respond: Respon
             </MessageContent>
           );
         }
-        if (isToolUIPart(part)) return <ToolCall key={part.toolCallId} part={part as ToolPart} respond={respond} />;
+        if (isToolUIPart(part)) return <ToolCall key={part.toolCallId} part={part as ToolPart} latest={latest} respond={respond} />;
         return null;
       })}
     </Message>
@@ -282,7 +282,7 @@ function howOf(method: string | undefined): string {
  * sits under the line; once decided it folds into the line. The receipt opens from the line, and the raw call is in
  * Transcript, so the conversation stays a conversation.
  */
-function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
+function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; respond: Respond }) {
   const okayed = useOkayed();
   const name = getToolName(part);
   const meta = TOOLS[name] ?? { act: "*", title: () => name };
@@ -326,7 +326,11 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
   // Once decided, the card stays a moment, so its mark is seen turning into the answer before it folds into the line.
   const asked = useRef(false);
   if (waiting) asked.current = true;
-  const shown = useLinger(card?.draft && (waiting || (asked.current && card.status === "confirming")) ? [card.id] : []).length > 0;
+  const here = card?.draft && (waiting || (asked.current && card.status === "confirming")) ? [card.id] : [];
+  // It folds at once when you say something else, so nothing moves under the next card while you're deciding on it.
+  const lingers = useLinger(here, 2300).length > 0;
+  const fading = useLinger(here, 2000).length === 0;
+  const shown = here.length > 0 || (lingers && latest);
   const done = part.state === "output-available" && output?.done === true;
   const settled = part.state.startsWith("output-");
   const status =
@@ -364,6 +368,7 @@ function ToolCall({ part, respond }: { part: ToolPart; respond: Respond }) {
       <Smooth className={shown ? undefined : "-mt-3"}>
       {shown && card?.draft && (
         <ApprovalCard
+          className={cn("transition-opacity duration-300", fading && "opacity-0")}
           agent={card.draft.aud}
           act={card.draft.act}
           res={card.draft.res}

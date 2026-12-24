@@ -2,7 +2,6 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { actionMeta, type Tone } from "./actions";
-import { rosetteLine } from "./rosette";
 
 const TILE_SIZES = { sm: "size-7 rounded-[9px] [&_svg]:size-3.5", md: "size-10 rounded-xl [&_svg]:size-5", lg: "size-14 rounded-2xl [&_svg]:size-7" };
 
@@ -95,15 +94,12 @@ export function KeyChip({ value, head = 8, tail = 4, className }: { value: strin
   );
 }
 
-const RING = Array.from({ length: 5 }, (_, i) => [rosetteLine(140 + i * 9, 0.1, 12, (i * Math.PI) / 5, 180), rosetteLine(140 + i * 9, 0.1, 12, (-i * Math.PI) / 5, 180)]).flat();
-
-/** The okayed seal: the mark's rosette and check, pressed onto something you approved. */
+/** The okayed seal: the mark's check, pressed onto something you approved. */
 export function Seal({ className, label = "Okayed" }: { className?: string; label?: string }) {
   return (
     <span className={cn("inline-grid size-16 animate-seal place-items-center text-seal", className)} role="img" aria-label={label}>
-      <svg viewBox="0 0 400 400" className="size-full" fill="none" stroke="currentColor" aria-hidden="true">
-        <g strokeWidth="4" strokeOpacity=".7">{RING.map((d, i) => <path key={i} d={d} />)}</g>
-        <path d="M136 206l46 46 86-94" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
+      <svg viewBox="0 0 64 64" className="size-full" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 34l12.5 12.5L51 18" strokeWidth="8" />
       </svg>
     </span>
   );

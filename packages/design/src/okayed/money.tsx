@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon, CreditCardIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { Figure, type Feel } from "./figure";
+import { Aura, Figure, type Feel } from "./figure";
 import { SwipeDecide } from "./swipe-decide";
 
 export type MoneyState = "open" | "paying" | "paid" | "declined" | "expired";
@@ -26,7 +26,8 @@ export interface MoneyCardProps {
 }
 
 const WHITE: [number, number, number] = [255, 255, 255];
-const corner = (w: number) => ({ x: w - 28, y: 30, r: 100, fade: 0.34 });
+/** Its figure is the card's own green, brighter. */
+const GREEN: [number, number, number] = [58, 134, 92];
 
 /**
  * Money, after a wallet card: who asks and for what, the amount big, how it would be paid, then "Swipe to pay" with
@@ -37,11 +38,13 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
   const [unfold, setUnfold] = useState(false);
   const feel = useRef<Feel | null>(null);
   const decided = state === "paid" || state === "declined" || state === "expired";
-  const face = "relative w-full max-w-sm overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-sheet";
+  const face = "relative w-full overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-sheet";
+  const mood = state === "paid" ? "allowed" : state === "declined" ? "denied" : state === "expired" ? "expired" : "critical";
+  const around = (card: ReactNode) => <Aura mood={mood} feel={feel} busy={state === "paying"} ink={GREEN} className={cn("max-w-sm", className)}>{card}</Aura>;
   if (decided && !unfold) {
-    return (
-      <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}>
-        <Figure mood={state === "paid" ? "allowed" : state === "declined" ? "denied" : "expired"} from="critical" ink={WHITE} className="-my-1 size-12 shrink-0" />
+    return around(
+      <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>
+        <Figure mood={mood} from="critical" ink={WHITE} lines={9} className="-my-1 size-10 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{state === "paid" ? "Approved" : state === "declined" ? "Declined" : "Expired"} {amount}</span>
           <span className="block truncate text-sm text-white/70">{note ?? what}</span>
@@ -50,10 +53,9 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
       </button>
     );
   }
-  return (
-    <div className={cn(face, "motion-safe:animate-rise", className)}>
+  return around(
+    <div className={cn(face, "motion-safe:animate-rise")}>
       <span aria-hidden="true" className="okayed-sheen pointer-events-none absolute -inset-y-10 w-16 rotate-[18deg] bg-white/13" />
-      <Figure mood="critical" feel={feel} busy={state === "paying"} ink={WHITE} place={corner} className="absolute inset-0 size-full" />
       <div className="relative flex flex-col gap-2 p-5">
         <div className="flex items-center gap-2 text-sm text-white/72">
           <div className="min-w-0 flex-1">{head}</div>

@@ -42,7 +42,7 @@ export function ComponentsView() {
   const commands = `npx shadcn add ${REGISTRY}/${example}.json\n# or, with "@okayed": "${REGISTRY}/{name}.json" in components.json:\nnpx shadcn add @okayed/${example}`;
 
   return (
-    <main className="animate-view mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
+    <main className="animate-view overflow-x-clip mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
       <section className="space-y-1">
         <h1 className="okayed-display text-3xl md:text-[40px]">Components</h1>
         <p className="text-muted-foreground">Everything here installs into any shadcn app from okayed's registry. Pick how the decision looks and how it's made.</p>
