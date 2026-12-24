@@ -1,8 +1,9 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { CATALOG, extractAnchors, humanDuration, labelRes, type Targets } from "@okayed/engine";
+import { CATALOG, extractAnchors, humanDuration, labelRes, type Facts, type Targets } from "@okayed/engine";
 import { sha256Hex, type Grant, type NostrEvent } from "@okayed/grant";
 import { tool, type ToolApprovalConfiguration, type ToolSet } from "ai";
 import { z } from "zod";
+import type { FactSource } from "./ports.ts";
 
 /**
  * The demo assistant: a chat agent whose tools ask okayed before they "act". Nothing real happens: each tool
@@ -109,6 +110,12 @@ async function waitForGrant(b: DemoBackend, ref: string, seconds: number) {
     await new Promise((r) => setTimeout(r, 250));
   }
 }
+
+/** What the demo's pretend GitHub says: checks are green, and every pull request is small and reviewed. */
+export const demoFacts: FactSource = async ({ names }) => {
+  const all: Facts = { "checks.pass": true, "pr.author": "adrianmross", "pr.files": 4, "pr.lines": 120, "pr.approvals": 1, "pr.base": "main", "pr.labels": [], "pr.draft": false };
+  return Object.fromEntries(names.filter((n) => n in all).map((n) => [n, all[n]]));
+};
 
 /** The tools, and the approval rule that hands every call to okayed. */
 export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolApprovalConfiguration<ToolSet, unknown> } {

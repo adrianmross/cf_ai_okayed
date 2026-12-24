@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@okayed/design/ui/tabs
 import { CATALOG, labelRes } from "@okayed/engine";
 import { OctagonXIcon } from "lucide-react";
 import { useState } from "react";
-import { useRuleFromCard } from "../components/always-allow";
+import { useRuleFromCard, whyItAsks } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { Page } from "../components/page";
@@ -99,6 +99,7 @@ export function ActivityView() {
                   risk={c.draft!.risk}
                   why={snap.requests.find((r) => r.request.id === c.requestId)?.request.why}
                   cuts={c.beyond}
+                  asks={whyItAsks(c)}
                   state={stateOf(c)}
                   passkey={passkeysSupported() ? (snap.passkeys.length ? "ready" : "setup") : "unsupported"}
                   onApprove={() => okayed.approve(c.id)}

@@ -91,9 +91,12 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     const input: Parameters<OkayedService["verify"]>[0] = { aud: b.aud, act: b.act, res: b.res, consume: b.consume === true };
     if (b.event !== undefined) input.event = b.event;
     if (typeof b.grantId === "string") input.grantId = b.grantId;
+    // Facts about the service from whoever verifies; okayed's own lookups win, and a person's own checks never come from here.
     if (b.facts && typeof b.facts === "object") input.facts = b.facts as never;
     return changed(svc.verify(input));
   }
+  const push = /^POST \/checks\/([a-z][a-z0-9_]*)\/events$/.exec(r);
+  if (push) return changed(svc.pushCheck(push[1]!, req.headers, await req.text()));
   if (r === "GET /approvers/inbox") return ok(await svc.inbox(req.headers.get("authorization"), req.url));
   if (r === "POST /approvals") {
     const b = await readBody(req);
@@ -153,6 +156,9 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /trusts") return changed(svc.trustWorkload(b), 201);
   if (r === "PUT /targets") return changed(svc.setTargets(b as never));
   if (r === "PUT /policy") return changed(svc.setRules(b.rules));
+  if (r === "POST /checks") return changed(svc.addCheck(b), 201);
+  if ((x = /^POST \/checks\/([a-z][a-z0-9_]*)\/test$/.exec(r))) return ok(await svc.testCheck(x[1]!));
+  if ((x = /^DELETE \/checks\/([a-z][a-z0-9_]*)$/.exec(r))) return changed(svc.removeCheck(x[1]!));
   if (r === "PUT /budgets") return changed(svc.setBudgets(b.budgets));
   if (r === "POST /passkeys/options") return ok(await svc.passkeyOptions(rp(b.origin)));
   if (r === "POST /passkeys") return changed(svc.addPasskey(rp(b.origin), b.response, typeof b.name === "string" ? b.name : undefined), 201);
