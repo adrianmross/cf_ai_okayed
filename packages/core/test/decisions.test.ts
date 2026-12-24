@@ -1,0 +1,143 @@
+import { defaultPolicy, type Request } from "@okayed/engine";
+import { describe, expect, it } from "vitest";
+import { DecisionDrafter, HeuristicDrafter, HttpDecider, chatCard, withDecisions, type ChoiceAnswer, type Decider, type Draft, type Drafter } from "../src/index.ts";
+import { NOW, PR, TARGETS } from "./interpret.cases.ts";
+
+const req = (id: string, act: string, res: string): Request => ({ id, aud: "agent:assistant", act, res: [res], why: "", at: NOW - 60, exp: NOW + 1800 });
+const MERGE = req("r_182", "github.pr.merge", PR);
+const STAGING = req("r_stg", "site.deploy", "site:okayed.dev/staging");
+const PROD = req("r_prod", "site.deploy", "site:okayed.dev/production");
+
+const ctx = (pending: Request[]) => ({ now: NOW, targets: TARGETS, actions: [], pending: pending.map((r) => ({ id: r.id, sentence: `${r.act} ${r.res}`, act: r.act, res: r.res })) });
+const card = (said: string, draft: Draft, pending: Request[]) => chatCard("c", said, draft, { policy: defaultPolicy(), targets: TARGETS, pending, now: NOW });
+
+function says(answers: Record<string, ChoiceAnswer> | Error) {
+  const asked: Parameters<Decider["choose"]>[1][] = [];
+  const decider: Decider = {
+    name: "fake",
+    choose: async (_s, q) => {
+      asked.push(q);
+      if (answers instanceof Error) throw answers;
+      return answers;
+    },
+  };
+  return { decider, asked };
+}
+
+function nextDrafter(draft: Draft) {
+  const calls: string[] = [];
+  const next: Drafter = { name: "next", draft: async (u) => (calls.push(u), draft), explain: async () => "because" };
+  return { next, calls };
+}
+
+describe("DecisionDrafter", () => {
+  it("a sure okay needs no other drafter, and picks among several requests", async () => {
+    const { decider, asked } = says({ intent: { choice: "grant", p: 0.95 }, request: { choice: "request_2", p: 0.9 } });
+    const { next, calls } = nextDrafter({ intent: "other", reply: "no" });
+    const d = await new DecisionDrafter(decider, next).draft("okay, the live one", ctx([STAGING, PROD]));
+    expect(d).toEqual({ intent: "grant", grant: { request: "r_prod" } });
+    expect(calls).toEqual([]);
+    expect(Object.keys(asked[0]!.request!.criteria)).toEqual(["request_1", "request_2", "unclear"]);
+  });
+
+  it("leaves an unclear or unsure request for the engine to ask about", async () => {
+    for (const request of [{ choice: "unclear", p: 0.99 }, { choice: "request_2", p: 0.6 }]) {
+      const pending = [STAGING, PROD];
+      const d = await new DecisionDrafter(says({ intent: { choice: "grant", p: 0.95 }, request }).decider).draft("approve the deploy", ctx(pending));
+      expect(d).toEqual({ intent: "grant", grant: {} });
+      expect(card("approve the deploy", d, pending)).toMatchObject({ kind: "question" });
+    }
+  });
+
+  it("hands over when it is unsure, silent or down", async () => {
+    const unsure: (Record<string, ChoiceAnswer> | Error)[] = [{ intent: { choice: "other", p: 0.5 } }, {}, new Error("down")];
+    for (const a of unsure) {
+      const { next, calls } = nextDrafter({ intent: "grant", grant: { ttl: 60 } });
+      expect(await new DecisionDrafter(says(a).decider, next).draft("x", ctx([]))).toEqual({ intent: "grant", grant: { ttl: 60 } });
+      expect(calls).toEqual(["x"]);
+    }
+  });
+
+  it("keeps the next drafter's rules, and reads them from the words when it missed that it was a rule", async () => {
+    const policy = says({ intent: { choice: "policy", p: 0.9 } }).decider;
+    const rules = { intent: "policy" as const, policy: { rules: [{ effect: "deny" as const, act: "spend.money" }] } };
+    expect(await new DecisionDrafter(policy, nextDrafter(rules).next).draft("block all spending", ctx([]))).toEqual(rules);
+    const missed = await new DecisionDrafter(policy, nextDrafter({ intent: "grant", grant: {} }).next).draft("block all spending", ctx([]));
+    expect(missed).toEqual(rules);
+  });
+
+  it("a wrong answer can't widen anything", async () => {
+    // It points at the production deploy, but the words say merge #182.
+    const pending = [MERGE, PROD];
+    const wrong = await new DecisionDrafter(says({ intent: { choice: "grant", p: 1 }, request: { choice: "request_2", p: 1 } }).decider).draft("I approve merging #182", ctx(pending));
+    const c = card("I approve merging #182", wrong, pending);
+    expect(c.draft).toMatchObject({ act: "github.pr.merge", res: [PR], uses: 1 });
+    expect(c.beyond).toMatchObject([{ field: "request", asked: "r_prod" }]);
+    // It calls small talk an okay, and a one-off okay a rule.
+    const okay = await new DecisionDrafter(says({ intent: { choice: "grant", p: 1 } }).decider).draft("thanks!", ctx([MERGE]));
+    expect(card("thanks!", okay, [MERGE]).kind).not.toBe("grant");
+    const rule = await new DecisionDrafter(says({ intent: { choice: "policy", p: 1 } }).decider).draft("I approve merging #182", ctx([MERGE]));
+    expect(card("I approve merging #182", rule, [MERGE]).rules ?? []).toEqual([]);
+  });
+
+  it("explains with the next drafter", async () => {
+    expect(await new DecisionDrafter(says({}).decider, nextDrafter({ intent: "grant", grant: {} }).next).explain("f")).toBe("because");
+  });
+});
+
+describe("HttpDecider", () => {
+  const url = "http://localhost:8100/v1/systemone";
+  /** A stand-in for the model's server, honoring the caller's timeout. */
+  function serve(status: number, reply: unknown, delay = 0) {
+    const seen: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
+    const fake = (_url: string, init: RequestInit) => {
+      seen.push({ headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) });
+      return new Promise<Response>((ok, no) => {
+        init.signal!.addEventListener("abort", () => no(init.signal!.reason));
+        setTimeout(() => ok(Response.json(reply, { status })), delay);
+      });
+    };
+    return { fetch: fake as unknown as typeof fetch, seen };
+  }
+  const q = { intent: { instructions: "which?", criteria: { a: "A", b: "B" } } };
+  const answer = { answers: { intent: { type: "choice", choice: "a", probabilities: { a: 0.8, b: 0.2 }, confidence: 0.6 } } };
+
+  it("sends state and a bearer key, and takes the option's probability over `confidence`", async () => {
+    const { fetch, seen } = serve(200, answer);
+    expect(await new HttpDecider({ url, model: "m", apiKey: "k", fetch }).choose("hi", q)).toEqual({ intent: { choice: "a", p: 0.8 } });
+    expect(seen[0]!.headers.authorization).toBe("Bearer k");
+    expect(seen[0]!.body).toEqual({ model: "m", state: "hi", questions: { intent: { type: "choice", instructions: "which?", criteria: { a: "A", b: "B" } } } });
+  });
+
+  it("speaks Gemini's variant, chosen by host", async () => {
+    const { fetch, seen } = serve(200, answer);
+    await new HttpDecider({ url: "https://generativelanguage.googleapis.com/v1beta/decisions", model: "gemini-decision-1", apiKey: "k", fetch }).choose("hi", q);
+    expect(seen[0]!.headers).toMatchObject({ "x-goog-api-key": "k" });
+    expect(seen[0]!.headers).not.toHaveProperty("authorization");
+    expect(seen[0]!.body).toMatchObject({ model: "gemini-decision-1", input: "hi" });
+    expect(seen[0]!.body).not.toHaveProperty("state");
+  });
+
+  it("drops answers it can't use", async () => {
+    for (const a of [{ choice: "zzz", probabilities: { zzz: 1 } }, { choice: "a" }, { choice: "a", probabilities: { a: 7 } }, { type: "choice", error: "invalid_question" }]) {
+      const { fetch } = serve(200, { answers: { intent: a } });
+      expect(await new HttpDecider({ url, model: "m", fetch }).choose("hi", q)).toEqual({});
+    }
+  });
+
+  it("throws on errors and when it is too slow, so the next drafter reads the message", async () => {
+    const down = serve(500, { error: "x" });
+    await expect(new HttpDecider({ url, model: "m", fetch: down.fetch }).choose("hi", q)).rejects.toThrow("HTTP 500");
+    const slow = serve(200, answer, 2000);
+    await expect(new HttpDecider({ url, model: "m", fetch: slow.fetch, timeoutMs: 50 }).choose("hi", q)).rejects.toThrow();
+  });
+});
+
+describe("withDecisions", () => {
+  it("is off until both the URL and the model are set", () => {
+    const h = new HeuristicDrafter();
+    expect(withDecisions(h, {})).toBe(h);
+    expect(withDecisions(h, { DECISION_URL: "http://localhost:1/v1/systemone" })).toBe(h);
+    expect(withDecisions(h, { DECISION_URL: "http://localhost:1/v1/systemone", DECISION_MODEL: "m" }).name).toBe("m (then: heuristic)");
+  });
+});

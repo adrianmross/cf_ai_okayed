@@ -32,6 +32,10 @@ export interface Env {
   /** For DRAFTER=openai-compatible: the endpoint up to /v1, and its key (a secret). */
   DRAFT_BASE_URL?: string;
   DRAFT_API_KEY?: string;
+  /** A decision model that reads what kind of message this is, before the drafter: its full endpoint, model and key (a secret). */
+  DECISION_URL?: string;
+  DECISION_MODEL?: string;
+  DECISION_API_KEY?: string;
   /** An AI Gateway id: Workers AI calls go through it for logs, caching and rate limits. */
   AI_GATEWAY?: string;
 

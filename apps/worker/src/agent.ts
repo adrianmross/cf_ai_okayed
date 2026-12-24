@@ -16,8 +16,8 @@ import {
   oidcBearer,
   personOf,
   staticCredential,
+  withDecisions,
   type Connector,
-  type Drafter,
   type FlowEvent,
   type FlowParams,
   type Lifecycle,
@@ -84,7 +84,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
         : this.env.DRAFTER !== "heuristic" && this.env.AI
           ? new WorkersAIDrafter(this.env.AI, this.env.MODEL ?? "@cf/meta/llama-3.3-70b-instruct-fp8-fast", this.env.AI_GATEWAY)
           : null;
-    const drafter: Drafter = model ? new FallbackDrafter(model, heuristic) : heuristic;
+    const drafter = withDecisions(model ? new FallbackDrafter(model, heuristic) : heuristic, this.env);
     const lifecycle: Lifecycle = {
       start: async (id: string, params: FlowParams) => {
         await this.runWorkflow("GRANT_LIFECYCLE", params, { id });

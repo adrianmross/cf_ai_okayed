@@ -59,5 +59,14 @@ EVAL_MODELS="openai:gpt-5-mini" OPENAI_API_KEY=… pnpm --filter @okayed/core te
 ```
 
 Part of the work is a bounded choice (is this an okay, a rule or a question; which pending request; which site), and
-the intent column scores it on its own. Fast decision models, such as OpenAI's Decisions API, fit that part. See
-[`design.md`](design.md#interpreting-people).
+the intent column scores it on its own. Decision models fit that part: they answer closed questions with a
+probability per option. Set `DECISION_URL` and `DECISION_MODEL` and one reads every message first, on any runtime:
+
+| Model | `DECISION_URL` | `DECISION_MODEL` | `DECISION_API_KEY` |
+|---|---|---|---|
+| Decision 1.0, self-hosted (`vllm-srun serve vllm-sr/Decision-1.0-Kai-0.6B --port 8100`) | `http://localhost:8100/v1/systemone` | `Decision-1.0-Kai-0.6B` | none |
+| Gemini Decision 1 | `https://generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | a Gemini API key |
+| Microsoft-Decision-1, through OpenRouter | `https://openrouter.ai/api/v1/decisions` | `microsoft/microsoft-decision-1` | an OpenRouter key |
+
+These follow each provider's published API. okayed's own tests use a stand-in server, so try yours before relying on it.
+See [`design.md`](design.md#interpreting-people).
