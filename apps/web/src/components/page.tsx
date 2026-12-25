@@ -5,7 +5,7 @@ import { cn } from "@okayed/design/lib/utils";
 export function Page({ title, description, actions, children, className }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className={cn("mx-auto w-full max-w-5xl animate-view px-4 pt-8 pb-20 md:px-10 md:pt-12", className)}>
+      <div className={cn("mx-auto w-full max-w-5xl animate-view px-5 pt-8 pb-20 md:px-10 md:pt-12", className)}>
         <div className="mb-9 flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-2">
             <h1 className="okayed-display text-3xl md:text-[40px]">{title}</h1>

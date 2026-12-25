@@ -134,8 +134,8 @@ function GhostInput({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <div className="space-y-1.5">
       <div className="relative">
-        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className={`${WORDS} text-[15px] text-transparent caret-foreground md:text-[15px]`} spellCheck={false} aria-label="What the person says" />
-        <div aria-hidden="true" className={`${WORDS} pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-[15px]`}>
+        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className={`${WORDS} text-base text-transparent caret-foreground md:text-[15px]`} spellCheck={false} aria-label="What the person says" />
+        <div aria-hidden="true" className={`${WORDS} pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-base md:text-[15px]`}>
           <Highlighted text={value} />
           <span className="pointer-events-auto cursor-pointer text-muted-foreground/60" onClick={take}>{ghost}</span>
         </div>
