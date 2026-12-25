@@ -4,6 +4,12 @@ import { targets } from "./fixtures.ts";
 
 describe("extractAnchors", () => {
 
+  it("doesn't take a longer name for the repo it starts with", () => {
+    const targets = { repos: ["ada/okayed"], prs: [], sites: [], agents: [] };
+    expect(extractAnchors("merge #5 in okayed.js", targets).repos).toEqual([]);
+    expect(extractAnchors("merge #5 in okayed.", targets).repos).toEqual(["ada/okayed"]);
+  });
+
   it("doesn't read the end of an address as an environment", () => {
     const targets = { repos: [], prs: [], sites: [{ host: "buzz.dev", envs: ["production", "preview"] }], agents: [] };
     expect(extractAnchors("deploy buzz.dev", targets)).toMatchObject({ sites: ["buzz.dev"], envs: [] });
