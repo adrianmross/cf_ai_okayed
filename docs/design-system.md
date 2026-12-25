@@ -245,7 +245,7 @@ The approval card and the receipt render directly under the tool call they belon
 The web app's `/design` page compares ways an approval can look in a chat, each one live: the card used now, a line, a
 reply, and one that takes the message box's place. It also compares what's left in the chat afterwards. They're
 drafts, in `apps/web/src/views/design.tsx`, and not in the registry. In the drafts a small everyday request is allowed
-with a tap, or a press that slides the way it points, as Face ID is the second step. High risk and money are still swiped.
+with a tap, or a press that slides the way it points, as the passkey is the second step. High risk and money are still swiped.
 
 ### Site header — `SiteHeader`, `Brand`
 

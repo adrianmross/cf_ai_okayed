@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popov
 import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
-import { ArrowUpIcon, CheckIcon, ChevronRightIcon, EllipsisIcon, MicIcon, PencilIcon, RotateCcwIcon, ScanFaceIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, ChevronRightIcon, EllipsisIcon, MicIcon, PencilIcon, RotateCcwIcon, UserRoundKeyIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 
 /** One thing the assistant did, and how it was okayed. */
@@ -91,7 +91,7 @@ interface Asked {
   deny: () => void;
 }
 
-/** One request, from asked to answered. Nothing is sent: Face ID here is a short wait. */
+/** One request, from asked to answered. Nothing is sent: the passkey here is a short wait. */
 function useAsked(scene: Scene): Asked {
   const [answer, setAnswer] = useState<Answer>("asking");
   const [span, setSpan] = useState<Span>();
@@ -130,12 +130,12 @@ function MarkButton({ rule, open, onClick }: { rule: boolean; open: boolean; onC
     <button
       type="button"
       aria-expanded={open}
-      aria-label={rule ? "Allowed by your rules, details" : "Allowed with Face ID, details"}
+      aria-label={rule ? "Allowed by your rules, details" : "Allowed with a passkey, details"}
       onClick={onClick}
       className={cn("relative inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 align-baseline text-[13px] text-muted-foreground outline-none after:absolute after:-inset-2.5 hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50", open && "bg-muted text-foreground")}
     >
       <CheckIcon className={cn("size-3.5", !rule && "text-allow")} strokeWidth={2.6} />
-      {rule ? "your rules" : "Face ID"}
+      {rule ? "your rules" : "passkey"}
     </button>
   );
 }
@@ -149,7 +149,7 @@ function Row({ done, status, tick = true }: { done: Done; status?: ReactNode; ti
         <ActionTile act={done.act} size="sm" />
         <span className="min-w-0 truncate font-medium">{done.title}</span>
         {!status && tick && <CheckIcon className="size-4 shrink-0 text-allow" />}
-        <span className="shrink-0 text-muted-foreground">{status ?? (done.rule ? "by your rules" : "with Face ID")}</span>
+        <span className="shrink-0 text-muted-foreground">{status ?? (done.rule ? "by your rules" : "with a passkey")}</span>
         {!status && <ChevronRightIcon className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform", open && "rotate-90")} />}
       </button>
       {open && <More done={done} className="pl-[38px]" />}
@@ -226,18 +226,18 @@ function Press({ way, onAnswer, className, ...props }: Omit<ComponentProps<typeo
   );
 }
 
-/** The two answers, sized for a line of chat. Allow goes on to Face ID, so a stray tap allows nothing. */
+/** The two answers, sized for a line of chat. Allow goes on to the passkey, so a stray tap allows nothing. */
 function Answers({ asked, wide }: { asked: Asked; wide?: boolean }) {
   const { ask } = asked.scene;
   const busy = asked.answer === "checking";
   if (ask.swipe) {
-    return <SwipeDecide title={busy ? "Face ID…" : ask.swipe} label={ask.title} danger={ask.risk === "high"} busy={busy} onAllow={() => asked.allow()} back={{ word: "Deny", onBack: asked.deny }} />;
+    return <SwipeDecide title={busy ? "Passkey…" : ask.swipe} label={ask.title} danger={ask.risk === "high"} busy={busy} onAllow={() => asked.allow()} back={{ word: "Deny", onBack: asked.deny }} />;
   }
   return (
     <div className="flex items-center gap-2">
       <Press way="left" variant="secondary" className={cn("h-10 px-4", wide && "flex-1")} disabled={busy} onAnswer={asked.deny}>Don't allow</Press>
       <Press way="right" className={cn("h-10 min-w-28 px-5", wide && "flex-1")} disabled={busy} onAnswer={() => asked.allow()}>
-        {busy ? <><Spinner />Face ID…</> : <><ScanFaceIcon />Allow</>}
+        {busy ? <><Spinner />Passkey…</> : <><UserRoundKeyIcon />Allow</>}
       </Press>
       <Options asked={asked}>
         <Button variant="ghost" size="icon-lg" disabled={busy} aria-label="More ways to answer" className="text-muted-foreground"><EllipsisIcon /></Button>
@@ -346,7 +346,7 @@ function ReplyLook({ asked }: { asked: Asked }) {
           <div className="flex animate-rise flex-wrap justify-end gap-2">
             <Press way="left" variant="outline" className={chip} disabled={busy} onAnswer={asked.deny}>Don't allow</Press>
             <Options asked={asked}><Button variant="outline" className={chip} disabled={busy}>Always…</Button></Options>
-            <Press way="right" variant="outline" className={chip} disabled={busy} onAnswer={() => asked.allow()}>{busy ? <><Spinner />Face ID…</> : "Allow"}</Press>
+            <Press way="right" variant="outline" className={chip} disabled={busy} onAnswer={() => asked.allow()}>{busy ? <><Spinner />Passkey…</> : "Allow"}</Press>
           </div>
         )
       ) : (
