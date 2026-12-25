@@ -1,4 +1,4 @@
-import { deriveIssuerKey, hexToBytes, publicKeyOf, signEvent, type EventTemplate, type NostrEvent } from "@okayed/grant";
+import { deriveIssuerKey, hexToBytes, publicKeyOf, signEs256k, signEvent, type EventTemplate, type NostrEvent } from "@okayed/grant";
 import { runGrantFlow, type FlowRuntime, type FlowTarget } from "./flow.ts";
 import type { Clock, FlowEvent, FlowParams, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
 
@@ -102,6 +102,9 @@ export class KeySigner implements Signer {
   }
   async sign(t: EventTemplate): Promise<NostrEvent> {
     return signEvent(t, this.sk);
+  }
+  async es256k(message: Uint8Array): Promise<Uint8Array> {
+    return signEs256k(message, this.sk);
   }
 }
 

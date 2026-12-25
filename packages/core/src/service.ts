@@ -36,6 +36,7 @@ import {
   sha256Hex,
   stopTemplate,
   type Assurance,
+  type Grant,
   type NostrEvent,
 } from "@okayed/grant";
 import { chatCard, draftOf, grantCard } from "./cards.ts";
@@ -74,6 +75,9 @@ export interface ServiceDeps {
   /** For fetching identity providers' keys; the global fetch by default. */
   fetch?: typeof fetch;
 }
+
+/** Writes a grant as a signed UCAN, or throws why it can't be one. */
+export type AsUcan = (grant: Grant, now: number, sign: (message: Uint8Array) => Promise<Uint8Array>) => Promise<{ ucan: string; cid: string; exp: number }>;
 
 const AUDIT_MAX = 300;
 const CHAT_MAX = 100;
@@ -190,6 +194,50 @@ export class OkayedService implements FlowTarget {
     });
     if (old) await this.revokeKey(old, "the agent's key changed");
     return { agent: id, key: next };
+  }
+
+  /** Lets an agent take permissions out of okayed as UCANs, or stops it. Off until the person turns it on. */
+  async allowUcan(id: string, allow: unknown): Promise<{ agent: string; ucan: boolean }> {
+    if (typeof allow !== "boolean") throw new OkayedError(400, "allow must be true or false");
+    await this.d.store.transaction(async (tx) => {
+      const a = await tx.get<AgentRecord>(id);
+      if (!a) throw new OkayedError(404, `no agent ${id}`);
+      const { ucan: before, ...rest } = a;
+      if (!!before === allow) return;
+      await tx.put<AgentRecord>(id, allow ? { ...rest, ucan: true } : rest);
+      await this.audit(tx, { type: "agent", text: allow ? `${id} may take permissions out of okayed as UCANs.` : `${id} may no longer take permissions out as UCANs.`, ref: id });
+    });
+    return { agent: id, ucan: allow };
+  }
+
+  /**
+   * Hands an agent its granted permission as a UCAN. okayed can't count or take back a UCAN once it's out, so this
+   * spends the whole grant: the permission is in one place or the other, never both.
+   */
+  async takeAsUcan(agentId: string, requestId: string, write: AsUcan): Promise<Awaited<ReturnType<AsUcan>>> {
+    const { signer } = this.d;
+    if (!signer.es256k) throw new OkayedError(501, "this okayed's key can't sign UCANs");
+    const now = this.d.clock.now();
+    const req = await this.d.store.get<RequestRecord>(`req:${requestId}`);
+    if (!req || req.request.aud !== agentId) throw new OkayedError(404, "no such request");
+    const id = `grant:${req.grantId}`;
+    const found = req.grantId ? await this.d.store.get<GrantRecord>(id) : undefined;
+    if (!found) throw new OkayedError(409, "it hasn't been granted");
+    const out = await write(found.grant, now, (m) => signer.es256k!(m)).catch((e: Error) => {
+      throw new OkayedError(400, e.message);
+    });
+    // Nothing leaves unless this goes through, so a grant taken back or used meanwhile stays that way.
+    await this.d.store.transaction(async (tx) => {
+      const agent = await tx.get<AgentRecord>(agentId);
+      if (!agent?.ucan) throw new OkayedError(403, "your person hasn't let you take permissions out as UCANs");
+      const rec = await tx.get<GrantRecord>(id);
+      if (!rec || rec.status !== "active" || rec.used > 0) throw new OkayedError(409, "the permission was already used or taken back");
+      rec.used = rec.grant.uses;
+      rec.status = "used";
+      await tx.put(id, rec);
+      await this.audit(tx, { type: "use", text: `Handed out as a UCAN until ${new Date(out.exp * 1000).toISOString().slice(11, 16)} UTC: ${sentenceFor(draftOf(rec.grant))}. okayed can't count its uses or take it back.`, ref: rec.grant.id });
+    });
+    return out;
   }
 
   private async revokeKey(key: string, reason: string): Promise<void> {

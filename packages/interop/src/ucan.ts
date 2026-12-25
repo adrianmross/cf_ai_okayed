@@ -7,8 +7,7 @@ import type { Grant } from "@okayed/grant";
  * and the exact resources are a policy on the invocation's `res` argument.
  *
  * What doesn't map: a use count (UCANs are stateless; "once" needs the issuer to see each use) and okayed's
- * conditions, which ride in `meta`. These are payloads only: signing a UCAN envelope (DAG-CBOR with a varsig) is a
- * UCAN library's job.
+ * conditions, which ride in `meta`. These are payloads; `ucan-token.ts` signs and reads the tokens.
  */
 
 /** A UCAN policy statement: `["==", ".res", "github:o/r"]`, `["or", [...]]`, and the rest of UCAN's language. */
@@ -29,7 +28,7 @@ export interface UcanDelegation {
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
-function base58(bytes: Uint8Array): string {
+export function base58(bytes: Uint8Array): string {
   let n = 0n;
   for (const b of bytes) n = n * 256n + BigInt(b);
   let out = "";
@@ -44,7 +43,7 @@ function base58(bytes: Uint8Array): string {
   return out;
 }
 
-function unbase58(s: string): Uint8Array {
+export function unbase58(s: string): Uint8Array {
   let n = 0n;
   for (const c of s) {
     const i = B58.indexOf(c);
