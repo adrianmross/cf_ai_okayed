@@ -279,11 +279,10 @@ can be fetched as Nostr JSON, but are not pushed to relays.
 - Without Access or an OIDC provider, identity is a bearer owner token per user and minted agent tokens. Passkeys
   sign approvals, but don't yet sign you in.
 - The demo's tools are simulated. The connectors in `packages/connectors` are real and take the same grants.
-- SAML assertions aren't verified by okayed itself (put Access or a SAML library in front), and UCANs are mapped as
-  payloads, not signed envelopes.
-- One action per grant. There are no delegation chains, and events are not yet published to relays.
-- `POST /verify` with `consume: true` requires the grant event, not just its id. Anyone holding the event can spend
-  its use, which is safe for the intended flow (agent → tool) but is not proof of who the caller is.
+- SAML assertions aren't verified by okayed itself (put Access or a SAML library in front).
+- One action per grant. An agent can't pass a narrower grant on, and events are not yet published to relays.
+- A grant to an agent without a key can be spent by anyone holding the event, through `POST /verify`. That's fine for
+  okayed's own tools, where the agent signs in. Other APIs need the agent to have a key ([verify.md](verify.md)).
 - Learned PR heads come from agent requests unless `GITHUB_TOKEN` is set. With the token, the Worker checks the head
   against GitHub and refuses a mismatch.
 - Paired approver apps work end to end on okayed's side, but no app ships with okayed yet. Apps are woken through

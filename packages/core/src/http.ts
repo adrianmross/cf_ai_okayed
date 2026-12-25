@@ -3,7 +3,7 @@ import { performWithGrant, type Connector } from "./connectors.ts";
 import { bearerOf } from "./identity.ts";
 import type { RelyingParty } from "./passkeys.ts";
 import { OkayedError } from "./records.ts";
-import type { OkayedService } from "./service.ts";
+import type { AsUcan, OkayedService } from "./service.ts";
 
 /**
  * okayed's HTTP API for one person, on any runtime with the Fetch API's Request and Response: a Cloudflare Durable
@@ -27,6 +27,8 @@ export interface ApiHooks {
    * okayed's `{ act, res, why }`. Return the body unchanged when it's already okayed's.
    */
   readRequest?: (body: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /** Writes a grant as a signed UCAN (`grantAsUcan` in @okayed/interop). Without it, the route is off. */
+  asUcan?: AsUcan;
   /** Runs before an agent's request is filed, e.g. to check a PR's head commit against GitHub. */
   beforeRequest?: (input: Record<string, unknown>) => Promise<void>;
   /** The platform's own routes (voice, archives…). Return undefined when the route isn't theirs. */
@@ -127,6 +129,11 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
         await new Promise((res) => setTimeout(res, 500));
       }
     }
+    const out = /^POST \/requests\/(r_[0-9a-f]+)\/ucan$/.exec(r);
+    if (out) {
+      if (!h.asUcan) throw new OkayedError(501, "this okayed doesn't issue UCANs");
+      return changed(svc.takeAsUcan(agent, out[1]!, h.asUcan));
+    }
     const tool = /^POST \/tools\/(.+)$/.exec(r);
     const c = tool && h.connectors?.find((x) => x.id === tool[1]);
     if (tool) {
@@ -169,6 +176,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if ((x = /^DELETE \/agents\/(agent:[a-z0-9-]+)$/.exec(decoded))) return changed(svc.removeAgent(x[1]!));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/groups$/.exec(decoded))) return changed(svc.setAgentGroups(x[1]!, b.groups));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/key$/.exec(decoded))) return changed(svc.setAgentKey(x[1]!, b.key, true));
+  if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/ucan$/.exec(decoded))) return changed(svc.allowUcan(x[1]!, b.allow));
   if ((x = /^POST \/rules\/(.+)\/topup$/.exec(decoded))) return changed(svc.topUp(x[1]!));
   if ((x = /^DELETE \/rules\/(.+)$/.exec(decoded))) return changed(svc.removeRule(x[1]!));
   const extra = await h.extra?.(r, { req, caller, body: b, url });

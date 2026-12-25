@@ -20,7 +20,7 @@ import {
   type Connector,
   type PersonIssuer,
 } from "@okayed/core";
-import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
+import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, grantAsUcan, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
 import { SqliteStore } from "./sqlite.ts";
 
 /**
@@ -120,6 +120,7 @@ export function okayedServer(o: NodeOptions): Server {
     return handleApi(svc, req, m[2]!, {
       connectors,
       readRequest: readRichRequests(),
+      asUcan: grantAsUcan,
       relyingParty: (origin, r) => {
         const allowed = [new URL(r.url).origin, ...(o.origins ?? [])];
         if (typeof origin !== "string" || !allowed.includes(origin)) throw new OkayedError(400, `passkeys work from ${allowed.join(" or ")}`);
