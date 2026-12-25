@@ -96,6 +96,8 @@ const a = await okayed.ask("github.pr.merge", [prResource("adrianmross", "okayed
 if (a.status === "granted") await okayed.merge(a.event!, { owner: "adrianmross", repo: "okayed", number: 182, sha });
 ```
 
+From Python, use [`python/`](../python/README.md), which has the same calls.
+
 To have your own API accept okayed permissions, use `packages/verify`: [verify.md](verify.md).
 
 ## Deploy (Cloudflare)
@@ -149,6 +151,7 @@ packages/design      okayed's design system: tokens, the latest shadcn component
                      shadcn registry (docs/design-system.md)
 packages/client      a small client for agents: ask, wait, merge, and sign requests to other APIs (/signed)
 packages/verify      for APIs: check that a request comes with a permission for what it's about to do
+python/              the client for Python agents, sync and asyncio, with signed requests to other APIs
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
                      the API and the site
