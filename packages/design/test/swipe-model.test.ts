@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARMED_MS, CHIP_GAP, CHIP_H, CHIP_W, COMMIT_AT, DWELL_MS, KNOB, MIN_SWIPE, PAD, chipAt, chipsOf, grabs, holdCommits, holdDwell, holdHome, holdMove, holdStart,
-  knobAt, knobMax, letGo, swipeFrom, tapBack, type Hold, type Rect,
+  ARMED_MS, CHIP_GAP, CHIP_H, CHIP_W, COMMIT_AT, DWELL_MS, KNOB, MIN_SWIPE, PAD, chipAt, chipsOf, grabs, holdCommits, holdDwell, holdGrab, holdHome, holdMove, holdStart,
+  knobAt, knobMax, letGo, pressTurns, swipeFrom, tapBack, type Hold, type Rect,
 } from "../src/okayed/swipe-model.ts";
 
 // A 360-wide track at the top; the pills 60 below it, Always on the left half and Deny on the right.
@@ -59,6 +59,32 @@ describe("a tap", () => {
     expect(tapBack("deny")).toBe("allow");
     expect(tapBack("always")).toBe("deny");
     expect(ARMED_MS).toBeGreaterThanOrEqual(3000);
+  });
+});
+
+describe("a press that's already moving", () => {
+  it("is a swipe from Deny to the left, however the thumb curves", () => {
+    expect(pressTurns("deny", -12, 0)).toBe("swipe");
+    expect(pressTurns("deny", -12, 9)).toBe("swipe");
+    expect(pressTurns("deny", -12, -9)).toBe("swipe");
+    expect(pressTurns("deny", 3, -4)).toBe("rest");
+    expect(pressTurns("deny", 4, -14)).toBe("hold");
+    expect(pressTurns("deny", 14, 2)).toBe("away");
+  });
+
+  it("only opens Always's choices, and never answers with it", () => {
+    expect(pressTurns("always", 14, 2)).toBe("hold");
+    const h = holdMove(holdStart("always", 3), 340, 80, TRACK, ALWAYS_CHIPS, 0);
+    expect(h.grabbed).toBe(false);
+    expect(holdCommits(h, MAX)).toBe(false);
+  });
+
+  it("denies once across the track, and does nothing let go early", () => {
+    const at = holdGrab(holdStart("deny", 3), 300, TRACK);
+    const across = holdMove(at, 30, 80, TRACK, DENY_CHIPS, 0);
+    expect(across).toMatchObject({ grabbed: true, picked: -1 });
+    expect(holdCommits(across, MAX)).toBe(true);
+    expect(holdCommits(holdMove(at, 200, 80, TRACK, DENY_CHIPS, 0), MAX)).toBe(false);
   });
 });
 

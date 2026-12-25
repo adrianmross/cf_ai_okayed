@@ -157,7 +157,10 @@ track and the knob comes to your finger, so a swipe can start in the middle; a p
 |---|---|---|
 | **Allow** | swipe right past 85% of the track | swipe right the full length; the track grows over Not now as you go |
 | **Always**, for how long | hold Always: its spans pop up as chips (1d, 30d, ∞); rest on one, slide up into the track and swipe right. Or tap Always and pick from the spans that replace the pills | — |
-| **Deny** | hold Deny: the track turns red; slide straight up into it, anywhere, and swipe left past 85%. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
+| **Deny** | press Deny and swipe left past 85%, straight away or after going up into the track, which turns red. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | press Not now and swipe left past 85%, or tap it and swipe left the full length |
+
+A press and a swipe can be one movement: Deny and Not now don't wait for a hold, and a press a few pixels off a control is
+on it. Allowing takes as long a swipe as ever, and Always still needs a rest on a chip.
 
 A chip is picked only when the finger rests on it (180 ms); passing over one picks nothing, and the pick stays until
 another is rested on. Lifted anywhere short of a swipe, nothing happens. A tapped Deny goes back to Allow after a few
@@ -232,7 +235,7 @@ The approval card and the receipt render directly under the tool call they belon
 The web app's `/design` page compares ways an approval can look in a chat, each one live: the card used now, a line, a
 reply, and one that takes the message box's place. It also compares what's left in the chat afterwards. They're
 drafts, in `apps/web/src/views/design.tsx`, and not in the registry. In the drafts a small everyday request is allowed
-with a tap, as Face ID is the second step. High risk and money are still swiped.
+with a tap, or a press that slides the way it points, as Face ID is the second step. High risk and money are still swiped.
 
 ## Writing
 
