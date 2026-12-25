@@ -165,7 +165,7 @@ export function extractAnchors(utterance: string, targets: Targets): Anchors {
   }
   for (const repo of known) {
     const name = repo.split("/")[1]!;
-    if (new RegExp(`(?<![\\w/.-])${name.replace(/[.]/g, "\\.")}(?![\\w/-])`).test(t)) a.repos.push(repo);
+    if (new RegExp(`(?<![\\w/.-])${name.replace(/[.]/g, "\\.")}(?![\\w/-]|\\.\\w)`).test(t)) a.repos.push(repo);
   }
   a.repos = uniq(a.repos);
 

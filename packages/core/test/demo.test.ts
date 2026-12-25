@@ -195,6 +195,35 @@ describe("the scripted assistant's follow-up questions", () => {
     expect(converse(`deploy ${two}`, `${one}, staging`)).toEqual({ site: one, environment: "staging" });
   });
 
+  const whichRepo = "Which repo is the pull request in: adrianmross/okayed, adrianmross/matrix, or adrianmross/pump?";
+
+  it.each(["merge #5 in widgets", "merge widgets#5", "merge PR 5 from the widgets repo", "comment on #5 in widgets saying nice", "merge #5 in okayed and matrix", "merge #5 in okayed.js"])("asks which repo %j means", (said) => {
+    expect(converse(said)).toBe(whichRepo);
+    expect(converse(said, "matrix")).toMatchObject({ repo: "adrianmross/matrix", number: 5 });
+  });
+
+  it("asks which repo to read", () => {
+    const ask = whichRepo.replace("is the pull request in", "should I read");
+    expect(converse("read widgets")).toBe(ask);
+    expect(converse("read widgets", "widgets")).toBe(ask);
+    expect(converse("read widgets", "pump")).toEqual({ repo: "adrianmross/pump" });
+    expect(converse("I want to read adrianmross/repo")).toEqual({ repo: "adrianmross/repo" });
+  });
+
+  it("asks for the repo when an answer names one it doesn't know", () => {
+    expect(converse("merge a pull request", "#9 in widgets")).toBe(whichRepo);
+    expect(converse("merge a pull request", "#9 in widgets", "matrix")).toEqual({ repo: "adrianmross/matrix", number: 9 });
+    expect(converse("merge a pull request in widgets", "matrix", "9")).toEqual({ repo: "adrianmross/matrix", number: 9 });
+  });
+
+  it.each(["merge #182", "merge PR #182 in a minute", "please merge pull request 182 on friday", "go ahead and merge the pull request #182"])("still means okayed when %j names no repo", (said) => {
+    expect(converse(said)).toEqual({ repo: "adrianmross/okayed", number: 182 });
+  });
+
+  it("doesn't read a comment's own words as the repo", () => {
+    expect(converse("comment on #7 saying fixed in widgets")).toEqual({ repo: "adrianmross/okayed", number: 7, comment: "fixed in widgets" });
+  });
+
   it("doesn't take other numbers for an answer, and asks again", () => {
     expect(converse("merge a pull request", "in 5 minutes")).toBe("Which pull request in adrianmross/okayed should I merge?");
     expect(converse("pay for my burger", "not sure", "$10")).toEqual(burger);
