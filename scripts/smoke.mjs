@@ -92,6 +92,53 @@ await call("POST", `${u}/approvals`, null, { event: signEvent(answerTemplate({ v
 const g5 = await call("GET", `${u}/requests/${s5.request.id}?wait=10`, agentToken);
 check(g5.status === "granted" && JSON.parse(g5.grant.content).assurance.method === "approver", "the app's signed answer issues the grant, with its proof");
 
+// Another API, on its own port, checks a permission itself: the agent signs each request with its key.
+{
+  const http = await import("node:http");
+  const { Verifier } = await import("../packages/verify/src/index.ts");
+  const { agentKey, fetchWithGrant } = await import("../packages/client/src/signed.ts");
+  const { issuer } = await call("GET", `${u}/issuer`);
+  const signer = await call("POST", `${u}/agents`, ownerToken, { name: "signer" });
+  const key = agentKey();
+  await call("PUT", `${u}/key`, signer.token, { key: key.public });
+  await call("PUT", `${u}/policy`, ownerToken, { rules: [{ id: "staging", effect: "allow", act: "site.deploy", res: "site:*/staging" }] });
+  const ask = await call("POST", `${u}/requests`, signer.token, { act: "site.deploy", res: ["site:example.com/staging"] });
+  const { grant } = await call("GET", `${u}/requests/${ask.request.id}?wait=15`, signer.token);
+  let verifier;
+  const headers = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    headers.push(req.headers);
+    const c = await verifier.check({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks) }, { issuer, url: `${BASE}${u}` }, { act: "site.deploy", res: `site:example.com/${req.url.split("/")[2]}` });
+    res.writeHead(c.ok ? 200 : c.status, { "content-type": "application/json" }).end(JSON.stringify(c));
+  });
+  await new Promise((r) => server.listen(0, r));
+  const origin = `http://localhost:${server.address().port}`;
+  verifier = new Verifier({ origin });
+  const deploy = (env) => fetchWithGrant(grant, key, `${origin}/deploy/${env}`, { method: "POST", body: "{}" }).then((r) => r.json());
+  check((await deploy("production")).code === "refused", "another API refuses a permission for a different target");
+  const copied = { event: grant, aud: signer.id, act: "site.deploy", res: "site:example.com/staging", consume: true };
+  check((await call("POST", `${u}/verify`, null, copied)).code === "bad_proof", "a copied permission can't be spent without the agent's key");
+  const done = await deploy("staging");
+  check(done.ok === true && done.receipt?.kind === 4843, "it accepts the agent's signed request, with okayed's receipt");
+  const { "okayed-grant": g, "okayed-proof": p } = headers.at(-1);
+  const replay = await (await fetch(`${origin}/deploy/staging`, { method: "POST", body: "{}", headers: { "okayed-grant": g, "okayed-proof": p } })).json();
+  check(replay.ok === false, `and refuses the same request sent again: ${replay.reason}`);
+  server.close();
+
+  // The same kind of permission as a UCAN, for services that take those. It's off until the person allows it.
+  const { openDelegation } = await import("../packages/interop/src/index.ts");
+  const again = await call("POST", `${u}/requests`, signer.token, { act: "site.deploy", res: ["site:example.com/staging"] });
+  await call("GET", `${u}/requests/${again.request.id}?wait=15`, signer.token);
+  const off = await call("POST", `${u}/requests/${again.request.id}/ucan`, signer.token, {}).catch((e) => e);
+  check(off instanceof Error, "an agent can't take a UCAN until the person allows it");
+  await call("PUT", `${u}/agents/${encodeURIComponent(signer.id)}/ucan`, ownerToken, { allow: true });
+  const taken = await call("POST", `${u}/requests/${again.request.id}/ucan`, signer.token, {});
+  const ucan = openDelegation(Uint8Array.from(atob(taken.ucan), (c) => c.charCodeAt(0)));
+  check(ucan.iss.startsWith("did:key:z") && ucan.exp === taken.exp, "then it gets one, signed by the person's okayed");
+}
+
 // Any service's actions, from a capability pack: an agent asks to post to Slack; the person okays it in words.
 const packs = (await call("GET", `${u}/state`, ownerToken)).packs ?? [];
 if (packs.some((p) => p.id === "slack")) {

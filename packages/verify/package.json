@@ -1,0 +1,47 @@
+{
+  "name": "@okayed/verify",
+  "version": "0.1.0",
+  "description": "For APIs: check that a request comes with an okayed permission for exactly what it is about to do.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianmross/okayed.git",
+    "directory": "packages/verify"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@okayed/engine": "workspace:*",
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "@okayed/client": "workspace:*",
+    "@okayed/core": "workspace:*",
+    "@okayed/interop": "workspace:*",
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

@@ -13,6 +13,8 @@ export interface GrantBody {
   exp: Unix;
   uses: number;
   risk: Risk;
+  /** The agent's public key, if the grant is tied to one. Checking the signature is @okayed/grant's job. */
+  key?: string;
 }
 
 export interface Use {

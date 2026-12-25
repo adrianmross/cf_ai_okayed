@@ -3,10 +3,38 @@
   "version": "0.1.0",
   "description": "An MCP server that lets an agent ask okayed before acting, and act through it without holding credentials.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianmross/okayed.git",
+    "directory": "apps/mcp"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
-  "bin": { "okayed-mcp": "./src/main.ts" },
-  "exports": { "./tools": "./src/tools.ts" },
+  "bin": {
+    "okayed-mcp": "./src/main.ts"
+  },
+  "exports": {
+    "./tools": "./src/tools.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "okayed-mcp": "./dist/main.js"
+    },
+    "exports": {
+      "./tools": {
+        "types": "./dist/tools.d.ts",
+        "default": "./dist/tools.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "start": "node src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc -p ."

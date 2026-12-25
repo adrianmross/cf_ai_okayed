@@ -20,6 +20,8 @@ export interface Grant {
   aud: string;
   exp: number;
   uses: number;
+  /** The agent public key it is tied to, if any. */
+  key?: string;
   when: { c: string; v?: string | number }[];
   assurance: { method: string; at: number; policy?: string[] };
 }
@@ -110,6 +112,19 @@ export class OkayedClient {
   async ask(act: string, res: string[], why = "", timeoutSeconds = 300): Promise<Answer> {
     const first = await this.request(act, res, why);
     return first.status === "pending" ? this.waitFor(first.request, timeoutSeconds) : first;
+  }
+
+  /** Ties this agent's permissions to its public key (see `@okayed/client/signed`). It can do this once. */
+  async useKey(key: string): Promise<void> {
+    await this.call("PUT", "/key", { key });
+  }
+
+  /**
+   * The permission as a signed UCAN, for services that take UCANs and don't know okayed. The person has to allow it
+   * for this agent. It lasts five minutes at most, and okayed counts the permission as used.
+   */
+  async asUcan(request: string): Promise<{ ucan: string; cid: string; exp: number }> {
+    return this.call("POST", `/requests/${request}/ucan`, {});
   }
 
   /** Merges a PR through okayed's tool: it verifies and spends the grant, then merges with a token you never hold. */
