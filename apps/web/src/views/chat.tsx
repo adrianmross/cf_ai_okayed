@@ -19,11 +19,11 @@ import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, Squar
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuleFromCard } from "../components/always-allow";
-import { useAboveKeyboard } from "../lib/keyboard";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
 import { passkeysSupported } from "../lib/passkey";
+import { useAboveKeyboard } from "../lib/keyboard";
 
 /** How each of the assistant's tools reads in the chat: its action, and a title from its input. */
 const TOOLS: Record<string, { act: string; title: (i: Record<string, unknown>) => string }> = {
