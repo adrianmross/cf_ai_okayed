@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist",
+    "paths": {
+      "@okayed/client/signed": ["./packages/client/dist/signed.d.ts"],
+      "@okayed/*": ["./packages/*/dist/index.d.ts"]
+    }
+  },
+  "include": ["${configDir}/src"]
+}

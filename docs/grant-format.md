@@ -229,3 +229,5 @@ A verifier checks all of these, in order, and refuses on the first failure:
    with a `key` needs the signed request too (`"proof"`). okayed spends each one once, and names it in the receipt.
 
 Checks 1–5 can run offline. Checks 6 and 7 need the issuer.
+
+The [test kit](../testkit/README.md) has valid and forged samples of all of this, to check your own code against.

@@ -1,6 +1,7 @@
 {
   "name": "@okayed/connectors",
   "version": "0.1.0",
+  "private": true,
   "description": "Connectors for okayed: act on GitHub, Cloudflare and more under a grant, with credentials minted per call.",
   "license": "MIT",
   "type": "module",

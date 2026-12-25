@@ -146,6 +146,7 @@ every binding and a request's path through them.
 - [okayed on Cloudflare](docs/cloudflare.md): Durable Objects, every binding, a request's path
 - [Design](docs/design.md), [grant format](docs/grant-format.md), [design system](docs/design-system.md),
   [other permission systems](docs/interop.md)
+- [Checking permissions in your own API](docs/verify.md), [test kit](testkit/README.md), [releasing to npm](docs/releasing.md)
 
 ## License
 
