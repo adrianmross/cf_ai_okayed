@@ -13,6 +13,8 @@
  *   another is rested on. Then the finger goes on up into the track, anywhere, takes the knob, and swipes: right for Always
  *   (which needs a span), left for Deny (where a span is optional: none denies once, one blocks requests
  *   like this for that long). Lifted anywhere short of that: nothing is done.
+ * - A hold needn't be waited for: a press that sets off at once is one already (`pressTurns`), and from Deny straight to
+ *   the left it's the swipe itself. Allow and Always gain no shorter way from this.
  */
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -84,6 +86,21 @@ export function tapBack(mode: Mode): Mode {
   return mode === "deny" ? "allow" : "deny";
 }
 
+/** How far a press moves before it's going somewhere, and no longer a tap. */
+export const PRESS_SLOP = 8;
+
+/**
+ * A press on a pill that has moved by `dx`, `dy` before its hold was due. "rest": still a tap or a hold to come. "hold":
+ * the hold, begun early. "swipe": Deny, already swiping left. "away": neither yet, but it may still turn.
+ */
+export function pressTurns(kind: "always" | "deny", dx: number, dy: number): "rest" | "hold" | "swipe" | "away" {
+  if (Math.hypot(dx, dy) <= PRESS_SLOP) return "rest";
+  const sideways = Math.abs(dx) >= Math.abs(dy);
+  if (kind === "deny" && sideways && dx < 0) return "swipe";
+  if (!sideways && dy < 0) return "hold";
+  return kind === "always" && sideways ? "hold" : "away";
+}
+
 /** A row of `n` chips centred on `cx`, `cy` (over the pill that was held), kept inside the track's width. */
 export function chipsOf(track: Rect, n: number, cx: number, cy: number): Rect[] {
   const w = n * CHIP_W + Math.max(0, n - 1) * CHIP_GAP;
@@ -118,6 +135,12 @@ export function holdStart(kind: Hold["kind"], spans: number): Hold {
 /** Where the knob waits as a hold starts: home for Always, the track's end for Deny. */
 export function holdHome(kind: Hold["kind"], max: number): number {
   return kind === "deny" ? max : 0;
+}
+
+/** The finger takes the knob where it is, without going up into the track: a swipe left straight from Deny. */
+export function holdGrab(h: Hold, x: number, track: Rect): Hold {
+  const knob = knobAt(track, x);
+  return { ...h, grabbed: true, knob, from: knob };
 }
 
 /** Time `t` (ms) passing with the finger where it was: the chip under it is picked once it has rested there. */

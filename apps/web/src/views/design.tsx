@@ -7,7 +7,7 @@ import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, EllipsisIcon, MicIcon, PencilIcon, RotateCcwIcon, ScanFaceIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { Logo } from "../components/logo";
 
 /** One thing the assistant did, and how it was okayed. */
@@ -182,6 +182,48 @@ function Options({ asked, children }: { asked: Asked; children: ReactNode }) {
   );
 }
 
+/**
+ * An answer to tap, or to press and swipe the way it points: a thumb is often moving as it lands, and a plain button
+ * drops that press. Drag it back, or well off the line, and it does nothing.
+ */
+function Press({ way, onAnswer, className, ...props }: Omit<ComponentProps<typeof Button>, "onClick"> & { way: "left" | "right"; onAnswer: () => void }) {
+  const at = useRef<{ id: number; x: number; y: number } | null>(null);
+  /** The click that follows a press the pointer already settled. */
+  const settled = useRef(false);
+  const [slid, setSlid] = useState(0);
+  const sign = way === "right" ? 1 : -1;
+  const on = (e: PointerEvent) => at.current?.id === e.pointerId;
+  return (
+    <Button
+      {...props}
+      className={cn("relative touch-none after:absolute after:-inset-x-1 after:-inset-y-2.5", className)}
+      style={slid ? { transform: `translateX(${slid}px)` } : undefined}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        settled.current = false;
+      }}
+      onPointerMove={(e) => on(e) && setSlid(sign * Math.min(20, Math.max(0, sign * (e.clientX - at.current!.x)) / 3))}
+      onPointerUp={(e) => {
+        if (!on(e)) return;
+        const [ahead, off] = [sign * (e.clientX - at.current!.x), Math.abs(e.clientY - at.current!.y)];
+        at.current = null;
+        settled.current = true;
+        setTimeout(() => { settled.current = false; }, 400);
+        setSlid(0);
+        if (ahead > -20 && off < 48) onAnswer();
+      }}
+      onPointerCancel={() => { at.current = null; setSlid(0); }}
+      onClick={() => {
+        // A key or a screen reader clicks without a pointer.
+        if (!settled.current) onAnswer();
+        settled.current = false;
+      }}
+    />
+  );
+}
+
 /** The two answers, sized for a line of chat. Allow goes on to Face ID, so a stray tap allows nothing. */
 function Answers({ asked, wide }: { asked: Asked; wide?: boolean }) {
   const { ask } = asked.scene;
@@ -191,10 +233,10 @@ function Answers({ asked, wide }: { asked: Asked; wide?: boolean }) {
   }
   return (
     <div className="flex items-center gap-2">
-      <Button variant="secondary" className={cn("h-10 px-4", wide && "flex-1")} disabled={busy} onClick={asked.deny}>Don't allow</Button>
-      <Button className={cn("h-10 min-w-28 px-5", wide && "flex-1")} disabled={busy} onClick={() => asked.allow()}>
+      <Press way="left" variant="secondary" className={cn("h-10 px-4", wide && "flex-1")} disabled={busy} onAnswer={asked.deny}>Don't allow</Press>
+      <Press way="right" className={cn("h-10 min-w-28 px-5", wide && "flex-1")} disabled={busy} onAnswer={() => asked.allow()}>
         {busy ? <><Spinner />Face ID…</> : <><ScanFaceIcon />Allow</>}
-      </Button>
+      </Press>
       <Options asked={asked}>
         <Button variant="ghost" size="icon-lg" disabled={busy} aria-label="More ways to answer" className="text-muted-foreground"><EllipsisIcon /></Button>
       </Options>
@@ -293,9 +335,9 @@ function ReplyLook({ asked }: { asked: Asked }) {
       {open(asked) ? (
         ask.swipe ? <div className="ml-auto w-full max-w-sm animate-rise"><Answers asked={asked} /></div> : (
           <div className="flex animate-rise flex-wrap justify-end gap-2">
-            <Button variant="outline" className={chip} disabled={busy} onClick={asked.deny}>Don't allow</Button>
+            <Press way="left" variant="outline" className={chip} disabled={busy} onAnswer={asked.deny}>Don't allow</Press>
             <Options asked={asked}><Button variant="outline" className={chip} disabled={busy}>Always…</Button></Options>
-            <Button variant="outline" className={chip} disabled={busy} onClick={() => asked.allow()}>{busy ? <><Spinner />Face ID…</> : "Allow"}</Button>
+            <Press way="right" variant="outline" className={chip} disabled={busy} onAnswer={() => asked.allow()}>{busy ? <><Spinner />Face ID…</> : "Allow"}</Press>
           </div>
         )
       ) : (
