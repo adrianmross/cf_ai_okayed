@@ -115,6 +115,10 @@ try {
 
   check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), "a long chat scrolls inside its own page, so a new card is never below the screen");
 
+  await page.getByRole("button", { name: "Suggestions" }).click({ timeout: 15000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Read the okayed repo" }).click();
+  check(await page.getByText("12 open issues").waitFor({ timeout: 20000 }).then(() => true, () => false), "left alone, the message box offers suggestions in a bubble, and picking one sends it");
+
   await page.click('button:has-text("Transcript")');
   check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's Face ID assurance");
 
