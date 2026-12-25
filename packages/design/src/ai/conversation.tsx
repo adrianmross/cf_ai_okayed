@@ -2,7 +2,7 @@ import { Button } from "../ui/button";
 import { cn } from "../lib/utils";
 import { ArrowDownIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;
@@ -30,6 +30,39 @@ export const ConversationContent = ({
     {...props}
   />
 );
+
+/**
+ * Keeps the end in view when the space for the conversation changes (a keyboard comes or goes, the message box grows),
+ * and goes there when the person says something. `sent`: how many messages they've sent.
+ */
+export const ConversationKeepEnd = ({ sent }: { sent: number }) => {
+  const { isAtBottom, scrollRef, scrollToBottom } = useStickToBottomContext();
+  const atEnd = useRef(isAtBottom);
+  atEnd.current = isAtBottom;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let again: ReturnType<typeof setTimeout>;
+    const size = new ResizeObserver(() => {
+      if (!atEnd.current) return;
+      scrollToBottom("instant");
+      // More room moves the scroll back by itself, which reads as the person scrolling up and stops it following.
+      clearTimeout(again);
+      again = setTimeout(() => scrollToBottom("instant"), 60);
+    });
+    size.observe(el);
+    return () => {
+      clearTimeout(again);
+      size.disconnect();
+    };
+  }, [scrollRef, scrollToBottom]);
+  const before = useRef(sent);
+  useEffect(() => {
+    if (sent > before.current) scrollToBottom();
+    before.current = sent;
+  }, [sent, scrollToBottom]);
+  return null;
+};
 
 export type ConversationEmptyStateProps = ComponentProps<"div"> & {
   title?: string;

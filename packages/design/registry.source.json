@@ -6,7 +6,7 @@
       "name": "okayed-theme",
       "type": "registry:theme",
       "title": "okayed theme",
-      "description": "Cool neutrals, one cobalt seal accent, semantic allow/ask/deny colours, Shortcuts-style action tiles, and the seal, rise, tick and sheen animations.",
+      "description": "Cool neutrals, one cobalt accent, semantic allow/ask/deny colours, Shortcuts-style action tiles, and the springs and animations everything moves with.",
       "css": "src/styles/okayed.css"
     },
     {
@@ -31,7 +31,8 @@
       ],
       "files": [
         "src/okayed/actions.ts",
-        "src/okayed/primitives.tsx"
+        "src/okayed/primitives.tsx",
+        "src/okayed/rosette.tsx"
       ]
     },
     {
@@ -76,6 +77,26 @@
       "files": [
         "src/okayed/swipe-model.ts",
         "src/okayed/swipe-decide.tsx"
+      ],
+      "registryDependencies": [
+        "spinner",
+        "okayed-theme"
+      ]
+    },
+    {
+      "name": "figure",
+      "type": "registry:component",
+      "title": "Living rosette",
+      "description": "The rosette behind a card, alive: it draws itself while something loads, turns red and thorned at high risk, follows a swipe, and becomes a check, a cross or an endless loop once answered. Plus the okayed mark.",
+      "registryDependencies": [
+        "okayed-theme",
+        "okayed-engine",
+        "okayed-primitives",
+        "swipe-decide"
+      ],
+      "files": [
+        "src/okayed/figure.tsx",
+        "src/okayed/mark.tsx"
       ]
     },
     {
@@ -103,7 +124,7 @@
       ],
       "registryDependencies": [
         "swipe-decide",
-        "done-mark"
+        "figure"
       ],
       "files": [
         "src/okayed/money.tsx"
@@ -131,7 +152,7 @@
       "name": "approval-card",
       "type": "registry:component",
       "title": "Approval card",
-      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. A payment is a money card.",
+      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card red, and `aura` puts the living rosette behind it. A payment is a money card.",
       "dependencies": [
         "lucide-react"
       ],
@@ -143,10 +164,12 @@
         "approval-actions",
         "swipe-decide",
         "money-card",
-        "done-mark"
+        "done-mark",
+        "figure"
       ],
       "files": [
-        "src/okayed/approval.tsx"
+        "src/okayed/approval.tsx",
+        "src/ui/smooth.tsx"
       ]
     },
     {
@@ -262,6 +285,7 @@
         "slide-to-confirm",
         "hold-slide",
         "swipe-decide",
+        "figure",
         "done-mark",
         "money-card",
         "approval-actions",

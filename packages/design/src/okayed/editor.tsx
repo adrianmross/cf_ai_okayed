@@ -134,7 +134,7 @@ export function RuleEditor({ rule, isNew, rules, world, onSave, onClose, describ
           <SheetDescription>Tap any coloured word to change it.</SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-0 bg-muted/40 p-4">
+        <div className="okayed-stagger space-y-0 bg-muted/40 p-4">
           {isNew && describe}
           <Step icon={<StepIcon><UserIcon /></StepIcon>}>
             When{" "}

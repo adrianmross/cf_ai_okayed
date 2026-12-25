@@ -1,12 +1,13 @@
 import type { Card } from "@okayed/core";
-import { ActionTile, NewRuleTile, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
+import { ActionTile, Loading, NewRuleTile, PostureSlider, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { YOU, describeBudget, ruleParts, type Rule, type SharedBudget } from "@okayed/engine";
-import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, ScanFaceIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
+import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, UserRoundKeyIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useEditorWorld, useRules } from "../components/always-allow";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
@@ -16,24 +17,29 @@ export function RulesView() {
   const world = useEditorWorld();
   const rules = useRules();
   const [editing, setEditing] = useState<{ rule: Rule; isNew: boolean } | null>(null);
-  if (!snap || !world) return <Page title="Rules"><Spinner /></Page>;
+  if (!snap || !world) return <Page title="Rules"><Loading /></Page>;
   const now = snap.now;
+  /** Moves to a preset, with a way back: the rules as they were. */
+  const move = async (next: Rule[], name: string) => {
+    if ((await run("PUT", "/policy", { rules: next })) === undefined) return;
+    toast.success(name, { action: { label: "Undo", onClick: () => void run("PUT", "/policy", { rules }) } });
+  };
 
   return (
     <Page
       title="Rules"
-      description="What your agents may do without asking you. A rule covers many actions, and each one still gets its own one-time permission."
-      actions={<Button onClick={() => setEditing({ rule: blankRule(), isNew: true })}><PlusIcon />New rule</Button>}
+      description="What your agents may do without asking you. When no rule matches, okayed asks."
     >
       <div className="space-y-10">
         <OrganizationLimits />
-        <Section title="Your rules" description="When no rule matches, okayed asks you.">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <section className="space-y-4">
+          <PostureSlider rules={rules} onMove={move} />
+          <div className="okayed-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {rules.map((r) => {
               const p = ruleParts(r, now, snap.usage);
               const spent = !!r.budget && /^0 of/.test(p.budget ?? "");
               const t = tileTitle(r);
-              const sub = [!t.usedWhere && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, p.horizon].filter(Boolean).join(" · ");
+              const sub = [!t.usedWhere && r.res && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, r.until && p.horizon].filter(Boolean).join(" · ");
               return (
                 <RuleTile
                   key={r.id}
@@ -41,14 +47,14 @@ export function RulesView() {
                   effect={r.effect}
                   spent={spent}
                   title={t.title}
-                  subtitle={sub || (r.effect === "allow" ? "anywhere, any time" : r.effect === "ask" ? "always asks" : "always blocked")}
+                  subtitle={sub}
                   onClick={() => setEditing({ rule: r, isNew: false })}
                 />
               );
             })}
             <NewRuleTile onClick={() => setEditing({ rule: blankRule(), isNew: true })} />
           </div>
-        </Section>
+        </section>
         <LimitsSection budgets={snap.policy.budgets} />
       </div>
       {editing && (
@@ -89,7 +95,7 @@ function DescribeIt({ onApplied }: { onApplied: () => void }) {
         <div className="space-y-2">
           {(card.ruleTexts ?? []).map((t) => <p key={t} className="text-sm">• {t}</p>)}
           {card.beyond.length > 0 && <p className="text-muted-foreground text-xs">Left out {card.beyond.length} thing{card.beyond.length > 1 ? "s" : ""} the draft asked for.</p>}
-          <Button size="sm" onClick={async () => (await okayed.approve(card.id)) && onApplied()}><ScanFaceIcon />Add rule</Button>
+          <Button size="sm" onClick={async () => (await okayed.approve(card.id)) && onApplied()}><UserRoundKeyIcon />Add rule</Button>
         </div>
       )}
       {card && card.kind !== "policy" && <p className="text-muted-foreground text-sm">{card.sentence}</p>}
@@ -100,7 +106,7 @@ function DescribeIt({ onApplied }: { onApplied: () => void }) {
 const LIMIT_PRESETS = (now: number): [string, SharedBudget][] => [
   ["Everything: 100 points this week", { id: `week-${now.toString(36)}`, risk: 100, until: now + 7 * 86400, note: "everything, this week" }],
   ["Merges: 10 a day", { id: `merges-${now.toString(36)}`, scope: { act: "github.pr.merge" }, uses: 10, until: now + 86400, note: "merges today" }],
-  ["The assistant: 50 points this week, counting what I allow", { id: `assistant-${now.toString(36)}`, scope: { agent: "agent:assistant" }, risk: 50, counts: "all", until: now + 7 * 86400, note: "the assistant this week" }],
+  ["The assistant: 50 points this week", { id: `assistant-${now.toString(36)}`, scope: { agent: "agent:assistant" }, risk: 50, counts: "all", until: now + 7 * 86400, note: "the assistant this week" }],
 ];
 
 /** Limits are shared budgets: a cap across every rule they cover. Points weigh each action by its risk. */
@@ -121,7 +127,7 @@ function OrganizationLimits() {
     const rules = snap!.policy.described.find((d) => d.layer === l.name)?.rules ?? [];
     const rest = l.default === "deny" ? "Anything not listed is blocked." : l.default === "abstain" ? "Everything else is up to your rules." : `Anything else: ${l.default}.`;
     return (
-      <Section key={l.name} title={`Set by ${l.name}`} description={`These come before your rules, and only ${l.name} can change them. ${rest}`}>
+      <Section key={l.name} title={`Set by ${l.name}`} description={`Only ${l.name} can change these. They come before your rules. ${rest}`}>
         <div className="divide-y rounded-2xl border bg-card">
           {rules.length === 0 && <div className="p-4 text-muted-foreground text-sm">Nothing is allowed for you here.</div>}
           {rules.map((r) => (
@@ -144,11 +150,11 @@ function LimitsSection({ budgets }: { budgets: SharedBudget[] }) {
   return (
     <Section
       title="Limits"
-      description="Optional. A limit caps how much your rules allow on their own; when it runs out, okayed asks you instead. Points weigh actions by risk: a read is 1, a comment 3, a merge or production deploy 8, a purchase 20."
+      description="A cap across all your rules. When it runs out, okayed asks you. Points weigh risk: a read is 1, a comment 3, a merge 8, a purchase 20."
       action={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm"><PlusIcon />Add limit</Button>
+            <Button variant="outline" size="sm"><PlusIcon />Add</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {LIMIT_PRESETS(snap.now).map(([label, b]) => (
@@ -158,9 +164,7 @@ function LimitsSection({ budgets }: { budgets: SharedBudget[] }) {
         </DropdownMenu>
       }
     >
-      {budgets.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-5 text-center text-muted-foreground text-sm">No limits. Rules allow things as often as they say.</div>
-      ) : (
+      {budgets.length > 0 && (
         <div className="divide-y rounded-2xl border bg-card">
           {budgets.map((b, i) => {
             const d = describeBudget(b, snap.now, snap.usage);

@@ -1,18 +1,27 @@
 import { humanDuration, labelRes, parseRes, type Beyond, type Condition, type Risk } from "@okayed/engine";
-import { ChevronRightIcon, InfoIcon, ScissorsIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ChevronRightIcon, InfoIcon, ScissorsIcon, TriangleAlertIcon } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Smooth } from "../ui/smooth";
 import { cn } from "../lib/utils";
 import { actionMeta } from "./actions";
 import { ApprovalActions, type ApprovalFlow, type ApprovalLayout } from "./approval-actions";
 import { Decided } from "./decided";
+import { Aura, Figure, type Feel, type Mood } from "./figure";
 import type { HoldStep } from "./hold-slide";
 import { MoneyCard, type MoneyState } from "./money";
 import { ActionTile, AgentAvatar, Token, agentName } from "./primitives";
 import { ALWAYS_SPANS, BLOCK_SPANS, SwipeDecide, type Span } from "./swipe-decide";
 
 export type ApprovalState = "pending" | "approving" | "approved" | "denied" | "expired";
+
+/** An action in your own words, where the engine has none for it: "push to", "feature/search", in "adrianmross/okayed". */
+export interface ApprovalWords {
+  verb: string;
+  target: string;
+  in?: string;
+}
 
 export interface ApprovalCardProps {
   agent: string;
@@ -26,7 +35,7 @@ export interface ApprovalCardProps {
   why?: string;
   cuts?: Beyond[];
   state: ApprovalState;
-  /** "ready": allow with Face ID; "setup": offer to set it up first; "unsupported": a plain okay. */
+  /** "ready": allow with a passkey; "setup": offer to set it up first; "unsupported": a plain okay. */
   passkey: "ready" | "setup" | "unsupported";
   approvedVia?: string;
   onApprove: () => void;
@@ -48,6 +57,13 @@ export interface ApprovalCardProps {
   /** The header's service and mark; from the action by default. */
   service?: string;
   serviceIcon?: ReactNode;
+  /** The question's verb and target, in your own words. */
+  words?: ApprovalWords;
+  /**
+   * Show the living rosette behind the card: for a card on show, such as a home page or a settings preview. Without it,
+   * the card says its risk in its own colours and words.
+   */
+  aura?: boolean;
   /** A payment's purpose and how it would be paid, for the money card. */
   what?: ReactNode;
   method?: string;
@@ -122,9 +138,9 @@ const what = "font-semibold text-primary";
 const where = "font-semibold underline decoration-dashed decoration-[1.5px] decoration-muted-foreground/55 underline-offset-[5px]";
 
 /** "Allow Assistant to merge PR #182 in adrianmross/okayed?": who in one tone, the verb in another, targets underlined. */
-export function ApprovalQuestion({ agent, act, res }: { agent: string; act: string; res: string[] }) {
+export function ApprovalQuestion({ agent, act, res, words, danger }: { agent: string; act: string; res: string[]; words?: ApprovalWords; danger?: boolean }) {
   const meta = actionMeta(act);
-  const targets = res.map((r, i) => {
+  const targets = words ? <> <span className={where}>{words.target}</span>{words.in && <> in <span className={where}>{words.in}</span></>}</> : res.map((r, i) => {
     const x = parseRes(r);
     const sep = i === 0 ? " " : " and ";
     if (x?.kind === "github.pr") return <span key={r}>{sep}<span className={where}>PR #{x.number}</span> in <span className={where}>{x.owner}/{x.repo}</span></span>;
@@ -134,7 +150,7 @@ export function ApprovalQuestion({ agent, act, res }: { agent: string; act: stri
   });
   return (
     <span>
-      Allow <span className={who}>{agentName(agent)}</span> to <span className={what}>{meta.verb}</span>
+      Allow <span className={who}>{agentName(agent)}</span> to <span className={danger ? "font-semibold text-deny" : what}>{words?.verb ?? meta.verb}</span>
       {targets}?
     </span>
   );
@@ -151,16 +167,36 @@ export function amountOf(res: string[]): string | null {
   }
 }
 
+/** What a high-risk action means, said plainly. */
+function warningOf(act: string, res: string[]): string {
+  const site = res.map(parseRes).find((r) => r?.kind === "site");
+  if (act === "site.deploy" && site?.kind === "site") return `This goes live to everyone who visits ${site.host}.`;
+  return "Be sure. This may be hard to undo.";
+}
+
+/** The mood a request's card starts in, and the one its answer leaves it in. */
+export function moodOf(state: ApprovalState, risk: Risk, always?: boolean): Mood {
+  if (state === "approved") return always ? "always" : "allowed";
+  return state === "denied" || state === "expired" ? state : risk;
+}
+
 const MONEY: Record<ApprovalState, MoneyState> = { pending: "open", approving: "paying", approved: "paid", denied: "declined", expired: "expired" };
 
 /**
  * An approval: where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason
- * under it as their claim, the details a tap away, and one decision. Allowing with Face ID signs a passkey assertion
+ * under it as their claim, the details a tap away, and one decision. Allowing with a passkey signs a passkey assertion
  * over this exact request, and the permission carries it. A payment is a money card.
+ *
+ * High risk turns it red. Answered, a small rosette becomes the mark of the answer. With `aura`, a larger one behind the
+ * card shows the risk too and follows the swipe.
  */
 export function ApprovalCard(p: ApprovalCardProps) {
   const [more, setMore] = useState(p.detailsOpen ?? false);
+  const [always, setAlways] = useState(false);
+  const feel = useRef<Feel | null>(null);
   const meta = actionMeta(p.act);
+  const danger = p.risk === "high" || p.risk === "critical";
+  const mood = moodOf(p.state, p.risk, always);
   const flow = p.flow ?? "swipe";
   const pending = p.state === "pending" || p.state === "approving";
   const amount = flow === "swipe" ? amountOf(p.res) : null;
@@ -171,10 +207,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
         <MoneyCard
           head={<span className="flex items-center gap-2"><AgentAvatar agent={p.agent} className="size-5 text-[10px]" />{agentName(p.agent)} asks to pay</span>}
           amount={amount}
+          aura={p.aura}
           what={p.what ?? p.why ?? labelRes(p.res[0]!)}
           method={p.method}
           state={MONEY[p.state]}
-          note={p.state === "approved" ? `${p.approvedVia ?? "With Face ID"} · simulated, nothing was charged` : undefined}
+          note={p.state === "approved" ? `${p.approvedVia ?? "With a passkey"} · simulated, nothing was charged` : undefined}
           onPay={p.onApprove}
           onDecline={p.onDeny}
         />
@@ -186,12 +223,14 @@ export function ApprovalCard(p: ApprovalCardProps) {
     p.actions ??
     (flow === "swipe" ? (
       <SwipeDecide
-        title={p.state === "approving" ? "Allowing…" : p.passkey === "setup" ? "Swipe to set up Face ID" : "Swipe to allow"}
+        title={p.state === "approving" ? "Allowing…" : p.passkey === "setup" ? "Swipe to set up a passkey" : "Swipe to allow"}
         label={p.uses === 1 ? "Allow once" : "Allow"}
         busy={p.state === "approving"}
-        onAllow={p.onApprove}
+        danger={danger}
+        onFeel={(f) => { feel.current = f; }}
+        onAllow={() => { setAlways(false); p.onApprove(); }}
         back={{ word: "Deny", onBack: p.onDeny, ...(p.onBlock ? { spans: p.blockSpans ?? BLOCK_SPANS, onSpan: (s: Span) => p.onBlock!(s.seconds ?? null) } : {}) }}
-        {...(p.onAlwaysAllow ? { always: { spans: p.alwaysSpans ?? ALWAYS_SPANS, onAlways: (s: Span) => p.onAlwaysAllow!(s.seconds ?? null) } } : {})}
+        {...(p.onAlwaysAllow ? { always: { spans: p.alwaysSpans ?? ALWAYS_SPANS, onAlways: (s: Span) => { setAlways(true); p.onAlwaysAllow!(s.seconds ?? null); } } } : {})}
       />
     ) : (
       <ApprovalActions
@@ -210,11 +249,23 @@ export function ApprovalCard(p: ApprovalCardProps) {
     ));
 
   return (
-    <div className={cn("relative w-full max-w-md animate-rise rounded-[26px] border bg-card p-5 shadow-sm", !pending && "shadow-none", p.className)}>
+    <Aura on={!!p.aura} mood={mood} feel={feel} busy={p.state === "approving"} className={cn("max-w-md", p.className)}>
+    <div
+      className={cn(
+        "relative w-full animate-rise rounded-[26px] border bg-card p-5 shadow-sheet transition-[box-shadow,border-color] duration-500",
+        pending && danger && "border-deny/35 shadow-danger",
+        !pending && "shadow-none",
+      )}
+    >
       <div className="flex items-center gap-3">
         {p.serviceIcon ?? <ActionTile act={p.act} size="md" className="size-11 rounded-[13px]" />}
         <span className="min-w-0 flex-1 truncate font-semibold text-[17px]">{p.service ?? meta.service}</span>
-        {(p.risk === "high" || p.risk === "critical") && <span className="font-medium text-deny text-sm">{p.risk === "critical" ? "Critical" : "High risk"}</span>}
+        {danger && (
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold text-[13px] transition-colors duration-500", pending ? "bg-danger text-white" : "bg-muted text-muted-foreground")}>
+            <TriangleAlertIcon className="size-3.5" strokeWidth={2.4} />
+            {p.risk === "critical" ? "Critical" : "High risk"}
+          </span>
+        )}
         <Popover>
           <PopoverTrigger className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label="About this request">
             <InfoIcon className="size-5" />
@@ -223,7 +274,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             <div>
               <div className="font-medium">Your answer</div>
               <p className="text-muted-foreground">
-                {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Face ID signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}, for {humanDuration(p.ttl)}.
+                {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Your passkey signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}, for {humanDuration(p.ttl)}.
               </p>
             </div>
             {p.onAlwaysAllow && flow === "swipe" && (
@@ -236,9 +287,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
         </Popover>
       </div>
 
+      <Smooth>
       <div className="mt-4 font-semibold text-[22px] leading-snug tracking-tight">
-        <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} />
+        <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} words={p.words} danger={danger && pending} />
       </div>
+      {danger && pending && <p className="mt-2 font-medium text-[15px] text-deny">{warningOf(p.act, p.res)}</p>}
       {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
 
       {pending && (
@@ -252,7 +305,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             {p.cuts && <Cuts cuts={p.cuts} />}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {p.onApprovePlain && p.passkey !== "unsupported" && flow === "swipe" && (
-                <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={p.onApprovePlain}>Allow without Face ID</button>
+                <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={p.onApprovePlain}>Allow without a passkey</button>
               )}
               {p.onAlwaysAllow && flow === "swipe" && (
                 <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => p.onAlwaysAllow!()}>Make a rule…</button>
@@ -266,11 +319,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
         {pending ? (
           decision
         ) : (
-          <Decided ok={p.state === "approved"}>
+          <Decided ok={p.state === "approved"} mark={<Figure mood={mood} from={p.risk} lines={9} className="-my-1 -ml-1 size-11 shrink-0" />}>
             {p.state === "approved" ? (
               <span>
                 <span className="font-semibold">Allowed</span>
-                <span className="text-muted-foreground"> · {p.approvedVia ?? "with Face ID"}, {p.uses === 1 ? "once" : `${p.uses} uses`}</span>
+                <span className="text-muted-foreground"> · {p.approvedVia ?? "with a passkey"}, {p.uses === 1 ? "once" : `${p.uses} uses`}</span>
               </span>
             ) : p.state === "denied" ? (
               <span className="text-muted-foreground">Denied. Nothing was done.</span>
@@ -280,6 +333,8 @@ export function ApprovalCard(p: ApprovalCardProps) {
           </Decided>
         )}
       </div>
+      </Smooth>
     </div>
+    </Aura>
   );
 }

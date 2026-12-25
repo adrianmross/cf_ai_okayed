@@ -9,6 +9,9 @@ export interface Session {
 /** The Worker serves this app, so the API is on the same origin; in development it's wrangler's port. */
 export const DEFAULT_API = (import.meta.env.VITE_API_BASE as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:8787" : location.origin);
 
+/** Set when starting needs a check that a person is there. */
+export const TURNSTILE = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+
 const KEY = "okayed.session.v0";
 
 export function loadSession(): Session | null {

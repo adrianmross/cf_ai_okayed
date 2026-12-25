@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon, CreditCardIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { DoneMark } from "./decided";
+import { Aura, Figure, type Feel } from "./figure";
 import { SwipeDecide } from "./swipe-decide";
 
 export type MoneyState = "open" | "paying" | "paid" | "declined" | "expired";
@@ -13,7 +13,7 @@ export interface MoneyCardProps {
   amount: string;
   /** What it's for: "example.org, for a year". */
   what: ReactNode;
-  /** How it would be paid: "Demo card ···· 4242". */
+  /** How it would be paid: "Demo card •••• 4242". */
   method?: string;
   /** Change how it's paid. */
   onMethod?: () => void;
@@ -22,22 +22,31 @@ export interface MoneyCardProps {
   note?: string;
   onPay?: () => void;
   onDecline?: () => void;
+  /** Show the living rosette behind the card. */
+  aura?: boolean;
   className?: string;
 }
+
+const WHITE: [number, number, number] = [255, 255, 255];
+/** Its figure is the card's own green, brighter. */
+const GREEN: [number, number, number] = [58, 134, 92];
 
 /**
  * Money, after a wallet card: who asks and for what, the amount big, how it would be paid, then "Swipe to pay" with
  * Not now at the end of the row. Decided, it folds to a small receipt, which a tap opens again. A light sweeps across
  * it once as it arrives. Its face is a deep green in both themes, as a card in a wallet is.
  */
-export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, className }: MoneyCardProps) {
+export function MoneyCard({ head, amount, what, method, onMethod, state, note, onPay, onDecline, aura, className }: MoneyCardProps) {
   const [unfold, setUnfold] = useState(false);
+  const feel = useRef<Feel | null>(null);
   const decided = state === "paid" || state === "declined" || state === "expired";
-  const face = "relative w-full max-w-sm overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-md";
+  const face = "relative w-full overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#21452F,#0E1D14)] text-white shadow-sheet";
+  const mood = state === "paid" ? "allowed" : state === "declined" ? "denied" : state === "expired" ? "expired" : "critical";
+  const around = (card: ReactNode) => <Aura on={!!aura} mood={mood} feel={feel} busy={state === "paying"} ink={GREEN} className={cn("max-w-sm", className)}>{card}</Aura>;
   if (decided && !unfold) {
-    return (
-      <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}>
-        <DoneMark ok={state === "paid"} className="bg-white text-[#21452F]" />
+    return around(
+      <button type="button" onClick={() => setUnfold(true)} className={cn(face, "flex items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>
+        <Figure mood={mood} from="critical" ink={WHITE} lines={9} className="-my-1 size-10 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{state === "paid" ? "Approved" : state === "declined" ? "Declined" : "Expired"} {amount}</span>
           <span className="block truncate text-sm text-white/70">{note ?? what}</span>
@@ -46,8 +55,8 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
       </button>
     );
   }
-  return (
-    <div className={cn(face, "motion-safe:animate-rise", className)}>
+  return around(
+    <div className={cn(face, "motion-safe:animate-rise")}>
       <span aria-hidden="true" className="okayed-sheen pointer-events-none absolute -inset-y-10 w-16 rotate-[18deg] bg-white/13" />
       <div className="relative flex flex-col gap-2 p-5">
         <div className="flex items-center gap-2 text-sm text-white/72">
@@ -76,7 +85,7 @@ export function MoneyCard({ head, amount, what, method, onMethod, state, note, o
         )}
         <div className="pt-1">
           {state === "open" || state === "paying" ? (
-            <SwipeDecide light title={state === "paying" ? "Paying…" : "Swipe to pay"} label={`Pay ${amount}`} disabled={state === "paying"} onAllow={onPay} back={onDecline && { word: "Not now", onBack: onDecline }} />
+            <SwipeDecide light title={state === "paying" ? "Paying…" : "Swipe to pay"} label={`Pay ${amount}`} disabled={state === "paying"} onFeel={(f) => { feel.current = f; }} onAllow={onPay} back={onDecline && { word: "Not now", onBack: onDecline }} />
           ) : (
             <div className="font-semibold">{state === "paid" ? (note ?? "Approved") : state === "declined" ? "Declined" : "Expired"}</div>
           )}

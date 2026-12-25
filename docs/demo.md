@@ -6,7 +6,7 @@ The permissions are real, and every tool call goes through okayed.
 If your rules allow a call, it runs with a one-time permission and shows as one line with a receipt. If they block it,
 the assistant says so. Otherwise you get a card with the question, the agent's reason and a Details link.
 
-| Swipe to allow, with Face ID | Hold Always, pick how long, swipe |
+| Swipe to allow, with a passkey | Hold Always, pick how long, swipe |
 |---|---|
 | ![An approval card for a deploy](img/demo-approval.png) | ![Always held, showing 1d, 30d and ∞](img/demo-hold.png) |
 
