@@ -65,7 +65,8 @@ const NEGATORS = /\b(?:not|never|no|don't|dont|do not|doesn't|without|nor|except
 const ENVS: [string, RegExp][] = [
   ["production", /\b(?:production|prod|live)\b/g],
   ["staging", /\b(?:staging|stage)\b/g],
-  ["preview", /\b(?:preview|dev|development)\b/g],
+  // The "dev" in "buzz.dev" is part of an address, not a place to deploy to.
+  ["preview", /(?<!\w\.)\b(?:preview|dev|development)\b/g],
 ];
 
 const NUMBERS: Record<string, number> = {

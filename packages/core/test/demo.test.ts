@@ -3,6 +3,7 @@ import { stepCountIs, streamText, type ModelMessage } from "ai";
 import {
   DEMO_AGENT,
   DEMO_SYSTEM,
+  DEMO_TARGETS,
   HeuristicDrafter,
   InlineLifecycle,
   KeySigner,
@@ -166,6 +167,32 @@ describe("the scripted assistant's follow-up questions", () => {
     expect(converse("merge a pull request", "#9 in matrix")).toEqual({ repo: "adrianmross/matrix", number: 9 });
     expect(converse("comment saying ship tests", "#7")).toMatchObject({ number: 7 });
     expect(converse("deploy buzz", "staging")).toEqual({ site: "buzz.dev", environment: "staging" });
+  });
+
+  // Sites come from the demo's own list, so these hold whatever the sites are called.
+  const [one, two] = DEMO_TARGETS.sites.map((s) => s.host) as [string, string];
+  const which = `Which site should I deploy: ${one} or ${two}?`;
+
+  it.each(["Deploy okayed to prod", "deploy the site to production", "deploy", `deploy ${one} and ${two} to production`])("asks which site %j means", (said) => {
+    expect(converse(said)).toBe(which);
+  });
+
+  it("keeps the environment while it asks for the site", () => {
+    expect(converse("Deploy okayed to prod", two)).toEqual({ site: two, environment: "production" });
+    expect(converse("Deploy okayed to prod", `${two} on staging`)).toEqual({ site: two, environment: "staging" });
+    expect(converse("Deploy okayed to prod", "okayed")).toBe(which);
+    expect(converse("deploy okayed", two, "staging")).toEqual({ site: two, environment: "staging" });
+  });
+
+  it("never swaps in a known site for the address that was written", () => {
+    expect(converse(`deploy shop.${two} to staging`)).toEqual({ site: `shop.${two}`, environment: "staging" });
+    expect(converse(`deploy my${one} to staging`)).toEqual({ site: `my${one}`, environment: "staging" });
+  });
+
+  it("doesn't give another target's environment to the site it asked about", () => {
+    expect(converse(`deploy ${two}`, "deploy okayed to staging")).toBe(which);
+    expect(converse(`deploy ${two}`, "deploy it to staging")).toEqual({ site: two, environment: "staging" });
+    expect(converse(`deploy ${two}`, `${one}, staging`)).toEqual({ site: one, environment: "staging" });
   });
 
   it("doesn't take other numbers for an answer, and asks again", () => {

@@ -1,5 +1,5 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { CATALOG, extractAnchors, humanDuration, labelRes, type Targets } from "@okayed/engine";
+import { CATALOG, extractAnchors, humanDuration, labelRes, type Anchors, type Targets } from "@okayed/engine";
 import { sha256Hex, type Grant, type NostrEvent } from "@okayed/grant";
 import { tool, type ToolApprovalConfiguration, type ToolSet } from "ai";
 import { z } from "zod";
@@ -162,11 +162,14 @@ export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolA
   return { tools, toolApproval };
 }
 
+const siteList = (word: "and" | "or") => new Intl.ListFormat("en", { type: word === "and" ? "conjunction" : "disjunction" }).format(DEMO_TARGETS.sites.map((s) => s.host));
+
 export const DEMO_SYSTEM = `You are a helpful engineering assistant in a demo of okayed, a service that turns a person's okay into an exact, signed, expiring permission.
 You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with Face ID), or block it. All actions are simulated.
 Rules:
 - When the person asks you to do one of those things, use the tool. Repos default to owner adrianmross.
 - When something you need is missing or vague (which repo, which pull request, which site), ask for it in one short question instead of guessing.
+- The sites you know are ${siteList("and")}. When the person asks to deploy anything else and doesn't give its full address, ask which site they mean. Never deploy a different site from the one they named.
 - Greetings, small talk and questions about you or okayed get a friendly one-sentence answer in words, with no tool. Say hello back and ask what they'd like to do; never act on a greeting. If asked how you were built: Llama 3.3 on Cloudflare Workers AI, running as a Cloudflare Agent, with okayed checking each tool call.
 - For something you have no tool for, say so and name what you can do instead.
 - Never claim something happened unless the tool result says done: true. If a tool was refused, failed or wasn't approved, say so plainly, with the reason if you have one, and don't retry.
@@ -186,7 +189,7 @@ function textOf(m: LanguageModelV4Prompt[number] | undefined): string {
 type Draft =
   | { tool: "merge_pull_request"; repo: string; number?: number }
   | { tool: "comment_on_pull_request"; repo: string; number?: number; comment: string }
-  | { tool: "deploy_site"; site: string; environment?: string }
+  | { tool: "deploy_site"; site?: string; environment?: string }
   | { tool: "buy"; item?: string; amount_usd?: number };
 
 type Step = { text: string; open?: Draft } | { tool: string; input: Record<string, unknown> };
@@ -219,16 +222,28 @@ function itemIn(said: string): string | undefined {
   return m ? itemName(m[1]!) : undefined;
 }
 
+/**
+ * The one site a message names, if it names exactly one. "shop.buzz.dev" also reads as "buzz.dev", so the longer
+ * address wins. Two sites, or none that's known, is for the person to settle.
+ */
+function siteIn(a: Anchors): string | undefined {
+  const sites = a.sites.filter((s) => !a.sites.some((other) => other !== s && other.endsWith(s)));
+  return sites.length === 1 ? sites[0] : undefined;
+}
+
 /** Runs a draft that has everything, or asks for the first thing it misses. */
 function stepFor(d: Draft): Step {
   const { tool, ...input } = d;
   if (d.tool === "merge_pull_request" && !d.number) return { text: `Which pull request in ${d.repo} should I merge?`, open: d };
   if (d.tool === "comment_on_pull_request" && !d.number) return { text: "Which pull request should I comment on?", open: d };
+  if (d.tool === "deploy_site" && !d.site) return { text: `Which site should I deploy: ${siteList("or")}?`, open: d };
   if (d.tool === "deploy_site" && !d.environment) return { text: `Deploy ${d.site} to production, staging or preview?`, open: d };
   if (d.tool === "buy" && !d.item) return { text: "What should I buy?", open: d };
   if (d.tool === "buy" && !d.amount_usd) return { text: "How much may I spend?", open: d };
   return { tool, input };
 }
+
+const DEPLOY_IT = /\b(?:deploy|ship|publish|release|push)\s+(?:(?:it|that|this|the site)\s+)?(?:live|to|on|in)\b/i;
 
 /** Fills what `open` misses from a reply like "$10", "#182" or "staging". Null when the reply doesn't answer it. */
 function answer(open: Draft, said: string): Draft | null {
@@ -249,8 +264,13 @@ function answer(open: Draft, said: string): Draft | null {
   }
   if (POLICY_WORDS.test(said)) return null;
   if (open.tool === "deploy_site") {
-    const environment = a.envs[0];
-    return environment ? { ...open, environment } : null;
+    const site = siteIn(a);
+    // "Deploy okayed to staging" is about something else, so it can't settle where this site goes. "Deploy it to staging" can.
+    const another = a.sites.length > 0 || a.repos.length > 0 || (a.acts.length > 0 && !DEPLOY_IT.test(said));
+    if (!site && open.site && another) return null;
+    const environment = a.envs[0] ?? open.environment;
+    if (!site && !a.envs.length) return null;
+    return { ...open, ...(site ? { site } : {}), ...(environment ? { environment } : {}) };
   }
   // A bare number counts only when it's the whole reply: "in 5 minutes" is not PR #5.
   const number = a.prNumbers[0] ?? Number(/^\s*(?:(?:number|it's|the)\s+)*(\d{1,9})(?:\s+(?:in|on|from)\s+\S+)?(?:\s+please)?[\s.!]*$/i.exec(said)?.[1]);
@@ -311,9 +331,9 @@ function read(said: string, open?: Draft): Step {
     return stepFor({ tool: "comment_on_pull_request", repo, comment, ...(number ? { number } : {}) });
   }
   if (a.acts.includes("site.deploy")) {
-    const site = a.sites[0] ?? "openmeadow.org";
+    const site = siteIn(a);
     const env = a.envs[0];
-    return stepFor({ tool: "deploy_site", site, ...(env ? { environment: env } : {}) });
+    return stepFor({ tool: "deploy_site", ...(site ? { site } : {}), ...(env ? { environment: env } : {}) });
   }
   if (a.acts.includes("spend.money")) {
     const item = itemIn(said);
