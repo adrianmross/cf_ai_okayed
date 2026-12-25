@@ -145,6 +145,7 @@ packages/interop     other permission systems: an organization's policy by group
 packages/design      okayed's design system: tokens, the latest shadcn components, AI Elements for chat, and
                      okayed's approval card, receipts, rule tiles and Shortcuts-style editor, also served as a
                      shadcn registry (docs/design-system.md)
+packages/approver    for approver apps: read the inbox, check each request, sign the answer (docs/approver-standard.md)
 packages/client      a dependency-free client for agents: ask, wait, merge
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
@@ -152,9 +153,11 @@ apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedCh
 apps/web             the demo (Chat, Rules, Activity, Settings), React on @okayed/design, and /r/ (the registry)
 apps/playground      at /playground: ask your rules, build one, see every component configuration, and watch words
                      narrow into a grant; the engine in the browser
+apps/approver        a sample approver app: pair it in Settings, then allow or deny from another screen
 apps/node            the same API on Node: SQLite, in-process timers, no build step
 apps/mcp             MCP server so any MCP agent asks okayed before acting
 docs/                design notes, grant format, design system, Cloudflare architecture, other permission
                      systems
-scripts/             smoke.mjs (API end to end), mcp-remote.mjs (OAuth and MCP), e2e-web.mjs (the demo in a browser)
+scripts/             smoke.mjs (API end to end), mcp-remote.mjs (OAuth and MCP), e2e-web.mjs (the demo in a browser),
+                     e2e-approver.mjs (the sample approver app)
 ```

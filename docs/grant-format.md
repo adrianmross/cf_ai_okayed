@@ -163,7 +163,8 @@ are `["x", sha256(JCS(binding))]`, `["card", <card id>]` and `["verdict", "allow
 3. `binding.draft` matches the grant, as for a passkey.
 
 The app reads what's waiting from the issuer's inbox with a NIP-98 signed `GET` (kind 27235, tags `u` and `method`,
-signed within the last minute). The inbox lists `{card, binding, sentence, act, res, risk, exp}` for each open card.
+signed within the last minute). For each open card, the inbox gives the binding and the whole draft it hashes, so the app can check what it signs.
+[approver-standard.md](approver-standard.md) has the messages and what an app must check.
 
 ## Other objects
 

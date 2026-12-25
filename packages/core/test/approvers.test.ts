@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { checkApproval } from "@okayed/approver";
 import { openGrantEvent, publicKeyOf, signEvent, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
@@ -60,6 +61,26 @@ describe("approver apps: approvals pushed to another device", () => {
     expect(t.woken.map((a) => a.name)).toEqual(["Phone"]);
     expect(item).toMatchObject({ card: r.cardId, act: "github.pr.merge", res: [PR], risk: "high" });
     expect(item.sentence).toMatch(/^Lets assistant merge PR #182/);
+  });
+
+  it("sends the whole draft, which the app words the same way okayed does", async () => {
+    const { r, item } = await pending();
+    const check = checkApproval(item, NOW);
+    if (!check.ok) throw new Error(check.reason);
+    expect(check).toMatchObject({ card: r.cardId, sentence: item.sentence, why: "reviewed and green", also: [], risk: "high" });
+    expect(check.okayedSays).toBeUndefined();
+    expect(check.what.kind).toBe("grant");
+  });
+
+  it("sends new rules whole too, and adds them once the app allows it", async () => {
+    await t.svc.chat("always allow merges in adrianmross/okayed when checks pass for 2 weeks");
+    const [item] = await t.svc.inbox(signedGet(PHONE), INBOX);
+    const check = checkApproval(item, NOW);
+    if (!check.ok) throw new Error(check.reason);
+    expect(check.what.kind).toBe("rules");
+    expect(check.okayedSays).toBeUndefined();
+    await t.svc.answer(answer(item!, "allow"));
+    expect((await t.svc.snapshot()).policy.layers.at(-1)!.rules).toHaveLength(1);
   });
 
   it("issues the grant when the app allows it, with its signed answer as the proof", async () => {

@@ -206,7 +206,8 @@ that exact draft.
 - **Pushed: a paired app on another device.** The person pairs the app's BIP-340 public key. When a card waits,
   okayed keeps it in the person's inbox, bound to a fresh nonce, and may wake the app through the `Notifier` port
   (the wake carries nothing). The app reads its inbox with a NIP-98 signed request, shows the card, and answers with
-  an approval event (kind 4845) signed by its own key. okayed checks the signature, that the key is paired, and that
+  an approval event (kind 4845) signed by its own key ([the standard](approver-standard.md)). The inbox carries the whole draft, so the app
+  can check that what it shows is what it signs. okayed checks the signature, that the key is paired, and that
   the binding is the one it's waiting on, and that the draft hasn't changed. The transport is never trusted.
 
 `assurance` records how the person confirmed:
@@ -279,8 +280,8 @@ can be fetched as Nostr JSON, but are not pushed to relays.
   its use, which is safe for the intended flow (agent → tool) but is not proof of who the caller is.
 - Learned PR heads come from agent requests unless `GITHUB_TOKEN` is set. With the token, the Worker checks the head
   against GitHub and refuses a mismatch.
-- Paired approver apps work end to end on okayed's side, but no app ships with okayed yet. Apps are woken through
-  Queues when they give a wake URL; otherwise they poll their inbox.
+- The approver app that ships (`apps/approver`) is a sample: its key sits in browser storage and nothing asks for a
+  fingerprint before it signs. Apps are woken through Queues when they give a wake URL; otherwise they poll their inbox.
 - Some Cloudflare pieces need an account to run, so they're covered by unit tests and a dry-run deploy rather than a
   live run here: Access (JWT checks against a generated key), real deploys (against a stand-in Cloudflare API),
   AI Gateway, Whisper and Turnstile.

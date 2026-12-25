@@ -12,6 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@okayed/approver": "workspace:*",
     "@okayed/engine": "workspace:*",
     "@okayed/grant": "workspace:*",
     "@ai-sdk/provider": "^4.0.0",
