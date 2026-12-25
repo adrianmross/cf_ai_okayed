@@ -1,5 +1,5 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { CATALOG, extractAnchors, humanDuration, labelRes, type Targets } from "@okayed/engine";
+import { CATALOG, extractAnchors, humanDuration, labelRes, type Anchors, type Targets } from "@okayed/engine";
 import { sha256Hex, type Grant, type NostrEvent } from "@okayed/grant";
 import { tool, type ToolApprovalConfiguration, type ToolSet } from "ai";
 import { z } from "zod";
@@ -162,11 +162,15 @@ export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolA
   return { tools, toolApproval };
 }
 
+const siteList = (word: "and" | "or") => new Intl.ListFormat("en", { type: word === "and" ? "conjunction" : "disjunction" }).format(DEMO_TARGETS.sites.map((s) => s.host));
+const repoList = () => new Intl.ListFormat("en", { type: "disjunction" }).format(DEMO_TARGETS.repos);
+
 export const DEMO_SYSTEM = `You are a helpful engineering assistant in a demo of okayed, a service that turns a person's okay into an exact, signed, expiring permission.
 You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with Face ID), or block it. All actions are simulated.
 Rules:
 - When the person asks you to do one of those things, use the tool. Repos default to owner adrianmross.
 - When something you need is missing or vague (which repo, which pull request, which site), ask for it in one short question instead of guessing.
+- The sites you know are ${siteList("and")}. When the person asks to deploy anything else and doesn't give its full address, ask which site they mean. Never use a different site or repo from the one they named.
 - Greetings, small talk and questions about you or okayed get a friendly one-sentence answer in words, with no tool. Say hello back and ask what they'd like to do; never act on a greeting. If asked how you were built: Llama 3.3 on Cloudflare Workers AI, running as a Cloudflare Agent, with okayed checking each tool call.
 - For something you have no tool for, say so and name what you can do instead.
 - Never claim something happened unless the tool result says done: true. If a tool was refused, failed or wasn't approved, say so plainly, with the reason if you have one, and don't retry.
@@ -184,9 +188,10 @@ function textOf(m: LanguageModelV4Prompt[number] | undefined): string {
 
 /** An ask that may still miss something. `question` is what the assistant says to get it. */
 type Draft =
-  | { tool: "merge_pull_request"; repo: string; number?: number }
-  | { tool: "comment_on_pull_request"; repo: string; number?: number; comment: string }
-  | { tool: "deploy_site"; site: string; environment?: string }
+  | { tool: "read_repository"; repo?: string }
+  | { tool: "merge_pull_request"; repo?: string; number?: number }
+  | { tool: "comment_on_pull_request"; repo?: string; number?: number; comment: string }
+  | { tool: "deploy_site"; site?: string; environment?: string }
   | { tool: "buy"; item?: string; amount_usd?: number };
 
 type Step = { text: string; open?: Draft } | { tool: string; input: Record<string, unknown> };
@@ -219,16 +224,60 @@ function itemIn(said: string): string | undefined {
   return m ? itemName(m[1]!) : undefined;
 }
 
+/**
+ * The one site a message names, if it names exactly one. "shop.buzz.dev" also reads as "buzz.dev", so the longer
+ * address wins. Two sites, or none that's known, is for the person to settle.
+ */
+function siteIn(a: Anchors): string | undefined {
+  const sites = a.sites.filter((s) => !a.sites.some((other) => other !== s && other.endsWith(s)));
+  return sites.length === 1 ? sites[0] : undefined;
+}
+
+// Words that can stand where a repo's name would, but aren't one: "in a minute", "on friday", "the open pull request".
+const NOT_A_REPO = new Set(
+  ("a an the my our your this that it its these those any all every some new open next last latest first oldest newest and or if when once then please now today tomorrow tonight " +
+    "minute minutes hour hours day days week weeks moment time bit monday tuesday wednesday thursday friday saturday sunday " +
+    "pr prs pull request requests issue issues number repo repos repository repositories github code file files readme branch main it's is are me us in on from of into to at for with as by " +
+    "merge merging comment commenting read reading view look go ahead behalf green production staging preview").split(" "),
+);
+const REPO_SPOTS = [
+  // "in widgets", "from the widgets repo"
+  /\b(?:in|on|from|of|into)\s+(?:(?:the|my|our)\s+)?([a-z][\w.-]*)/g,
+  // "widgets#5", "merge widgets 5", "the widgets pull request"
+  /(?<![\w/.-])([a-z][\w.-]*)(?:\s*#\d|\s+(?:prs?|pull requests?|repo|repository)\b)/g,
+  /\bmerg(?:e|ing)\s+([a-z][\w.-]*)\s+\d/g,
+  // "read widgets", "look at my widgets"
+  /\b(?:read|view|look at|browse|inspect|clone|fetch)\s+(?:(?:the|my|our)\s+)?([a-z][\w.-]*)/g,
+];
+
+/** The repo a message names: "unknown" when it names one the demo doesn't have, or several; undefined when it names none. */
+function repoIn(said: string): string | undefined {
+  const { repos } = extractAnchors(said, DEMO_TARGETS);
+  if (repos.length) return repos.length === 1 ? repos[0] : "unknown";
+  const words = said.toLowerCase();
+  const named = REPO_SPOTS.some((re) => [...words.matchAll(re)].some((m) => !NOT_A_REPO.has(m[1]!.replace(/[.-]+$/, ""))));
+  return named ? "unknown" : undefined;
+}
+
+/** The words before a comment's own text, so what the comment says isn't read as the ask. */
+const COMMENT_TEXT = /(?:\bsaying|\bthat says|:)\s*["“]?([^"”]+)["”]?$/i;
+const askPart = (said: string) => said.replace(COMMENT_TEXT, " ");
+
 /** Runs a draft that has everything, or asks for the first thing it misses. */
 function stepFor(d: Draft): Step {
   const { tool, ...input } = d;
+  if (d.tool === "read_repository" && !d.repo) return { text: `Which repo should I read: ${repoList()}?`, open: d };
+  if ((d.tool === "merge_pull_request" || d.tool === "comment_on_pull_request") && !d.repo) return { text: `Which repo is the pull request in: ${repoList()}?`, open: d };
   if (d.tool === "merge_pull_request" && !d.number) return { text: `Which pull request in ${d.repo} should I merge?`, open: d };
   if (d.tool === "comment_on_pull_request" && !d.number) return { text: "Which pull request should I comment on?", open: d };
+  if (d.tool === "deploy_site" && !d.site) return { text: `Which site should I deploy: ${siteList("or")}?`, open: d };
   if (d.tool === "deploy_site" && !d.environment) return { text: `Deploy ${d.site} to production, staging or preview?`, open: d };
   if (d.tool === "buy" && !d.item) return { text: "What should I buy?", open: d };
   if (d.tool === "buy" && !d.amount_usd) return { text: "How much may I spend?", open: d };
   return { tool, input };
 }
+
+const DEPLOY_IT = /\b(?:deploy|ship|publish|release|push)\s+(?:(?:it|that|this|the site)\s+)?(?:live|to|on|in)\b/i;
 
 /** Fills what `open` misses from a reply like "$10", "#182" or "staging". Null when the reply doesn't answer it. */
 function answer(open: Draft, said: string): Draft | null {
@@ -249,12 +298,22 @@ function answer(open: Draft, said: string): Draft | null {
   }
   if (POLICY_WORDS.test(said)) return null;
   if (open.tool === "deploy_site") {
-    const environment = a.envs[0];
-    return environment ? { ...open, environment } : null;
+    const site = siteIn(a);
+    // "Deploy okayed to staging" is about something else, so it can't settle where this site goes. "Deploy it to staging" can.
+    const another = a.sites.length > 0 || a.repos.length > 0 || (a.acts.length > 0 && !DEPLOY_IT.test(said));
+    if (!site && open.site && another) return null;
+    const environment = a.envs[0] ?? open.environment;
+    if (!site && !a.envs.length) return null;
+    return { ...open, ...(site ? { site } : {}), ...(environment ? { environment } : {}) };
   }
   // A bare number counts only when it's the whole reply: "in 5 minutes" is not PR #5.
   const number = a.prNumbers[0] ?? Number(/^\s*(?:(?:number|it's|the)\s+)*(\d{1,9})(?:\s+(?:in|on|from)\s+\S+)?(?:\s+please)?[\s.!]*$/i.exec(said)?.[1]);
-  return number > 0 ? { ...open, number, repo: a.repos[0] ?? open.repo } : null;
+  const named = repoIn(askPart(said));
+  if (open.tool === "read_repository") return named && named !== "unknown" ? { ...open, repo: named } : null;
+  if (!(number > 0) && (!named || named === "unknown")) return null;
+  const { repo: before, ...rest } = open;
+  const repo = named === "unknown" ? undefined : (named ?? before);
+  return { ...rest, ...(repo ? { repo } : {}), ...(number > 0 ? { number } : {}) };
 }
 
 /** Reads the person's messages in order, so a reply to the assistant's question completes the ask it was about. */
@@ -302,25 +361,27 @@ function read(said: string, open?: Draft): Step {
   }
   if (POLICY_WORDS.test(said)) return { tool: "propose_policy", input: { sentence: said } };
   const a = extractAnchors(said, DEMO_TARGETS);
-  const repo = a.repos[0] ?? "adrianmross/okayed";
+  // With no repo named, the demo means its own. One it doesn't know is never swapped for that.
+  const named = repoIn(askPart(said)) ?? "adrianmross/okayed";
+  const repo = named === "unknown" ? {} : { repo: named };
   const number = a.prNumbers[0];
   if (a.negatedActs.length && !a.acts.length) return { text: "Got it, I won't." };
-  if (a.acts.includes("github.pr.merge")) return stepFor({ tool: "merge_pull_request", repo, ...(number ? { number } : {}) });
+  if (a.acts.includes("github.pr.merge")) return stepFor({ tool: "merge_pull_request", ...repo, ...(number ? { number } : {}) });
   if (a.acts.includes("github.pr.comment")) {
-    const comment = /(?:saying|that says|:)\s*["“]?([^"”]+)["”]?$/i.exec(said)?.[1] ?? "Looks good to me.";
-    return stepFor({ tool: "comment_on_pull_request", repo, comment, ...(number ? { number } : {}) });
+    const comment = COMMENT_TEXT.exec(said)?.[1] ?? "Looks good to me.";
+    return stepFor({ tool: "comment_on_pull_request", ...repo, comment, ...(number ? { number } : {}) });
   }
   if (a.acts.includes("site.deploy")) {
-    const site = a.sites[0] ?? "openmeadow.org";
+    const site = siteIn(a);
     const env = a.envs[0];
-    return stepFor({ tool: "deploy_site", site, ...(env ? { environment: env } : {}) });
+    return stepFor({ tool: "deploy_site", ...(site ? { site } : {}), ...(env ? { environment: env } : {}) });
   }
   if (a.acts.includes("spend.money")) {
     const item = itemIn(said);
     const amount_usd = amountIn(said);
     return stepFor({ tool: "buy", ...(item ? { item } : {}), ...(amount_usd ? { amount_usd } : {}) });
   }
-  if (a.acts.includes("github.read")) return { tool: "read_repository", input: { repo } };
+  if (a.acts.includes("github.read")) return stepFor({ tool: "read_repository", ...repo });
   if (HELLO.test(said)) {
     return { text: "Hi! Ask me to merge a pull request, deploy a site, comment, or buy something. Your rules decide whether each one is allowed, asks you, or is blocked." };
   }
