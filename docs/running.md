@@ -96,6 +96,8 @@ const a = await okayed.ask("github.pr.merge", [prResource("adrianmross", "okayed
 if (a.status === "granted") await okayed.merge(a.event!, { owner: "adrianmross", repo: "okayed", number: 182, sha });
 ```
 
+To have your own API accept okayed permissions, use `packages/verify`: [verify.md](verify.md).
+
 ## Deploy (Cloudflare)
 
 Everything runs on the free plan. One command builds the site, creates the queue and deploys the Worker; KV is created
@@ -145,7 +147,8 @@ packages/interop     other permission systems: an organization's policy by group
 packages/design      okayed's design system: tokens, the latest shadcn components, AI Elements for chat, and
                      okayed's approval card, receipts, rule tiles and Shortcuts-style editor, also served as a
                      shadcn registry (docs/design-system.md)
-packages/client      a dependency-free client for agents: ask, wait, merge
+packages/client      a small client for agents: ask, wait, merge, and sign requests to other APIs (/signed)
+packages/verify      for APIs: check that a request comes with a permission for what it's about to do
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
                      the API and the site

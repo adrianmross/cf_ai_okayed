@@ -22,7 +22,7 @@ import type { Card } from "./records.ts";
 /** Building cards: pure functions from engine results to what the person is shown. */
 
 export function draftOf(g: Grant): GrantDraft {
-  return { aud: g.aud, act: g.act, res: g.res, when: g.when, nbf: g.nbf, exp: g.exp, uses: g.uses, risk: g.risk, from: g.from };
+  return { aud: g.aud, act: g.act, res: g.res, when: g.when, nbf: g.nbf, exp: g.exp, uses: g.uses, risk: g.risk, from: g.from, ...(g.key ? { key: g.key } : {}) };
 }
 
 export function decisionView(d: Pick<Decision, "verdict" | "reason" | "layers">): NonNullable<Card["decision"]> {

@@ -91,6 +91,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     const input: Parameters<OkayedService["verify"]>[0] = { aud: b.aud, act: b.act, res: b.res, consume: b.consume === true };
     if (b.event !== undefined) input.event = b.event;
     if (typeof b.grantId === "string") input.grantId = b.grantId;
+    if (b.proof !== undefined) input.proof = b.proof;
     if (b.facts && typeof b.facts === "object") input.facts = b.facts as never;
     return changed(svc.verify(input));
   }
@@ -114,6 +115,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
       await h.changed?.();
       return ok(out, 202);
     }
+    if (r === "PUT /key") return changed(svc.setAgentKey(agent, b.key));
     const rq = /^GET \/requests\/(r_[0-9a-f]+)$/.exec(r);
     if (rq) {
       const wait = Math.min(Math.max(Number(url.searchParams.get("wait")) || 0, 0), 20);
@@ -166,6 +168,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   const decoded = decodeURIComponent(r);
   if ((x = /^DELETE \/agents\/(agent:[a-z0-9-]+)$/.exec(decoded))) return changed(svc.removeAgent(x[1]!));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/groups$/.exec(decoded))) return changed(svc.setAgentGroups(x[1]!, b.groups));
+  if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/key$/.exec(decoded))) return changed(svc.setAgentKey(x[1]!, b.key, true));
   if ((x = /^POST \/rules\/(.+)\/topup$/.exec(decoded))) return changed(svc.topUp(x[1]!));
   if ((x = /^DELETE \/rules\/(.+)$/.exec(decoded))) return changed(svc.removeRule(x[1]!));
   const extra = await h.extra?.(r, { req, caller, body: b, url });

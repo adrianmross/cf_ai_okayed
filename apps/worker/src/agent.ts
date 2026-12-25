@@ -318,7 +318,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
 
   /** Spends the grant for a simulated action. The demo's checks are always green. */
   async demoUse(event: NostrEvent, act: string, res: string) {
-    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, facts: { "checks.pass": true } });
+    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, signedIn: true, facts: { "checks.pass": true } });
     await this.broadcastSnapshot();
     return r.ok ? { ok: true as const, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false as const, reason: r.reason };
   }

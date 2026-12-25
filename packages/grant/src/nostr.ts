@@ -20,6 +20,17 @@ export interface NostrEvent extends UnsignedEvent {
 const HEX32 = /^[0-9a-f]{64}$/;
 const HEX64 = /^[0-9a-f]{128}$/;
 
+/** Whether this is a usable BIP-340 public key: 32 bytes in lowercase hex, naming a point on the curve. */
+export function isPublicKey(s: unknown): s is string {
+  if (typeof s !== "string" || !HEX32.test(s)) return false;
+  try {
+    schnorr.utils.lift_x(BigInt(`0x${s}`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** NIP-01 event id: sha256 of `[0, pubkey, created_at, kind, tags, content]`. */
 export function eventId(e: UnsignedEvent): string {
   return bytesToHex(sha256(utf8ToBytes(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content]))));

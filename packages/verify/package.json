@@ -1,0 +1,22 @@
+{
+  "name": "@okayed/verify",
+  "version": "0.1.0",
+  "description": "For APIs: check that a request comes with an okayed permission for exactly what it is about to do.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@okayed/engine": "workspace:*",
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "@okayed/client": "workspace:*",
+    "@okayed/core": "workspace:*",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}
