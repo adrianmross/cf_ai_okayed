@@ -38,7 +38,7 @@ export function RuleTile({ act, title, subtitle, effect, spent, className, ...pr
       </span>
       <span>
         <span className="block font-semibold text-[15px] leading-tight">{title}</span>
-        <span className="mt-0.5 block truncate text-[13px] text-white/80">{subtitle}</span>
+        {subtitle && <span className="mt-0.5 block truncate text-[13px] text-white/80">{subtitle}</span>}
       </span>
     </button>
   );

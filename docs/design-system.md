@@ -24,6 +24,8 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 - **High risk looks like it.** The card, its swipe and its figure turn red, and a line says what will happen.
 - **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
   shows variables. A value that can't change has no chevron.
+- **Few words.** Each thing is said once. What explains it waits behind `Info` (a tap on the i beside a heading) or in a
+  row that opens (`More`), and a list with nothing in it is just its heading.
 - **Everything moves, and settles.** Things slide, open and fold to where they're going. Nothing jumps or loops for
   attention.
 
@@ -116,6 +118,14 @@ A rounded square with a gradient by family and a white icon (`lucide`). Sizes `s
 | `site.deploy` | rocket | deploy |
 | `spend.money` | credit card | spend |
 | a rule change | shield | policy |
+
+### Posture — `PostureSlider`
+
+One thick slider from Ask always, through Cautious, to Balanced, with the stop's name above it and one line below. The
+knob follows the finger and settles on the nearest stop. The fill runs from blue to violet, and at the last stop a few
+specks of light drift along it. It changes the rules when it's let go, not on the way, and
+swaps only the presets' own untouched rules: rules a person wrote or changed stay at every stop, and the line above the
+slider counts them. `posture-model.ts` is the plain logic. Give the move an Undo, as the Rules page does.
 
 ### Token — `Token`, `Choice`
 

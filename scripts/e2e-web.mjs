@@ -163,6 +163,17 @@ try {
   await page.click('button:has-text("Save")');
   await page.waitForSelector("text=Rule saved.", { timeout: 10000 });
   check(true, "a rule can be changed in the Shortcuts-style editor");
+
+  const tiles = () => page.locator("button.okayed-tile:visible").count();
+  const all = await tiles();
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await page.waitForSelector("text=/Everything asks you\\. Plus 3 of your own/", { timeout: 10000 });
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length < n, all, { timeout: 10000 });
+  check((await tiles()) === 3, "the slider moves to Ask always, and keeps the three rules that are the person's own");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length === n, all, { timeout: 10000 });
+  check(true, "and Undo brings back the rules as they were");
 } catch (e) {
   check(false, `the flow ran to the end (${e.stack.replace(/\n\s*/g, " | ").slice(0, 700)})`);
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
