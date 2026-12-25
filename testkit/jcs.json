@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "name": "keys are sorted, with no spaces",
+      "value": {
+        "b": 1,
+        "a": [
+          true,
+          null,
+          "x"
+        ],
+        "c": {}
+      },
+      "canonical": "{\"a\":[true,null,\"x\"],\"b\":1,\"c\":{}}",
+      "sha256": "811148d0745a3d93e50ece42e6d762e0a01f0c77d6a27545d9d181f5624a9747"
+    },
+    {
+      "name": "keys sort by UTF-16 code units, so an emoji comes before U+FB33",
+      "value": {
+        "דּ": 1,
+        "😀": 2,
+        "é": 3,
+        "a": 4
+      },
+      "canonical": "{\"a\":4,\"é\":3,\"😀\":2,\"דּ\":1}",
+      "sha256": "a34c82e6789f207710921c37208116ceb45412747d940aa440dca302701d3e30"
+    },
+    {
+      "name": "only what JSON must escape is escaped",
+      "value": {
+        "s": "\u0000\b\t\n\f\r\u001f\"\\/ é😀"
+      },
+      "canonical": "{\"s\":\"\\u0000\\b\\t\\n\\f\\r\\u001f\\\"\\\\/ é😀\"}",
+      "sha256": "deeee2911a3784f898c7f669ff3558b642eaa2c2f4f147f9f03d1a18e0abc571"
+    }
+  ]
+}

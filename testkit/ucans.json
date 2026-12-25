@@ -1,0 +1,54 @@
+{
+  "issuer": "did:key:zQ3shPGDBqncPy2hKP2ka3J5oM2Uj6Q9ucWr46k4ryegvm2Rk",
+  "agent": "did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+  "payload": {
+    "iss": "did:key:zQ3shPGDBqncPy2hKP2ka3J5oM2Uj6Q9ucWr46k4ryegvm2Rk",
+    "aud": "did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+    "sub": "did:key:zQ3shPGDBqncPy2hKP2ka3J5oM2Uj6Q9ucWr46k4ryegvm2Rk",
+    "cmd": "/site/deploy",
+    "pol": [
+      [
+        "==",
+        ".res",
+        "site:example.com/staging"
+      ]
+    ],
+    "nonce": "0011223344556677",
+    "nbf": 1761735600,
+    "exp": 1761735899,
+    "meta": {
+      "okayed": {
+        "grant": "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb",
+        "uses": 1,
+        "risk": "medium"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a delegation from the person to the agent",
+      "valid": true,
+      "token": "glhA59h4PfSxFLfRYWZ/LJVk1XoOhCVGR6tcEw/BG6AuOI4MzRZVgHCISc11rjhiJZKsZMigD0heFlud9gxk7YKoiqJhaEg0AewB5wEScW51Y2FuL2RsZ0AxLjAuMKljYXVkeDlkaWQ6a2V5OnpRM3NoU2NXcmF0bW9zdThSOTVnSERkUFB5cFBkeGh0NWhrSjE2SzJQdjdOV1dXNG1jY21kbC9zaXRlL2RlcGxveWNleHAaaQH022Npc3N4OWRpZDprZXk6elEzc2hQR0RCcW5jUHkyaEtQMmthM0o1b00yVWo2UTl1Y1dyNDZrNHJ5ZWd2bTJSa2NuYmYaaQHzsGNwb2yBg2I9PWQucmVzeBhzaXRlOmV4YW1wbGUuY29tL3N0YWdpbmdjc3VieDlkaWQ6a2V5OnpRM3NoUEdEQnFuY1B5MmhLUDJrYTNKNW9NMlVqNlE5dWNXcjQ2azRyeWVndm0yUmtkbWV0YaFmb2theWVko2RyaXNrZm1lZGl1bWR1c2VzAWVncmFudHhAYzQyYWVhY2U0ZGY1OGU2N2VjMDIwNzNiZGYyOTNhMzVlZTFiZTRiZTFjOTZjZGUyNmNkYWY4MTAxNjcxNWNiYmVub25jZUgAESIzRFVmdw=="
+    },
+    {
+      "name": "the target was changed",
+      "valid": false,
+      "token": "glhA59h4PfSxFLfRYWZ/LJVk1XoOhCVGR6tcEw/BG6AuOI4MzRZVgHCISc11rjhiJZKsZMigD0heFlud9gxk7YKoiqJhaEg0AewB5wEScW51Y2FuL2RsZ0AxLjAuMKljYXVkeDlkaWQ6a2V5OnpRM3NoU2NXcmF0bW9zdThSOTVnSERkUFB5cFBkeGh0NWhrSjE2SzJQdjdOV1dXNG1jY21kbC9zaXRlL2RlcGxveWNleHAaaQH022Npc3N4OWRpZDprZXk6elEzc2hQR0RCcW5jUHkyaEtQMmthM0o1b00yVWo2UTl1Y1dyNDZrNHJ5ZWd2bTJSa2NuYmYaaQHzsGNwb2yBg2I9PWQucmVzeBhzaXRlOmV4YW1wbGUuY29tL3ByZXZpZXdjc3VieDlkaWQ6a2V5OnpRM3NoUEdEQnFuY1B5MmhLUDJrYTNKNW9NMlVqNlE5dWNXcjQ2azRyeWVndm0yUmtkbWV0YaFmb2theWVko2RyaXNrZm1lZGl1bWR1c2VzAWVncmFudHhAYzQyYWVhY2U0ZGY1OGU2N2VjMDIwNzNiZGYyOTNhMzVlZTFiZTRiZTFjOTZjZGUyNmNkYWY4MTAxNjcxNWNiYmVub25jZUgAESIzRFVmdw=="
+    },
+    {
+      "name": "the command was changed",
+      "valid": false,
+      "token": "glhA59h4PfSxFLfRYWZ/LJVk1XoOhCVGR6tcEw/BG6AuOI4MzRZVgHCISc11rjhiJZKsZMigD0heFlud9gxk7YKoiqJhaEg0AewB5wEScW51Y2FuL2RsZ0AxLjAuMKljYXVkeDlkaWQ6a2V5OnpRM3NoU2NXcmF0bW9zdThSOTVnSERkUFB5cFBkeGh0NWhrSjE2SzJQdjdOV1dXNG1jY21kbC9zaXRlL2RlbGV0ZWNleHAaaQH022Npc3N4OWRpZDprZXk6elEzc2hQR0RCcW5jUHkyaEtQMmthM0o1b00yVWo2UTl1Y1dyNDZrNHJ5ZWd2bTJSa2NuYmYaaQHzsGNwb2yBg2I9PWQucmVzeBhzaXRlOmV4YW1wbGUuY29tL3N0YWdpbmdjc3VieDlkaWQ6a2V5OnpRM3NoUEdEQnFuY1B5MmhLUDJrYTNKNW9NMlVqNlE5dWNXcjQ2azRyeWVndm0yUmtkbWV0YaFmb2theWVko2RyaXNrZm1lZGl1bWR1c2VzAWVncmFudHhAYzQyYWVhY2U0ZGY1OGU2N2VjMDIwNzNiZGYyOTNhMzVlZTFiZTRiZTFjOTZjZGUyNmNkYWY4MTAxNjcxNWNiYmVub25jZUgAESIzRFVmdw=="
+    },
+    {
+      "name": "the signature has one bit changed",
+      "valid": false,
+      "token": "glhA59h4PfSxFLbRYWZ/LJVk1XoOhCVGR6tcEw/BG6AuOI4MzRZVgHCISc11rjhiJZKsZMigD0heFlud9gxk7YKoiqJhaEg0AewB5wEScW51Y2FuL2RsZ0AxLjAuMKljYXVkeDlkaWQ6a2V5OnpRM3NoU2NXcmF0bW9zdThSOTVnSERkUFB5cFBkeGh0NWhrSjE2SzJQdjdOV1dXNG1jY21kbC9zaXRlL2RlcGxveWNleHAaaQH022Npc3N4OWRpZDprZXk6elEzc2hQR0RCcW5jUHkyaEtQMmthM0o1b00yVWo2UTl1Y1dyNDZrNHJ5ZWd2bTJSa2NuYmYaaQHzsGNwb2yBg2I9PWQucmVzeBhzaXRlOmV4YW1wbGUuY29tL3N0YWdpbmdjc3VieDlkaWQ6a2V5OnpRM3NoUEdEQnFuY1B5MmhLUDJrYTNKNW9NMlVqNlE5dWNXcjQ2azRyeWVndm0yUmtkbWV0YaFmb2theWVko2RyaXNrZm1lZGl1bWR1c2VzAWVncmFudHhAYzQyYWVhY2U0ZGY1OGU2N2VjMDIwNzNiZGYyOTNhMzVlZTFiZTRiZTFjOTZjZGUyNmNkYWY4MTAxNjcxNWNiYmVub25jZUgAESIzRFVmdw=="
+    },
+    {
+      "name": "a byte was added to the end",
+      "valid": false,
+      "token": "glhA59h4PfSxFLfRYWZ/LJVk1XoOhCVGR6tcEw/BG6AuOI4MzRZVgHCISc11rjhiJZKsZMigD0heFlud9gxk7YKoiqJhaEg0AewB5wEScW51Y2FuL2RsZ0AxLjAuMKljYXVkeDlkaWQ6a2V5OnpRM3NoU2NXcmF0bW9zdThSOTVnSERkUFB5cFBkeGh0NWhrSjE2SzJQdjdOV1dXNG1jY21kbC9zaXRlL2RlcGxveWNleHAaaQH022Npc3N4OWRpZDprZXk6elEzc2hQR0RCcW5jUHkyaEtQMmthM0o1b00yVWo2UTl1Y1dyNDZrNHJ5ZWd2bTJSa2NuYmYaaQHzsGNwb2yBg2I9PWQucmVzeBhzaXRlOmV4YW1wbGUuY29tL3N0YWdpbmdjc3VieDlkaWQ6a2V5OnpRM3NoUEdEQnFuY1B5MmhLUDJrYTNKNW9NMlVqNlE5dWNXcjQ2azRyeWVndm0yUmtkbWV0YaFmb2theWVko2RyaXNrZm1lZGl1bWR1c2VzAWVncmFudHhAYzQyYWVhY2U0ZGY1OGU2N2VjMDIwNzNiZGYyOTNhMzVlZTFiZTRiZTFjOTZjZGUyNmNkYWY4MTAxNjcxNWNiYmVub25jZUgAESIzRFVmdwA="
+    }
+  ]
+}
