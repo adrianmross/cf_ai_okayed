@@ -9,7 +9,7 @@ globalThis.fetch = async (url, init) =>
   String(url).startsWith("https://api.github.com/") ? Response.json({ merged: true, sha: JSON.parse(init.body).sha }) : realFetch(url, init);
 
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${server.address().port}`)));
-const okayed = await listen(okayedServer({ secret: "11".repeat(32), db: ":memory:", env: { GITHUB_TOKEN: "fake" } }));
+const okayed = await listen(okayedServer({ secret: "11".repeat(32), db: ":memory:", limits: { signups: 1000 }, env: { GITHUB_TOKEN: "fake" } }));
 
 let verifier;
 const api = await listen(
