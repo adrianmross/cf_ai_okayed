@@ -1,10 +1,10 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
-import type { Card, RequestRecord } from "@okayed/core";
+import type { Card, RequestRecord, Snapshot } from "@okayed/core";
 import { Conversation, ConversationContent, ConversationKeepEnd, ConversationScrollButton } from "@okayed/design/ai/conversation";
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
-import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, ReceiptMore, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
@@ -332,6 +332,12 @@ function howOf(method: string | undefined): string {
   return method === "webauthn" ? "with Face ID" : method === "policy" ? "by your rules" : method === "approver" ? "on your phone" : "by you";
 }
 
+/** The rules a permission came from, in words. One removed since has no words left, so it's left out. */
+function rulesOf(ids: string[] | undefined, snap: Snapshot | null): string[] {
+  const all = snap?.policy.described.flatMap((l) => l.rules) ?? [];
+  return (ids ?? []).flatMap((id) => all.find((r) => r.id === id)?.text ?? []);
+}
+
 /**
  * One tool call, as one line: what the assistant is doing and where it stands. While it needs you, the approval card
  * sits under the line; once decided it folds into the line. The receipt opens from the line, and the raw call is in
@@ -452,7 +458,17 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
 
       {part.state === "output-available" && name === "propose_policy" && output?.card && <RuleProposal cardId={output.card} />}
 
-      {open && grant && <ChatReceipt grantId={grant.grant.id} req={req} title={output?.summary ?? meta.title(input)} act={meta.act} />}
+      {open && grant && (
+        <ReceiptMore
+          className="-mt-2 animate-rise pl-[38px]"
+          at={grant.grant.nbf}
+          grantId={grant.grant.id}
+          used={grant.used}
+          uses={grant.grant.uses}
+          status={grant.status}
+          rules={rulesOf(grant.grant.assurance.policy, okayed.snap)}
+        />
+      )}
     </div>
   );
 }
