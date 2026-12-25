@@ -21,11 +21,11 @@ export function Gateways() {
   return (
     <Section
       title="Gateways"
-      description="Something your agents go through that asks okayed before letting them act. Your rules answer, and you're asked when they say so."
+      description="Something your agents go through that asks okayed first."
       action={agents.length > 0 && <AddGateway />}
     >
       {gateways.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-5 text-center text-muted-foreground text-sm">{agents.length ? "No gateways yet." : "Connect an agent first, then add a gateway that asks for it."}</div>
+        !agents.length && <p className="text-muted-foreground text-sm">Connect an agent first.</p>
       ) : (
         <div className="space-y-2">
           {gateways.map((g) => (

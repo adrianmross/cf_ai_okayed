@@ -22,11 +22,11 @@ export function OwnChecks() {
   return (
     <Section
       title="Your checks"
-      description="A yes or no from something you run, for your rules to use: “only if On call says yes”. If it can't be reached, a rule that allows asks you instead."
+      description="A yes or no from something you run, for your rules to use."
       action={<AddCheck />}
     >
       {checks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-5 text-center text-muted-foreground text-sm">No checks of your own yet.</div>
+        null
       ) : (
         <div className="space-y-2">
           {checks.map((c) => <CheckRow key={c.id} check={c} now={now} />)}

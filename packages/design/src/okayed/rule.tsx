@@ -43,7 +43,7 @@ export function RuleTile({ act, title, subtitle, effect, spent, look, className,
       </span>
       <span>
         <span className="line-clamp-2 font-semibold text-[15px] leading-tight">{title}</span>
-        <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-white/80">{subtitle}</span>
+        {subtitle && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-white/80">{subtitle}</span>}
       </span>
     </button>
   );

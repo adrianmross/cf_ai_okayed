@@ -1,24 +1,25 @@
-import { ActionTile, AgentAvatar, BetaBadge, Choice, NewRuleTile, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle, PHRASE } from "@okayed/design/okayed";
+import { ActionTile, BetaBadge, Choice, Info, NewRuleTile, PostureSlider, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
-import { CATALOG, DEFAULT_POSTURE, decideAll, labelRes, personalLayer, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
+import { CATALOG, DEFAULT_POSTURE, decideAll, fitsAction, labelRes, personalLayer, ruleParts, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { NOW, QUESTION_TARGETS, TARGETS } from "./data";
 
-export const WORD = { allow: "Yes", ask: "Asks you first", deny: "No" } as const;
+export const WORD = { allow: "Yes", ask: "Asks you", deny: "No" } as const;
 export const WORD_CLS = { allow: "text-allow", ask: "text-[color-mix(in_oklch,var(--ask)_75%,var(--foreground))]", deny: "text-deny" } as const;
 const AGENTS = ["agent:assistant", "agent:ci-bot"];
 const WHEN: [string, number][] = [["now", 0], ["in an hour", 3600], ["tomorrow", 86400], ["in two weeks", 14 * 86400]];
-
-const PRESETS: [string, Rule[]][] = [
-  ["Balanced", DEFAULT_POSTURE],
-  ["Cautious", [{ id: "c:read", effect: "allow", act: "github.read" }]],
-  ["Ask for everything", []],
-];
 
 const BUDGETS: [string, SharedBudget][] = [
   ["Merges: 3 a day", { id: "merges", scope: { act: "github.pr.merge" }, uses: 3, until: NOW + 86400, note: "merges today" }],
   ["Everything: 40 points", { id: "all", risk: 40, note: "everything" }],
 ];
+
+/** Short names: this page has one owner, so saying it each time is noise. */
+const short = (res: string) => labelRes(res).replace(/ in adrianmross\/okayed/, "").replace(/ at [0-9a-f]{7}$/, "").replace("adrianmross/", "");
+const targetsFor = (act: string) => QUESTION_TARGETS.filter((r) => fitsAction(act, r));
+const ACTIONS = Object.keys(CATALOG).filter((a) => targetsFor(a).length > 0);
 
 /** Ask your rules a question, change them like a Shortcut, and watch the answer move. Nothing leaves the page. */
 export function AskView() {
@@ -32,6 +33,8 @@ export function AskView() {
   // Nothing is looked up here, so whatever the rules ask about is taken to be fine.
   const d = decideAll(policy, q.act, [q.res], now, { agent: q.agent, usage, facts: factsToTry(rules.flatMap((r) => r.when ?? []), {}).facts });
   const decidedBy = d.layers.find((l) => l.rule)?.rule;
+  const only = decidedBy && ruleParts(decidedBy, now, usage).only;
+  const why = d.decidedBy?.startsWith("budget:") ? "A limit is used up." : decidedBy ? `${tileTitle(decidedBy).title}${only ? `, if ${only}` : ""}` : "No rule covers this.";
 
   const useOnce = () =>
     setUsage((u) => {
@@ -41,57 +44,28 @@ export function AskView() {
     });
 
   return (
-    <main className="animate-view mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
-      <section className="space-y-4 rounded-3xl border bg-card p-5 shadow-sheet md:p-8">
-        <p className="text-[22px] leading-[2.2] md:text-[26px]">
+    <main className="animate-view mx-auto max-w-6xl space-y-8 px-5 py-6 md:px-8 md:py-8">
+      <section className="rounded-3xl border bg-card p-5 shadow-sheet md:p-8">
+        <p className="text-[21px] leading-[2] md:text-[26px]">
           Can{" "}
           <Choice label="Agent" value={q.agent} options={AGENTS.map((a): [string, string] => [agentName(a), a])} onPick={(agent) => setQ({ ...q, agent })} />{" "}
-          <Choice label="Action" value={q.act} tone="merge" options={Object.keys(CATALOG).map((a): [string, string] => [PHRASE[a] ?? a, a])} onPick={(act) => setQ({ ...q, act })} />{" "}
-          <Choice label="Target" value={q.res} options={QUESTION_TARGETS.map((r): [string, string] => [labelRes(r), r])} onPick={(res) => setQ({ ...q, res })} />{" "}
+          <Choice label="Action" value={q.act} tone="merge" options={ACTIONS.map((a): [string, string] => [CATALOG[a]!.verb, a])} onPick={(act) => setQ({ ...q, act, res: fitsAction(act, q.res) ? q.res : targetsFor(act)[0]! })} />{" "}
+          <Choice label="Target" value={q.res} options={targetsFor(q.act).map((r): [string, string] => [short(r), r])} onPick={(res) => setQ({ ...q, res })} />{" "}
           <Choice label="When" value={q.later} options={WHEN} onPick={(later) => setQ({ ...q, later })} />?
         </p>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          {/* Same height whatever the answer, so nothing below moves when it changes. */}
-          <div className="min-w-0 flex-1">
+        <div className="mt-4 flex items-end justify-between gap-4">
+          <div className="min-w-0 flex-1" aria-live="polite">
             <div className={`font-semibold text-4xl transition-colors duration-300 ${WORD_CLS[d.verdict]}`}>{WORD[d.verdict]}</div>
-            <p className="mt-1 line-clamp-2 min-h-[2lh] text-muted-foreground">{d.reason}</p>
-            <p className="mt-1 min-h-[1lh] truncate text-muted-foreground text-sm">
-              {d.decidedBy?.startsWith("budget:") ? "A rule allows it, but a limit it counts against is used up." : decidedBy ? `Decided by “${decidedBy.note ?? tileTitle(decidedBy).title}”.` : ""}
-            </p>
+            <p className="mt-1 truncate text-muted-foreground">{why}</p>
           </div>
-          <Button variant="secondary" onClick={useOnce} className={d.verdict === "allow" ? "" : "invisible"} tabIndex={d.verdict === "allow" ? 0 : -1}>Use it once</Button>
+          {/* Only something counted has a use to spend. */}
+          {d.verdict === "allow" && (budgets.length > 0 || decidedBy?.budget) && <Button variant="secondary" onClick={useOnce}>Use it once</Button>}
         </div>
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center gap-2"><h2 className="font-semibold text-lg">Limits</h2><BetaBadge /></div>
-        <div className="flex flex-wrap items-center gap-2">
-          {budgets.map((b) => (
-            <span key={b.id} className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2 text-sm">
-              <ActionTile act={b.scope?.act} size="sm" className="size-5 [&_svg]:size-3" />
-              {b.note} · {b.uses !== undefined ? `${Math.max(0, b.uses - (usage[`budget:${b.id}`]?.uses ?? 0))} of ${b.uses} left` : `${Math.max(0, (b.risk ?? 0) - (usage[`budget:${b.id}`]?.risk ?? 0))} of ${b.risk} points left`}
-              <Button size="xs" variant="ghost" onClick={() => setBudgets(budgets.filter((x) => x !== b))}>Remove</Button>
-            </span>
-          ))}
-          {BUDGETS.filter(([, b]) => !budgets.some((x) => x.id === b.id)).map(([label, b]) => (
-            <Button key={label} size="sm" variant="outline" onClick={() => setBudgets([...budgets, b])}>+ {label}</Button>
-          ))}
-          {Object.keys(usage).length > 0 && <Button size="sm" variant="ghost" onClick={() => setUsage({})}>Reset limits</Button>}
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-lg">Rules</h2>
-            <p className="text-muted-foreground text-sm">Tap one to change it. Start from a preset:</p>
-          </div>
-          <div className="flex gap-1.5">
-            {PRESETS.map(([name, r]) => (
-              <Button key={name} size="sm" variant="outline" onClick={() => (setRules(r), setUsage({}))}>{name}</Button>
-            ))}
-          </div>
-        </div>
+        <h2 className="font-semibold text-lg">Rules</h2>
+        <PostureSlider rules={rules} onMove={(next) => (setRules(next), setUsage({}))} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {rules.map((r) => {
             const t = tileText(r, now, usage);
@@ -101,6 +75,35 @@ export function AskView() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold text-lg">Limits</h2>
+          <BetaBadge />
+          <Info>A cap across all your rules. When it runs out, okayed asks you.</Info>
+          {budgets.length < BUDGETS.length && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="ml-auto"><PlusIcon />Add</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {BUDGETS.filter(([, b]) => !budgets.some((x) => x.id === b.id)).map(([label, b]) => (
+                  <DropdownMenuItem key={label} onSelect={() => setBudgets([...budgets, b])}>{label}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+        {budgets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {budgets.map((b) => (
+              <span key={b.id} className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2 text-sm">
+                <ActionTile act={b.scope?.act} size="sm" className="size-5 [&_svg]:size-3" />
+                {b.uses !== undefined ? `${Math.max(0, b.uses - (usage[`budget:${b.id}`]?.uses ?? 0))} of ${b.uses} left` : `${Math.max(0, (b.risk ?? 0) - (usage[`budget:${b.id}`]?.risk ?? 0))} of ${b.risk} points left`}
+                <Button size="icon-xs" variant="ghost" aria-label={`Remove the limit on ${b.note}`} onClick={() => setBudgets(budgets.filter((x) => x !== b))}><XIcon /></Button>
+              </span>
+            ))}
+            {Object.keys(usage).length > 0 && <Button size="sm" variant="ghost" onClick={() => setUsage({})}>Reset</Button>}
+          </div>
+        )}
+      </section>
 
       {editing && (
         <RuleEditor
@@ -113,9 +116,6 @@ export function AskView() {
           onClose={() => setEditing(null)}
         />
       )}
-      <p className="text-center text-muted-foreground text-sm">
-        <AgentAvatar agent="agent:assistant" className="mr-1 size-5 align-middle text-[10px]" /> Every answer here comes from okayed's engine, running in your browser.
-      </p>
     </main>
   );
 }

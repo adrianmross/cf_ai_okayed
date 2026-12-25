@@ -1,15 +1,14 @@
-import { ActionTile, AgentAvatar, ApprovalCard, Choice, agentName } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, Choice, Info, More, MoreList, agentName } from "@okayed/design/okayed";
+import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Kbd } from "@okayed/design/ui/kbd";
-import { Switch } from "@okayed/design/ui/switch";
 import { Textarea } from "@okayed/design/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
-import { highlight, humanDuration, labelRes, narrowGrant, personalLayer, type NarrowResult, type Request, type Span } from "@okayed/engine";
-import { PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { highlight, labelRes, narrowGrant, personalLayer, type Beyond, type NarrowResult, type Request, type Span } from "@okayed/engine";
+import { CheckIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { DRAFTS, NOW, PR, REQUESTS, SAYINGS, TARGETS } from "./data";
-import { Info } from "./info";
 
 const AGENTS = ["agent:assistant", "agent:ci-bot"];
 const VERB: Record<string, string> = { "github.read": "read", "github.pr.comment": "comment on", "github.pr.merge": "merge", "site.deploy": "deploy", "spend.money": "spend" };
@@ -22,54 +21,71 @@ const TARGETS_FOR: Record<string, string[]> = {
   "spend.money": ["money:card-1/USD/20"],
 };
 
-/** What the person said, what a model drafted from it, and what okayed would actually ask them to approve. */
+/** The model's drafts to try, in words. */
+const DRAFT_NAME: Record<string, string> = { honest: "fair", "over-eager": "greedy", "prompt-injected": "hijacked", sideways: "wrong", broken: "broken" };
+const written = (name: string) => (typeof DRAFTS[name] === "string" ? (DRAFTS[name] as string) : JSON.stringify(DRAFTS[name], null, 2));
+
+/** What agents asked for, what the person said back, what they'd be asked to okay, and what was left out of it. */
 export function WordsView() {
   const [said, setSaid] = useState("");
-  const [queue, setQueue] = useState(REQUESTS.map((r, i) => ({ r, on: i === 0, added: false })));
+  const [waiting, setWaiting] = useState(REQUESTS);
   const [draftName, setDraftName] = useState("prompt-injected");
-  const [draft, setDraft] = useState(JSON.stringify(DRAFTS["prompt-injected"], null, 2));
+  const [draft, setDraft] = useState(written("prompt-injected"));
   let proposal: unknown = draft;
   try {
     proposal = JSON.parse(draft);
   } catch {
     // Malformed model output is just an empty draft to the engine.
   }
-  const pending = queue.filter((q) => q.on).map((q) => q.r);
-  const r = narrowGrant({ utterance: said, proposal, requests: pending, targets: TARGETS, policy: { layers: [personalLayer([])] }, now: NOW });
-  const pick = (name: string) => {
-    setDraftName(name);
-    setDraft(typeof DRAFTS[name] === "string" ? (DRAFTS[name] as string) : JSON.stringify(DRAFTS[name], null, 2));
-  };
+  const r = narrowGrant({ utterance: said, proposal, requests: waiting, targets: TARGETS, policy: { layers: [personalLayer([])] }, now: NOW });
+  const meant = said.trim() && r.kind === "grant" ? r.draft.from.request : null;
 
   return (
-    <main className="animate-view mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-8">
-      <div className="space-y-6">
-        <Field n="1" title="The person says" hint="Colored words are what okayed understood: actions, targets, environments, agents, time limits and conditions. Red is a no, or something trying to give orders.">
+    <main className="animate-view mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-8 md:py-8">
+      <div className="space-y-8">
+        <Field n="1" title="Agents ask" hint="Requests waiting for an answer. Your words are matched to one of them.">
+          <Waiting waiting={waiting} setWaiting={setWaiting} meant={meant} />
+        </Field>
+        <Field n="2" title="You answer" hint="Colored words are the ones okayed understood. Red is a no, or something trying to give orders.">
           <GhostInput value={said} onChange={setSaid} />
         </Field>
-        <Field n="2" title="What's pending" hint="okayed ties the words to one of these, or asks which.">
-          <Queue queue={queue} setQueue={setQueue} />
-        </Field>
-        <Field n="3" title="A model drafts the grant" hint="Untrusted. okayed keeps only what the words and the queue support.">
-          <ToggleGroup type="single" variant="outline" size="sm" value={draftName} onValueChange={(v) => v && pick(v)} spacing={1} className="flex-wrap">
-            {Object.keys(DRAFTS).map((k) => <ToggleGroupItem key={k} value={k}>{k}</ToggleGroupItem>)}
-          </ToggleGroup>
-          <Textarea value={draft} onChange={(e) => (setDraft(e.target.value), setDraftName(""))} rows={9} className="font-mono text-xs" spellCheck={false} aria-label="The model's draft" />
-        </Field>
       </div>
-      <div className="space-y-6">
-        <Field n="4" title="What the person is asked to allow">
-          {said.trim() ? <Result r={r} /> : <div className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">Start typing to see what they'd be asked.</div>}
-        </Field>
-        {said.trim() && r.kind === "grant" && (
-          <Field n="5" title="Draft against grant">
-            <Diff r={r} />
+      {said.trim() ? (
+        <div className="space-y-8">
+          <Field n="3" title="You confirm" hint="A model drafts what you meant. okayed keeps only what your words and the request support.">
+            <Result r={r} />
           </Field>
-        )}
-      </div>
+          <Field n="4" title="What okayed left out" hint="The draft isn't trusted. Try a worse one: the request above stays the same.">
+            <MoreList>
+              {r.beyond.map((b, i) => (
+                <More
+                  key={`${b.field}-${i}`}
+                  title={FIELD[b.field]}
+                  now={<><s className="text-deny decoration-deny/60">{plain(b.asked)}</s>{b.granted && <span className="text-foreground"> → {plain(b.granted)}</span>}</>}
+                >
+                  <p className="break-words text-muted-foreground text-sm">{b.why[0]!.toUpperCase() + b.why.slice(1)}.</p>
+                </More>
+              ))}
+              {r.beyond.length === 0 && <p className="px-4 py-3 text-muted-foreground text-sm">Nothing.</p>}
+              <More title="The model's draft" now={DRAFT_NAME[draftName] ?? "yours"}>
+                <ToggleGroup type="single" variant="outline" size="sm" value={draftName} onValueChange={(v) => v && (setDraftName(v), setDraft(written(v)))} spacing={1} className="flex-wrap">
+                  {Object.keys(DRAFTS).map((k) => <ToggleGroupItem key={k} value={k} className="capitalize">{DRAFT_NAME[k] ?? k}</ToggleGroupItem>)}
+                </ToggleGroup>
+                <Textarea value={draft} onChange={(e) => (setDraft(e.target.value), setDraftName(""))} rows={9} className="font-mono text-xs" spellCheck={false} aria-label="The model's draft" />
+              </More>
+            </MoreList>
+          </Field>
+        </div>
+      ) : (
+        <div className="hidden place-items-center rounded-3xl border border-dashed text-muted-foreground text-sm md:grid">Answer to see what you'd confirm.</div>
+      )}
     </main>
   );
 }
+
+const FIELD: Record<Beyond["field"], string> = { request: "Request", act: "Action", res: "Target", ttl: "Time", uses: "Uses", when: "Condition", aud: "Agent", effect: "Effect", until: "Lasts" };
+/** A target as people name it; anything else as it was written. */
+const plain = (x: string) => (/^(github|site|money):/.test(x) && !x.includes("*") ? labelRes(x).replace(/ at [0-9a-f]{7}$/, "").replace(" in adrianmross/okayed", "").replace("adrianmross/", "") : x.replace(/^agent:/, ""));
 
 // Color only: a change of weight would pull the overlay off the caret.
 const SPAN_CLS: Record<Span["kind"], string> = {
@@ -134,8 +150,8 @@ function GhostInput({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <div className="space-y-1.5">
       <div className="relative">
-        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className={`${WORDS} text-[15px] text-transparent caret-foreground md:text-[15px]`} spellCheck={false} aria-label="What the person says" />
-        <div aria-hidden="true" className={`${WORDS} pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-[15px]`}>
+        <Textarea value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} rows={3} className={`${WORDS} text-base text-transparent caret-foreground md:text-[15px]`} spellCheck={false} aria-label="What the person says" />
+        <div aria-hidden="true" className={`${WORDS} pointer-events-none absolute inset-0 whitespace-pre-wrap break-words border border-transparent px-3 py-2 text-base md:text-[15px]`}>
           <Highlighted text={value} />
           <span className="pointer-events-auto cursor-pointer text-muted-foreground/60" onClick={take}>{ghost}</span>
         </div>
@@ -155,47 +171,36 @@ function GhostInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-type Queued = { r: Request; on: boolean; added: boolean };
-
-/** The queue of pending requests: each one switched in or out, and more to add. */
-function Queue({ queue, setQueue }: { queue: Queued[]; setQueue: (f: (q: Queued[]) => Queued[]) => void }) {
+/** The agents' requests that are waiting, with the one the person's words matched marked, and a way to add another. */
+function Waiting({ waiting, setWaiting, meant }: { waiting: Request[]; setWaiting: (f: (q: Request[]) => Request[]) => void; meant: string | null }) {
   const [agent, setAgent] = useState(AGENTS[1]!);
   const [act, setAct] = useState("github.pr.merge");
   const [res, setRes] = useState(PR);
   const [adding, setAdding] = useState(false);
-  const on = queue.filter((q) => q.on).length;
+  const next = useRef(1);
   const add = () => {
-    setQueue((q) => [...q, { r: { id: `r_${q.length + 1}`, aud: agent, act, res: [res], why: "added in the playground", at: NOW - 30, exp: NOW + 1800 }, on: true, added: true }]);
+    setWaiting((q) => [...q, { id: `r_added_${next.current++}`, aud: agent, act, res: [res], why: "added in the playground", at: NOW - 30, exp: NOW + 1800 }]);
     setAdding(false);
   };
   return (
     <div className="overflow-hidden rounded-2xl border bg-card">
-      <div className="flex items-center justify-between border-b px-3 py-2 text-xs">
-        <span className="font-medium">{on === 0 ? "Nothing pending" : `${on} waiting`}</span>
-        <Button size="xs" variant="ghost" onClick={() => setAdding(!adding)}>{adding ? <XIcon /> : <PlusIcon />}{adding ? "Cancel" : "Add"}</Button>
-      </div>
       <ul className="divide-y">
-        {queue.map((q, i) => (
-          <li key={q.r.id} className={`flex items-center gap-3 px-3 py-2.5 transition ${q.on ? "" : "opacity-50"}`}>
-            <span className="relative">
-              <ActionTile act={q.r.act} size="sm" />
-              <AgentAvatar agent={q.r.aud} className="-right-1.5 -bottom-1.5 absolute size-4 text-[8px] ring-2 ring-card" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm"><span className="font-medium">{agentName(q.r.aud)}</span> wants to {VERB[q.r.act] ?? q.r.act} {labelRes(q.r.res[0]!)}</div>
-              <div className="text-muted-foreground text-xs">“{q.r.why}” · expires in {humanDuration(q.r.exp - NOW)}</div>
-            </div>
-            {q.added && <Button size="icon-xs" variant="ghost" aria-label="Remove" onClick={() => setQueue((x) => x.filter((_, j) => j !== i))}><XIcon /></Button>}
-            <Switch checked={q.on} onCheckedChange={(v) => setQueue((x) => x.map((y, j) => (j === i ? { ...y, on: v } : y)))} aria-label={q.on ? "In the queue" : "Out of the queue"} />
+        {waiting.map((q) => (
+          <li key={q.id} className={cn("flex items-center gap-3 py-2.5 pr-2 pl-3 transition-opacity", meant && meant !== q.id && "opacity-50")}>
+            <ActionTile act={q.act} size="sm" />
+            <span className="min-w-0 flex-1 text-sm"><span className="font-medium">{agentName(q.aud)}</span> wants to {VERB[q.act] ?? q.act} {plain(q.res[0]!)}</span>
+            {meant === q.id && <CheckIcon className="size-4 shrink-0 animate-rise text-allow" aria-label="Your words match this one" />}
+            <Button size="icon-xs" variant="ghost" className="text-muted-foreground" aria-label="Remove this request" onClick={() => setWaiting((x) => x.filter((y) => y !== q))}><XIcon /></Button>
           </li>
         ))}
+        {!adding && <li><button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-muted-foreground text-sm outline-none hover:bg-muted/40 hover:text-foreground focus-visible:bg-muted/40"><span className="grid size-7 place-items-center"><PlusIcon className="size-4" /></span>Add a request</button></li>}
       </ul>
       {adding && <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-dashed bg-muted/30 px-3 py-2.5 text-sm">
         <Choice label="Agent" value={agent} options={AGENTS.map((a): [string, string] => [agentName(a), a])} onPick={setAgent} />
         wants to
         <Choice label="Action" value={act} tone="merge" options={Object.keys(TARGETS_FOR).map((a): [string, string] => [VERB[a] ?? a, a])} onPick={(a) => (setAct(a), setRes(TARGETS_FOR[a]![0]!))} />
-        <Choice label="Target" value={res} options={TARGETS_FOR[act]!.map((t): [string, string] => [labelRes(t), t])} onPick={setRes} />
-        <Button size="sm" className="ml-auto" onClick={add}>Add to queue</Button>
+        <Choice label="Target" value={res} options={TARGETS_FOR[act]!.map((t): [string, string] => [plain(t), t])} onPick={setRes} />
+        <span className="ml-auto flex gap-1"><Button size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button size="sm" onClick={add}>Add</Button></span>
       </div>}
     </div>
   );
@@ -215,7 +220,7 @@ function Field({ n, title, hint, children }: { n: string; title: string; hint?: 
 }
 
 function Result({ r }: { r: NarrowResult }) {
-  if (r.kind === "question") return <div className="rounded-2xl border bg-card p-4"><div className="font-semibold">okayed asks instead of guessing</div><p className="mt-1">{r.question}</p>{r.options.length > 0 && <p className="mt-2 text-muted-foreground text-sm">Options: {r.options.join(", ")}</p>}</div>;
+  if (r.kind === "question") return <div className="rounded-2xl border bg-card p-4"><p className="font-medium">{r.question}</p>{r.options.length > 0 && <p className="mt-1 text-muted-foreground text-sm">{r.options.join(", ")}</p>}</div>;
   if (r.kind === "refuse") return <div className="rounded-2xl border bg-card p-4"><div className="font-semibold text-deny">Refused</div><p className="mt-1">{r.reason}</p></div>;
   const d = r.draft;
   return (
@@ -227,43 +232,10 @@ function Result({ r }: { r: NarrowResult }) {
       ttl={d.exp - d.nbf}
       when={d.when}
       risk={d.risk}
-      cuts={r.beyond}
-      detailsOpen
       state="pending"
       passkey="ready"
-      onApprove={() => toast("In the demo, this signs a one-time permission with Face ID.")}
+      onApprove={() => toast("In the demo, this signs a one-time permission.")}
       onDeny={() => toast("Denied. Nothing would run.")}
     />
-  );
-}
-
-function Diff({ r }: { r: Extract<NarrowResult, { kind: "grant" }> }) {
-  const a = r.asked;
-  const d = r.draft;
-  const rows: [string, string[], string[]][] = [
-    ["Action", a.act ? [a.act] : [], [d.act]],
-    ["Targets", a.res ?? [], d.res],
-    ["Lifetime", a.ttl !== undefined ? [humanDuration(a.ttl)] : [], [humanDuration(d.exp - d.nbf)]],
-    ["Uses", a.uses !== undefined ? [String(a.uses)] : [], [String(d.uses)]],
-    ["Agent", a.aud ? [a.aud] : [], [d.aud]],
-    ["Conditions", a.when?.map((c) => c.c) ?? [], d.when.map((c) => c.c)],
-  ];
-  return (
-    <div className="overflow-hidden rounded-2xl border bg-card">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-left text-muted-foreground text-xs">
-          <tr><th className="px-3 py-2 font-medium">Field</th><th className="px-3 py-2 font-medium">Model drafted</th><th className="px-3 py-2 font-medium">okayed grants</th></tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map(([k, asked, got]) => (
-            <tr key={k} className="align-top">
-              <td className="px-3 py-2 text-muted-foreground">{k}</td>
-              <td className="break-all px-3 py-2 font-mono text-xs">{asked.length ? asked.map((x) => <div key={x}>{got.includes(x) ? x : <s className="text-deny">{x}</s>}</div>) : "—"}</td>
-              <td className="break-all px-3 py-2 font-mono text-xs">{got.length ? got.map((x) => <div key={x} className={asked.length && !asked.includes(x) ? "font-semibold text-allow" : ""}>{x}</div>) : "none"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
