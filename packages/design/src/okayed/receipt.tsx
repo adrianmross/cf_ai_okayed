@@ -75,3 +75,39 @@ export function ReceiptCard(p: ReceiptCardProps) {
     </div>
   );
 }
+
+export interface ReceiptMoreProps {
+  at: number;
+  grantId: string;
+  used: number;
+  uses: number;
+  status: ReceiptStatus;
+  /** The rules that allowed it, in words, when it was your rules and not you. */
+  rules?: string[];
+  className?: string;
+}
+
+/** Where a permission stands, in a few words: "used once", "3 of 30 uses, still active". */
+export function usesOf(p: Pick<ReceiptMoreProps, "used" | "uses" | "status">): string {
+  const spent = p.uses === 1 ? (p.used ? "used once" : "not used") : `${p.used} of ${p.uses} uses`;
+  return p.status === "active" ? `${spent}, still active` : p.status === "revoked" ? `${spent}, taken back` : p.status === "expired" ? `${spent}, expired` : spent;
+}
+
+/**
+ * What opens under a line that already says what was done and how it was okayed. Only what the line doesn't say: the
+ * rule that allowed it, when, how much of it is used, and its id to copy.
+ */
+export function ReceiptMore(p: ReceiptMoreProps) {
+  return (
+    <div className={cn("space-y-0.5 text-muted-foreground text-sm", p.className)}>
+      {p.rules?.map((r) => <p key={r}>Your rule: <span className="text-foreground">{r}</span></p>)}
+      <p className="flex flex-wrap items-center gap-x-1.5">
+        <span className="tabular">{when(p.at)}</span>
+        <span aria-hidden="true">·</span>
+        <span>{usesOf(p)}</span>
+        <span aria-hidden="true">·</span>
+        <KeyChip value={p.grantId} className="bg-transparent px-0 text-muted-foreground" />
+      </p>
+    </div>
+  );
+}

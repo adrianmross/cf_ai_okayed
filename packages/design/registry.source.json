@@ -176,7 +176,7 @@
       "name": "receipt-card",
       "type": "registry:component",
       "title": "Receipt card",
-      "description": "A signed permission as a ticket: what it allowed, who, how it was okayed, and whether it's still active.",
+      "description": "A signed permission as a ticket: what it allowed, who, how it was okayed, and whether it's still active. Plus a short version to open under a line that already says what was done.",
       "dependencies": [
         "lucide-react"
       ],
