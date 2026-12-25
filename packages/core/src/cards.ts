@@ -7,8 +7,10 @@ import {
   sentenceFor,
   summarize,
   type Decision,
+  type Facts,
   type GrantDraft,
   type NarrowResult,
+  type Past,
   type Policy,
   type Request,
   type Targets,
@@ -26,7 +28,7 @@ export function draftOf(g: Grant): GrantDraft {
 }
 
 export function decisionView(d: Pick<Decision, "verdict" | "reason" | "layers">): NonNullable<Card["decision"]> {
-  return { verdict: d.verdict, reason: d.reason, layers: d.layers.map(({ layer, verdict, why }) => ({ layer, verdict, why })) };
+  return { verdict: d.verdict, reason: d.reason, layers: d.layers.map(({ layer, verdict, why, unmet }) => ({ layer, verdict, why, ...(unmet ? { unmet } : {}) })) };
 }
 
 export function grantCard(id: string, result: Extract<NarrowResult, { kind: "grant" }>, source: Card["source"], now: number): Card {
@@ -64,6 +66,8 @@ export interface ChatWorld {
   now: number;
   usage?: Usage;
   groups?: Record<string, string[]>;
+  facts?: Facts;
+  past?: Past[];
 }
 
 /** Turns the model's draft of what the person said into a card, with the engine deciding everything in it. */
@@ -93,7 +97,7 @@ export function chatCard(id: string, text: string, draft: Draft, w: ChatWorld): 
     };
   }
 
-  const result = narrowGrant({ utterance: text, proposal: draft.grant, requests: w.pending, targets: w.targets, policy: w.policy, now, ...(w.usage ? { usage: w.usage } : {}), ...(w.groups ? { groups: w.groups } : {}) });
+  const result = narrowGrant({ utterance: text, proposal: draft.grant, requests: w.pending, targets: w.targets, policy: w.policy, now, ...(w.usage ? { usage: w.usage } : {}), ...(w.groups ? { groups: w.groups } : {}), ...(w.facts ? { facts: w.facts } : {}), ...(w.past ? { past: w.past } : {}) });
   if (result.kind === "grant") return { ...grantCard(id, result, "chat", now), utterance: text };
   if (result.kind === "question") return sayingCard(id, "question", text, result.question, now, { question: result.question, options: result.options, beyond: result.beyond });
   return sayingCard(id, "refuse", text, result.reason, now, { beyond: result.beyond, summary: summarize(result), ...(result.decision ? { decision: decisionView(result.decision) } : {}) });

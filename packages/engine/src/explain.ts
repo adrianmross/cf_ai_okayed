@@ -1,4 +1,5 @@
 import { CATALOG } from "./catalog.ts";
+import { describeCondition } from "./conditions.ts";
 import { longDuration } from "./format.ts";
 import type { NarrowResult } from "./narrow.ts";
 import { isPattern, labelRes, parseRes } from "./resource.ts";
@@ -21,7 +22,7 @@ function times(n: number): string {
 export function sentenceFor(d: GrantDraft): string {
   const verb = CATALOG[d.act]?.verb ?? d.act;
   const what = d.res.map(labelRes).join(" and ");
-  const cond = d.when.some((c) => c.c === "checks.pass") ? ", only if its checks pass" : "";
+  const cond = d.when.length ? `, only if ${d.when.map((c) => (c.c === "checks.pass" ? "its checks pass" : describeCondition(c))).join(" and ")}` : "";
   return `Lets ${agent(d.aud)} ${verb} ${what}${cond}, ${times(d.uses)}, within the next ${longDuration(d.exp - d.nbf)}.`;
 }
 
@@ -117,7 +118,7 @@ export function ruleParts(r: Rule, now: Unix, usage?: Usage): RuleParts {
   };
   if (r.agent) parts.agent = whoLabel(r.agent);
   if (r.res && r.res !== "**") parts.where = patternLabel(r.res);
-  if (r.when?.length) parts.only = r.when.map((c) => (c.c === "checks.pass" ? "checks pass" : c.c === "before" && typeof c.v === "number" ? `before ${day(c.v)}` : c.c)).join(" and ");
+  if (r.when?.length) parts.only = r.when.map(describeCondition).join(" and ");
   if (!r.budget && r.effect === "allow" && usage?.[r.id]?.uses) parts.budget = `used ${usage[r.id]!.uses} time${usage[r.id]!.uses === 1 ? "" : "s"}`;
   if (r.budget) {
     const spent = usage?.[r.id] ?? { uses: 0, risk: 0 };
@@ -140,7 +141,7 @@ export function describeRule(r: Rule, now: Unix, usage?: Usage): string {
   let s = `${p.effect} ${p.what}`;
   if (p.agent) s += ` for ${p.agent}`;
   if (p.where) s += ` in ${p.where}`;
-  const tail = [p.only ? `only if ${p.only}` : "", p.budget ?? "", p.each ?? ""].filter(Boolean);
+  const tail = [p.only ? `only if ${p.only}` : "", p.only && r.otherwise === "deny" ? "otherwise block" : "", p.budget ?? "", p.each ?? ""].filter(Boolean);
   if (tail.length) s += `, ${tail.join(", ")}`;
   if (p.horizon) s += p.horizon === "ended" ? " (ended)" : ` ${p.horizon}`;
   return s;

@@ -50,7 +50,7 @@ Every event's `content` is the [JCS](https://www.rfc-editor.org/rfc/rfc8785) ser
 | `aud` | string | Who may use it, e.g. `agent:<id>`. One audience per grant. |
 | `act` | string | Exactly one action from the catalog (below). No wildcards. |
 | `res` | string[] | Exact resources (grammar below). No wildcards; at least one. The use must name one of them. |
-| `when` | `{c, v?}[]` | Extra conditions, all of which must hold. Verifiers **refuse** a use whose conditions they cannot evaluate. |
+| `when` | `{c, v?, tz?}[]` | Extra conditions, all of which must hold. Verifiers **refuse** a use whose conditions they cannot evaluate. |
 | `nbf` | unix s | Not valid before. |
 | `exp` | unix s | Not valid at or after. Must also be the `expiration` tag. |
 | `uses` | int ≥ 1 | How many times it may be used. There is no "unlimited". |
@@ -113,6 +113,7 @@ refuses it as well (`sha` parameter).
 | `c` | `v` | Holds when |
 |---|---|---|
 | `checks.pass` | — | The pinned commit's required checks are green (the verifier asks GitHub). |
+| `if` | a formula, e.g. `weekday && hour < 18` | The formula is true ([facts and syntax](rules.md#conditions)). `tz`, an IANA time zone, says where its days and hours are; UTC without it. |
 | `before` | unix s | Now is before `v` (a tighter cut-off than `exp`). |
 
 ## Passkey assurance
@@ -178,7 +179,9 @@ SharedBudget { id, uses?, risk?, scope?: { act?, res?, agent? }, counts?: "auto"
 Rule       { id, effect: "allow" | "ask" | "deny", act, res?, agent?,
              from?, until?,                  // horizon
              budget?: { uses?, risk? },      // totals across auto-approvals
-             when?: Condition[],             // carried by every grant issued under it
+             when?: Condition[],             // when it applies; a grant carries those that can still change
+             otherwise?: "ask" | "deny",     // what an allow rule does when one isn't met; asks by default
+             look?: { name?, color?, icon? }, // its tile in the app; decides nothing
              maxTtl?, maxUses?,              // caps on each grant
              note? }
 ```

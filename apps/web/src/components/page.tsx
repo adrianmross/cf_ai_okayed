@@ -21,12 +21,13 @@ export function Page({ title, description, actions, children, className }: { tit
 }
 
 /** A part of a view. Its `description` waits behind an info button, so the page stays a page of things, not of text. */
-export function Section({ title, description, action, children }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function Section({ title, badge, description, action, children }: { title: string; badge?: ReactNode; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-3">
       <div className="flex min-h-8 items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           <h2 className="font-semibold text-lg">{title}</h2>
+          {badge}
           {description && <Info>{description}</Info>}
         </div>
         {action}

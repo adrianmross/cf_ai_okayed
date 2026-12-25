@@ -157,6 +157,34 @@ try {
   await page.getByRole("button", { name: "Undo" }).first().click();
   await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length === n, all, { timeout: 10000 });
   check(true, "and Undo brings back the rules as they were");
+
+  // A rule with conditions and a look of its own, in place of the one that always asks.
+  const sheet = page.getByRole("dialog");
+  const menu = (name) => page.locator("[data-radix-popper-content-wrapper]").getByRole("button", { name, exact: true });
+  await sheet.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "New rule" }).first().click();
+  await sheet.getByRole("button", { name: "Action", exact: true }).click();
+  await menu("Spend money").click();
+  await sheet.getByRole("button", { name: "Add condition" }).click();
+  await menu("amount").click();
+  await sheet.getByRole("button", { name: "Replace it" }).click();
+  await sheet.getByRole("textbox", { name: "Example: amount" }).fill("40");
+  check(await sheet.getByRole("img", { name: "Not true, in the example" }).count() === 1, "Try it shows which condition an example doesn't meet");
+  await sheet.getByRole("button", { name: "Edit as a formula" }).click();
+  await sheet.getByRole("textbox", { name: "Formula" }).fill("amount <= 25 && spnt.today <= 60");
+  check(await sheet.getByText("isn't a fact okayed knows").count() > 0 && (await sheet.getByRole("button", { name: "Add rule" }).isDisabled()), "a formula with a mistake says so, and can't be saved");
+  await sheet.getByRole("textbox", { name: "Formula" }).fill("amount <= 25 && spent.today <= 60");
+  await sheet.getByRole("button", { name: /Name, color and icon/ }).click();
+  await sheet.getByRole("textbox", { name: "Rule name" }).fill("Small treats");
+  await sheet.getByRole("button", { name: "amber", exact: true }).click();
+  await sheet.getByRole("button", { name: "coffee", exact: true }).click();
+  await sheet.getByRole("button", { name: "Add rule", exact: true }).click();
+  await sheet.waitFor({ state: "detached" });
+  check(await page.locator('button[data-tone="amber"]', { hasText: "Small treats" }).count() === 1, "a rule keeps the name, color and icon it was given");
+
+  await page.goto(`${WEB}/chat`);
+  await say("Buy example.net for $40");
+  check(await page.getByText("it only applies if the amount is at most $25, and it's $40").waitFor({ timeout: 20000 }).then(() => true, () => false), "a purchase over the rule's amount asks, and the card says why");
 } catch (e) {
   check(false, `the flow ran to the end (${e.stack.replace(/\n\s*/g, " | ").slice(0, 700)})`);
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });

@@ -80,6 +80,24 @@ describe("okayed on Node", () => {
   });
 });
 
+describe("okayed on Node, behind a proxy that ends TLS", () => {
+  it("gives AuthZEN callers the address people use, not the one the proxy forwards to", async () => {
+    const server = okayedServer({ secret: "ab".repeat(32), db: ":memory:" }).listen(0);
+    const port = (server.address() as AddressInfo).port;
+    const behind = okayedServer({ secret: "ab".repeat(32), db: ":memory:", origins: ["nonsense", "https://elsewhere.test", `https://127.0.0.1:${port}/`] });
+    server.close();
+    await new Promise<void>((r) => behind.listen(port, () => r()));
+    try {
+      const at = `/api/u/${"cd".repeat(16)}`;
+      const seen = (await (await fetch(`http://127.0.0.1:${port}/.well-known/authzen-configuration${at}`)).json()) as Record<string, unknown>;
+      expect(seen.policy_decision_point).toBe(`https://127.0.0.1:${port}${at}`);
+      expect(seen.access_evaluation_endpoint).toBe(`https://127.0.0.1:${port}${at}/access/v1/evaluation`);
+    } finally {
+      behind.close();
+    }
+  });
+});
+
 describe("an organization on Node: OIDC sign-in, SCIM, and rich requests", async () => {
   const { createServer } = await import("node:http");
   // A tiny OIDC issuer: discovery, a JWKS, and ID tokens signed with its RSA key.
@@ -109,7 +127,7 @@ describe("an organization on Node: OIDC sign-in, SCIM, and rich requests", async
     await new Promise<void>((r) => idp.listen(0, r));
     issuer = `http://localhost:${(idp.address() as AddressInfo).port}`;
     server = okayedServer({ secret: "55".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy, scimToken: "scim-test" } });
-    plain = okayedServer({ secret: "66".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy } });
+    plain = okayedServer({ secret: "66".repeat(32), oidc: { issuer, audience: "okayed" }, org: { policy }, facts: async () => ({ "checks.pass": true }) });
     await new Promise<void>((r) => server.listen(0, r));
     await new Promise<void>((r) => plain.listen(0, r));
     base = `http://localhost:${(server.address() as AddressInfo).port}`;

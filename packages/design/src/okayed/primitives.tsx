@@ -1,12 +1,12 @@
 import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { actionMeta, type Tone } from "./actions";
+import { actionMeta, type TileTone, type Tone } from "./actions";
 
 const TILE_SIZES = { sm: "size-7 rounded-[9px] [&_svg]:size-3.5", md: "size-10 rounded-xl [&_svg]:size-5", lg: "size-14 rounded-2xl [&_svg]:size-7" };
 
 /** A Shortcuts-style gradient tile with the action's icon. */
-export function ActionTile({ act, tone, icon, size = "md", className }: { act?: string; tone?: Tone; icon?: ReactNode; size?: keyof typeof TILE_SIZES; className?: string }) {
+export function ActionTile({ act, tone, icon, size = "md", className }: { act?: string; tone?: TileTone; icon?: ReactNode; size?: keyof typeof TILE_SIZES; className?: string }) {
   const meta = actionMeta(act ?? "*");
   const Icon = meta.icon;
   return (
@@ -122,6 +122,11 @@ export const VERDICT = { allow: { label: "Allowed", cls: "bg-allow/14 text-allow
 
 export function VerdictPill({ verdict, children, className }: { verdict: keyof typeof VERDICT; children?: ReactNode; className?: string }) {
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs", VERDICT[verdict].cls, className)}>{children ?? VERDICT[verdict].label}</span>;
+}
+
+/** Marks a feature that works but may still change. Put it after the feature's heading. */
+export function BetaBadge({ className }: { className?: string }) {
+  return <span className={cn("inline-flex items-center rounded-full bg-primary/12 px-2 py-0.5 font-medium text-primary text-xs", className)}>Beta</span>;
 }
 
 /** A Shortcuts editor block: an icon on the left, a sentence of tokens on the right, stacked into a flow. */

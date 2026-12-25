@@ -9,6 +9,8 @@ import { Spinner } from "@okayed/design/ui/spinner";
 import { ChevronRightIcon, CopyIcon, PlugIcon, PlusIcon, UserRoundKeyIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Gateways } from "../components/gateways";
+import { OwnChecks } from "../components/own-checks";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
 import { useApprovalStyle } from "../lib/style";
@@ -54,6 +56,10 @@ export function SettingsView() {
         </Section>
 
         <ApprovalButtons />
+
+        <OwnChecks />
+
+        <Gateways />
 
         <Section title="Agents" description="Who can ask you for permission. Connect your own over MCP." action={<AddAgent />}>
           <div className="space-y-2">

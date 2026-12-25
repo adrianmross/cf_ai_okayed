@@ -1,5 +1,5 @@
-import { formatRes, type Facts } from "@okayed/engine";
-import type { Connector, CredentialSource } from "@okayed/core";
+import { formatRes, parseRes, type Facts } from "@okayed/engine";
+import type { Connector, CredentialSource, FactSource } from "@okayed/core";
 
 /**
  * GitHub: merge a pull request under a grant, pinned to the commit the grant names. The credential is a stored
@@ -35,6 +35,75 @@ export async function prHead(f: Fetch, token: string, owner: string, repo: strin
   } catch {
     return undefined;
   }
+}
+
+/**
+ * What rules' conditions ask about a pull request (`checks.pass`, `pr.author`, `pr.files`…), read from GitHub. Facts
+ * about a pull request that has moved past the commit asked about are left out, since they'd describe other code.
+ */
+export function githubFacts(o: { credential: CredentialSource; fetch?: Fetch; now?: () => number }): FactSource {
+  const f = o.fetch ?? fetch;
+  return async ({ act, res, names }) => {
+    const wanted = names.filter((n) => n === "checks.pass" || n.startsWith("pr."));
+    const r = res.length === 1 ? parseRes(res[0]!) : null;
+    if (!act.startsWith("github.") || !wanted.length || r?.kind !== "github.pr") return {};
+    const cred = await o.credential({ until: Math.floor((o.now ?? (() => Date.now() / 1000))()) + 60, scope: { owner: r.owner, repo: r.repo } });
+    try {
+      const base = `${API}/repos/${r.owner}/${r.repo}/pulls/${r.number}`;
+      const get = async <T>(url: string): Promise<T | undefined> => {
+        try {
+          const x = await f(url, { headers: headers(cred.token), signal: AbortSignal.timeout(5000) });
+          return x.ok ? ((await x.json()) as T) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const out: Facts = {};
+      const [pass, pr, reviews] = await Promise.all([
+        wanted.includes("checks.pass") && r.sha ? checksPass(f, cred.token, r.owner, r.repo, r.sha) : undefined,
+        wanted.some((n) => n !== "checks.pass") ? get<PullRequest>(base) : undefined,
+        wanted.includes("pr.approvals") ? get<Review[]>(`${base}/reviews?per_page=100`) : undefined,
+      ]);
+      if (pass !== undefined) out["checks.pass"] = pass;
+      if (!pr || (r.sha && pr.head.sha.toLowerCase() !== r.sha)) return out;
+      if (pr.user) out["pr.author"] = pr.user.login;
+      Object.assign(out, { "pr.files": pr.changed_files, "pr.lines": pr.additions + pr.deletions, "pr.base": pr.base.ref, "pr.draft": pr.draft === true, "pr.labels": pr.labels.map((l) => l.name) });
+      // A full page may not be all of them, and a later review can take back an approval.
+      if (reviews && reviews.length < 100) out["pr.approvals"] = approvals(reviews, pr.head.sha);
+      return out;
+    } finally {
+      await cred.release?.().catch(() => undefined);
+    }
+  };
+}
+
+interface PullRequest {
+  user: { login: string } | null;
+  head: { sha: string };
+  base: { ref: string };
+  draft?: boolean;
+  changed_files: number;
+  additions: number;
+  deletions: number;
+  labels: { name: string }[];
+}
+
+interface Review {
+  user: { login: string } | null;
+  state: string;
+  commit_id: string | null;
+  author_association?: string;
+}
+
+/** People with a say in the repository whose latest verdict approves this very commit. */
+function approvals(reviews: Review[], sha: string): number {
+  const latest = new Map<string, boolean>();
+  for (const x of reviews) {
+    if (!x.user || !["OWNER", "MEMBER", "COLLABORATOR"].includes(x.author_association ?? "")) continue;
+    if (x.state === "APPROVED") latest.set(x.user.login, x.commit_id === sha);
+    else if (x.state === "CHANGES_REQUESTED" || x.state === "DISMISSED") latest.set(x.user.login, false);
+  }
+  return [...latest.values()].filter(Boolean).length;
 }
 
 export interface MergeInput {

@@ -5,8 +5,11 @@ export type Risk = "low" | "medium" | "high" | "critical";
 export type Effect = "allow" | "ask" | "deny";
 
 export interface Condition {
+  /** `if` is a formula in `v` (conditions.ts); `checks.pass` and `before` came first and still work. */
   c: string;
   v?: string | number;
+  /** The time zone a formula's days and hours are in. UTC when absent. */
+  tz?: string;
 }
 
 /**
@@ -32,9 +35,24 @@ export interface Rule {
   until?: Unix;
   /** Totals across every grant this rule auto-approves. Once spent, the next one asks the person. */
   budget?: Budget;
-  /** Conditions every grant issued under this rule must carry, e.g. `checks.pass`. */
+  /**
+   * When the rule applies. An `allow` rule needs every one to hold, both when the agent asks and when the permission is
+   * used, so each grant carries those that can still change. An `ask` or `deny` rule is skipped only when one is known
+   * not to hold: what can't be checked never loosens anything.
+   */
   when?: Condition[];
+  /** What an `allow` rule does when a condition doesn't hold or can't be checked. Asks by default. */
+  otherwise?: "ask" | "deny";
   note?: string;
+  /** How the person's library shows it. Decides nothing, and is never on an approval card. */
+  look?: Look;
+}
+
+/** A rule's own name, colour and icon, by the names the design system knows them. */
+export interface Look {
+  name?: string;
+  color?: string;
+  icon?: string;
 }
 
 export interface Budget {

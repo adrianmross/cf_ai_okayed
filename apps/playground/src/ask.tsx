@@ -1,4 +1,4 @@
-import { ActionTile, Choice, Info, NewRuleTile, PostureSlider, RuleEditor, RuleTile, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
+import { ActionTile, BetaBadge, Choice, Info, NewRuleTile, PostureSlider, RuleEditor, RuleTile, agentName, blankRule, factsToTry, tileText, tileTitle } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { CATALOG, DEFAULT_POSTURE, decideAll, fitsAction, labelRes, personalLayer, ruleParts, type Policy, type Rule, type SharedBudget, type Usage } from "@okayed/engine";
@@ -30,7 +30,8 @@ export function AskView() {
   const [editing, setEditing] = useState<{ rule: Rule; isNew: boolean } | null>(null);
   const policy: Policy = { layers: [personalLayer(rules)], ...(budgets.length ? { budgets } : {}) };
   const now = NOW + q.later;
-  const d = decideAll(policy, q.act, [q.res], now, { agent: q.agent, usage });
+  // Nothing is looked up here, so whatever the rules ask about is taken to be fine.
+  const d = decideAll(policy, q.act, [q.res], now, { agent: q.agent, usage, facts: factsToTry(rules.flatMap((r) => r.when ?? []), {}).facts });
   const decidedBy = d.layers.find((l) => l.rule)?.rule;
   const only = decidedBy && ruleParts(decidedBy, now, usage).only;
   const why = d.decidedBy?.startsWith("budget:") ? "A limit is used up." : decidedBy ? `${tileTitle(decidedBy).title}${only ? `, if ${only}` : ""}` : "No rule covers this.";
@@ -67,20 +68,8 @@ export function AskView() {
         <PostureSlider rules={rules} onMove={(next) => (setRules(next), setUsage({}))} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {rules.map((r) => {
-            const p = ruleParts(r, now, usage);
-            const t = tileTitle(r);
-            return (
-              <RuleTile
-                key={r.id}
-                className="motion-safe:animate-rise"
-                act={r.act}
-                effect={r.effect}
-                spent={!!r.budget && /^0 of/.test(p.budget ?? "")}
-                title={t.title}
-                subtitle={[!t.usedWhere && r.res && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, r.until && p.horizon].filter(Boolean).join(" · ")}
-                onClick={() => setEditing({ rule: r, isNew: false })}
-              />
-            );
+            const t = tileText(r, now, usage);
+            return <RuleTile key={r.id} className="motion-safe:animate-rise" act={r.act} effect={r.effect} look={r.look} spent={t.spent} title={t.title} subtitle={t.subtitle} onClick={() => setEditing({ rule: r, isNew: false })} />;
           })}
           <NewRuleTile className="transition-all" onClick={() => setEditing({ rule: blankRule(), isNew: true })} />
         </div>
@@ -89,6 +78,7 @@ export function AskView() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold text-lg">Limits</h2>
+          <BetaBadge />
           <Info>A cap across all your rules. When it runs out, okayed asks you.</Info>
           {budgets.length < BUDGETS.length && (
             <DropdownMenu>

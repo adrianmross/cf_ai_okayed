@@ -12,7 +12,10 @@ vocabularies already in use onto those, so okayed works alongside them rather th
 | **By whom** | person, agent, approver | `sub`, `groups`, `roles` claims | NameID, group attributes | Users, Groups | `iss`, `aud` DIDs |
 | **For how long** | `exp`, uses | token lifetime | session | while active | `exp`, `nbf` |
 
-It's a separate package because none of it is needed to run okayed, and the core shouldn't grow every standard's
+[AuthZEN](gateways.md) isn't in the table because it's how systems ask each other for a decision, whatever their
+vocabulary. okayed asks and answers its questions.
+
+`@okayed/interop` is a separate package because none of it is needed to run okayed, and the core shouldn't grow every standard's
 quirks. The core gains only two general hooks it uses: **limits from outside the person** (`setCeiling`) and
 **agent groups** (`group:<name>` in rules), plus a `readRequest` hook for requests in other formats.
 

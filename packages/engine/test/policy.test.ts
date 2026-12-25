@@ -3,7 +3,7 @@ import { decide, decideAll, defaultPolicy, describeRule, lint, personalLayer, ty
 import { NOW, SHA } from "./fixtures.ts";
 
 const PR = `github:adrianmross/okayed/pull/182@${SHA}`;
-const ASSISTANT = { agent: "agent:assistant" };
+const ASSISTANT = { agent: "agent:assistant", facts: { "checks.pass": true } };
 const you = (...rules: Rule[]): Policy => ({ layers: [personalLayer(rules)] });
 
 describe("the default posture", () => {
@@ -18,6 +18,12 @@ describe("the default posture", () => {
 
   it("requires passing checks on merges it allows", () => {
     expect(decide(p, "github.pr.merge", PR, NOW, ASSISTANT).when).toEqual([{ c: "checks.pass" }]);
+  });
+
+  it("asks about a merge whose checks failed, or can't be checked, without using up a limit", () => {
+    const failed = decide(p, "github.pr.merge", PR, NOW, { agent: "agent:assistant", facts: { "checks.pass": false } });
+    expect(failed).toMatchObject({ verdict: "ask", charges: [], reason: "Asks you (you: merges go ahead when checks pass, but it only applies if checks pass)." });
+    expect(decide(p, "github.pr.merge", PR, NOW, { agent: "agent:assistant" }).reason).toBe("Asks you (you: merges go ahead when checks pass, but okayed couldn't check that checks pass).");
   });
 
   it("has no budgets, but still counts which policy allowed each use", () => {

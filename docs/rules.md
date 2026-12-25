@@ -26,14 +26,61 @@ That becomes a rule: repo `adrianmross/okayed`, condition `checks.pass`, a 14-da
 merge under it is allowed as its own one-time permission, pinned to the PR's head commit, and the permission names
 the rule that allowed it. **Always allow…** on an approval card builds the same kind of rule from a real request.
 
-**Limits are optional.** Put one on a single rule ("up to 30 merges"), or add a limit shared across rules: global
-("everything, 100 points this week"), for one action ("merges, 10 a day") or for one agent ("the assistant, 50 points
-this week, counting what I allow too"). Points weigh actions by risk. When a limit runs out, the next request asks
-you, the card says what used it up, and one tap resets it.
+**Limits (beta) are optional,** and how they work may still change. Put one on a single rule ("up to 30 merges"), or
+add a limit shared across rules: global ("everything, 100 points this week"), for one action ("merges, 10 a day") or
+for one agent ("the assistant, 50 points this week, counting what I allow too"). Points weigh actions by risk. When a
+limit runs out, the next request asks you, the card says what used it up, and one tap resets it.
 
 New users start from the **Balanced** preset and no limits: reads, comments, merges with passing checks, and staging
 deploys are allowed; production deploys and spending ask. These are ordinary rules you can change in Rules, by
 tapping a word, or in words. The model's draft of a rule can't widen what you said.
+
+## Conditions
+
+"Only if" is a list. Each line compares one fact with a value, and you choose whether all of them have to be true or
+any one is enough:
+
+> only if **all** of these are true: **amount** is **at most** **$25** · **day** is **a weekday** · **On call** **says yes**
+
+The same list can be edited as a formula:
+
+```
+amount <= 25 && weekday && check.on_call
+```
+
+Formulas are a small part of [CEL](https://cel.dev): comparisons joined with `&&`, `||`, `!` and brackets, plus
+`in` for lists (`env in ["staging", "preview"]`, `"urgent" in pr.labels`). There are no functions, loops or
+variables, so a formula always ends and can't do anything except answer.
+
+| Fact | For | |
+|---|---|---|
+| `amount` | payments | In US dollars. Another currency can't be told, so it asks. |
+| `spent.today`, `spent.week` | payments | What this agent spent, with this payment. A week is the last 7 days. |
+| `checks.pass` | merges | The commit's checks are green. |
+| `pr.author`, `pr.base` | merges, comments | Text: a GitHub name, a branch. |
+| `pr.files`, `pr.lines`, `pr.approvals` | merges, comments | Numbers. Only approvals of the current commit count, from people with access to the repository. |
+| `pr.labels`, `pr.draft` | merges, comments | A list, and a yes or no. |
+| `env` | deploys | `production`, `staging` or `preview`. |
+| `times.today`, `times.week` | everything | How often this agent did this, with this time. |
+| `weekday`, `day`, `hour` | everything | Your time zone. `day` is `mon` to `sun`, `hour` is 0 to 23. |
+| `check.<name>` | everything | [A check of your own](own-checks.md). |
+
+okayed looks every fact up itself. What an agent says about its request is never used.
+
+**When a condition isn't met**, an Allow rule asks you, and the card says which condition it was. You can have it
+block instead. It can't be set to allow. A fact okayed can't look up counts as not met.
+
+**Ask me and Block rules can have conditions too:** "block deploys if it's Friday". While its condition holds, such a
+rule comes before any Allow rule, even one for a narrower case. It also applies when its condition can't be checked.
+
+An Allow rule's conditions are checked when the agent asks and again just before it acts, except for what can't change,
+such as the amount.
+
+## Looks
+
+A rule's tile has its action's color and icon. You can give it a name, one of ten colors and an icon instead. That
+only changes the tile: it always says whether the rule allows, asks or blocks, rules that block stay grey, and approval
+cards keep the action's own icon.
 
 ## Approvers
 
