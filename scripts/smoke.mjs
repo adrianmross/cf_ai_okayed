@@ -126,6 +126,17 @@ check(g5.status === "granted" && JSON.parse(g5.grant.content).assurance.method =
   const replay = await (await fetch(`${origin}/deploy/staging`, { method: "POST", body: "{}", headers: { "okayed-grant": g, "okayed-proof": p } })).json();
   check(replay.ok === false, `and refuses the same request sent again: ${replay.reason}`);
   server.close();
+
+  // The same kind of permission as a UCAN, for services that take those. It's off until the person allows it.
+  const { openDelegation } = await import("../packages/interop/src/index.ts");
+  const again = await call("POST", `${u}/requests`, signer.token, { act: "site.deploy", res: ["site:example.com/staging"] });
+  await call("GET", `${u}/requests/${again.request.id}?wait=15`, signer.token);
+  const off = await call("POST", `${u}/requests/${again.request.id}/ucan`, signer.token, {}).catch((e) => e);
+  check(off instanceof Error, "an agent can't take a UCAN until the person allows it");
+  await call("PUT", `${u}/agents/${encodeURIComponent(signer.id)}/ucan`, ownerToken, { allow: true });
+  const taken = await call("POST", `${u}/requests/${again.request.id}/ucan`, signer.token, {});
+  const ucan = openDelegation(Uint8Array.from(atob(taken.ucan), (c) => c.charCodeAt(0)));
+  check(ucan.iss.startsWith("did:key:z") && ucan.exp === taken.exp, "then it gets one, signed by the person's okayed");
 }
 
 // Any service's actions, from a capability pack: an agent asks to post to Slack; the person okays it in words.
