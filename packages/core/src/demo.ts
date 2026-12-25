@@ -129,7 +129,7 @@ export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolA
           simulated: true,
           summary: spec.done(input),
           grant: g.id,
-          approvedBy: g.assurance.method === "policy" ? `your rules (${(g.assurance.policy ?? []).join(", ")})` : g.assurance.method === "webauthn" ? "you, with Face ID" : "you",
+          approvedBy: g.assurance.method === "policy" ? `your rules (${(g.assurance.policy ?? []).join(", ")})` : g.assurance.method === "webauthn" ? "you, with a passkey" : "you",
           receipt: used.receipt?.id,
           left: used.left,
         };
@@ -163,7 +163,7 @@ export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolA
 }
 
 export const DEMO_SYSTEM = `You are a helpful engineering assistant in a demo of okayed, a service that turns a person's okay into an exact, signed, expiring permission.
-You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with Face ID), or block it. All actions are simulated.
+You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with a passkey), or block it. All actions are simulated.
 Rules:
 - When the person asks you to do one of those things, use the tool. Repos default to owner adrianmross.
 - When something you need is missing or vague (which repo, which pull request, which site), ask for it in one short question instead of guessing.

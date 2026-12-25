@@ -3,7 +3,7 @@ import { Button } from "@okayed/design/ui/button";
 import { Switch } from "@okayed/design/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import type { Risk } from "@okayed/engine";
-import { BanIcon, CopyIcon, RepeatIcon, ScanFaceIcon } from "lucide-react";
+import { BanIcon, CopyIcon, RepeatIcon, UserRoundKeyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PR } from "./data";
@@ -86,7 +86,7 @@ export function ComponentsView() {
           <Control label="Block">
             <Switch checked={block} onCheckedChange={setBlock} aria-label="Offer blocking" />
           </Control>
-          <Control label="Face ID">
+          <Control label="Passkey">
             <ToggleGroup type="single" variant="outline" size="sm" value={passkey} onValueChange={(v) => v && setPasskey(v as Passkey)}>
               <ToggleGroupItem value="ready">Ready</ToggleGroupItem>
               <ToggleGroupItem value="setup">Not set up</ToggleGroupItem>
@@ -158,7 +158,7 @@ export function ComponentsView() {
             </ToggleGroup>
           </Piece>
           <Piece name="slide-to-confirm" title="SlideToConfirm">
-            <SlideToConfirm icon={<ScanFaceIcon />} onConfirm={() => say("SlideToConfirm: onConfirm()")} />
+            <SlideToConfirm icon={<UserRoundKeyIcon />} onConfirm={() => say("SlideToConfirm: onConfirm()")} />
             <SlideToConfirm label="Slide to stop everything" tone="deny" onConfirm={() => say("SlideToConfirm (deny): onConfirm()")} />
           </Piece>
           <Piece name="hold-slide" title="HoldSlide">

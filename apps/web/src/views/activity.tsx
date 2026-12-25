@@ -25,7 +25,7 @@ export function grantTitle(g: GrantRecord): string {
 
 export function grantVia(g: GrantRecord): string {
   const a = g.grant.assurance;
-  return a.method === "webauthn" ? "with Face ID" : a.method === "policy" ? "by your rules" : "by you";
+  return a.method === "webauthn" ? "with a passkey" : a.method === "policy" ? "by your rules" : "by you";
 }
 
 function stateOf(c: Card): ApprovalState {
