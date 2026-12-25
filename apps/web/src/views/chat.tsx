@@ -1,6 +1,6 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import type { Card, RequestRecord } from "@okayed/core";
-import { Conversation, ConversationContent, ConversationScrollButton } from "@okayed/design/ai/conversation";
+import { Conversation, ConversationContent, ConversationKeepEnd, ConversationScrollButton } from "@okayed/design/ai/conversation";
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
@@ -8,13 +8,14 @@ import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, Step, SwipeDeci
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popover";
 import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { describeRule } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { useAgent } from "agents/react";
-import { ArrowUpIcon, CheckIcon, ChevronRightIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuleFromCard, whyItAsks } from "../components/always-allow";
@@ -22,6 +23,7 @@ import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
 import { passkeysSupported } from "../lib/passkey";
+import { useAboveKeyboard } from "../lib/keyboard";
 
 /** How each of the assistant's tools reads in the chat: its action, and a title from its input. */
 const TOOLS: Record<string, { act: string; title: (i: Record<string, unknown>) => string }> = {
@@ -38,7 +40,7 @@ const SUGGESTIONS: [string, string][] = [
   ["site.deploy", "Deploy example to production"],
   ["github.pr.comment", "Comment on PR #182: ship it"],
   ["spend.money", "Buy example.org for $12"],
-  ["policy", "Always allow merges in okayed for 2 weeks, up to 30 merges"],
+  ["policy", "Always allow merges in okayed for 2 weeks"],
   ["github.read", "Read the okayed repo"],
 ];
 
@@ -67,21 +69,23 @@ export function ChatView() {
     return () => removeEventListener(RESET_CHAT, on);
   }, []);
   const [view, setView] = useState<View>("conversation");
+  const whole = useRef<HTMLDivElement>(null);
+  useAboveKeyboard(whole);
   const busy = chat.status === "submitted" || chat.status === "streaming";
   // Until there's something of the reply to show.
   const last = chat.messages.at(-1);
   const thinking = chat.status === "submitted" || (chat.status === "streaming" && last?.role === "assistant" && !last.parts.some((p) => isToolUIPart(p) || (p.type === "text" && p.text.trim())));
+  // Something is waiting for an answer: that comes first.
+  const asking = !!last?.parts.some((p) => isToolUIPart(p) && p.state === "approval-requested");
   const send = (text: string) => text.trim() && chat.sendMessage({ text: text.trim() });
 
   return (
-    <div className="flex h-[calc(100svh-3rem)] min-h-0 shrink-0 flex-col md:h-[calc(100svh-1rem)]">
-      <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2.5 md:px-6">
+    <div ref={whole} className="flex h-[calc(100svh-3rem)] min-h-0 shrink-0 flex-col bg-background md:h-[calc(100svh-1rem)]">
+      {/* A new chat has nothing to switch between or clear. */}
+      {(chat.messages.length > 0 || view !== "conversation") && <div className="flex shrink-0 animate-rise items-center gap-3 border-b px-5 py-2.5 md:px-6">
         <div className="flex items-center gap-2">
           <ActionTile tone="policy" icon={<span className="font-semibold text-sm">A</span>} size="sm" />
-          <div className="hidden leading-tight sm:block">
-            <div className="font-semibold">Assistant</div>
-            <div className="hidden text-muted-foreground text-xs sm:block">{busy ? "working…" : "every action goes through okayed"}</div>
-          </div>
+          <div className="hidden font-semibold sm:block">Assistant</div>
         </div>
         <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as View)} className="ml-auto">
           <ToggleGroupItem value="conversation">Chat</ToggleGroupItem>
@@ -91,60 +95,98 @@ export function ChatView() {
         <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clearHistory()}>
           <SquarePenIcon /><span className="hidden sm:inline">Reset chat</span><span className="sr-only sm:hidden">Reset chat</span>
         </Button>
-      </div>
+      </div>}
 
-      {view === "conversation" && (
+      {/* A new chat starts at its top; only a conversation is kept at its end. */}
+      {view === "conversation" && chat.messages.length === 0 && !thinking && (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-3xl px-5 py-6 md:px-6"><Suggestions onPick={send} /></div>
+        </div>
+      )}
+      {view === "conversation" && (chat.messages.length > 0 || thinking) && (
         <Conversation className="min-h-0">
-          <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6 md:px-6">
-            {chat.messages.length === 0 ? (
-              <Suggestions onPick={send} />
-            ) : (
-              chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)
-            )}
+          <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-6 pb-16 md:px-6">
+            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
             {thinking && (
               <Message from="assistant">
                 <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
               </Message>
             )}
           </ConversationContent>
+          <ConversationKeepEnd sent={chat.messages.filter((m) => m.role === "user").length} />
           <ConversationScrollButton />
         </Conversation>
       )}
       {view === "receipts" && <ChatReceipts messages={chat.messages} />}
       {view === "transcript" && <Transcript messages={chat.messages} />}
 
-      <Composer busy={busy} onSend={send} onStop={chat.stop} />
+      <Composer busy={busy} quiet={view === "conversation" && chat.messages.length > 0 && !busy && !asking} onSend={send} onStop={chat.stop} />
     </div>
   );
 }
 
 function Suggestions({ onPick }: { onPick: (t: string) => void }) {
   return (
-    <div className="flex flex-col items-center gap-6 py-[8vh] text-center">
-      <div className="space-y-2">
-        <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
-        <p className="mx-auto max-w-[46ch] text-muted-foreground">
-          Ask for something that needs permission. Your rules decide whether it's allowed, and when they ask you, you allow it with Face ID right here.
-        </p>
-      </div>
-      <div className="okayed-stagger grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-        {SUGGESTIONS.map(([act, text]) => (
-          <button
-            key={text}
-            type="button"
-            onClick={() => onPick(text)}
-            className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm okayed-press hover:border-primary/40 hover:shadow-sm"
-          >
-            <ActionTile act={act} size="sm" />
-            <span>{text}</span>
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col items-center gap-6 py-4 text-center md:py-[8vh]">
+      <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
+      <SuggestionList onPick={onPick} className="max-w-2xl" />
     </div>
   );
 }
 
-function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string) => void; onStop: () => void }) {
+function SuggestionList({ onPick, className }: { onPick: (t: string) => void; className?: string }) {
+  return (
+    <div className={cn("okayed-stagger grid w-full grid-cols-1 gap-2 sm:grid-cols-2", className)}>
+      {SUGGESTIONS.map(([act, text]) => (
+        <button
+          key={text}
+          type="button"
+          onClick={() => onPick(text)}
+          className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm okayed-press hover:border-primary/40 hover:shadow-sm"
+        >
+          <ActionTile act={act} size="sm" />
+          <span>{text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** How long the message box stays empty and untouched before it offers some ideas. */
+const QUIET_MS = 5000;
+
+/** A speech bubble over the message box that comes up when nothing has been typed for a while, and opens the suggestions. */
+function Ideas({ quiet, onPick }: { quiet: boolean; onPick: (t: string) => void }) {
+  const [due, setDue] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!quiet) return;
+    const t = setTimeout(() => setDue(true), QUIET_MS);
+    return () => {
+      clearTimeout(t);
+      setDue(false);
+      setOpen(false);
+    };
+  }, [quiet]);
+  if (!due) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <div className="absolute bottom-full left-5 z-10 origin-bottom-left pb-1.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-75 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300 motion-safe:ease-spring md:left-6">
+        <PopoverTrigger className="okayed-press relative flex h-10 items-center gap-2 rounded-full border bg-popover pr-4 pl-3.5 font-medium text-sm shadow-sheet outline-none hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span aria-hidden="true" className="-bottom-[6px] absolute left-7 size-2.5 rotate-45 rounded-br-[3px] border-r border-b bg-popover" />
+          <LightbulbIcon className="size-4 text-primary" />
+          Suggestions
+        </PopoverTrigger>
+      </div>
+      <PopoverContent side="top" align="start" collisionPadding={20} className="max-h-(--radix-popover-content-available-height) w-[min(36rem,calc(100vw-2.5rem))] overflow-y-auto rounded-3xl p-3" aria-label="Suggestions">
+        <SuggestionList onPick={onPick} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** `quiet`: nothing is going on in the chat, so it may offer some ideas. */
+function Composer({ busy, quiet, onSend, onStop }: { busy: boolean; quiet: boolean; onSend: (t: string) => void; onStop: () => void }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   const submit = () => {
@@ -153,9 +195,10 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
     setText("");
   };
   return (
-    <div className="shrink-0 px-4 pt-2 pb-4 md:px-6">
-      <form className="mx-auto max-w-3xl" onSubmit={(e) => (e.preventDefault(), submit())}>
-        <InputGroup className="rounded-3xl bg-card shadow-sheet">
+    <div className="shrink-0 px-5 pt-2 pb-4 md:px-6">
+      <form className="relative mx-auto max-w-3xl" onSubmit={(e) => (e.preventDefault(), submit())}>
+        <Ideas quiet={quiet && !text} onPick={onSend} />
+        <InputGroup className="rounded-3xl bg-card shadow-sm md:shadow-sheet">
           <InputGroupTextarea
             ref={ref}
             value={text}
@@ -166,14 +209,15 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (t: string)
                 submit();
               }
             }}
-            placeholder="Ask the assistant to merge, deploy, comment or buy…"
+            placeholder="Ask to merge, deploy or buy…"
+            rows={1}
             aria-label="Message the assistant"
-            className="min-h-12 px-4 text-[15px] md:text-[15px]"
+            className="max-h-[40svh] min-h-12 flex-none px-4 text-base md:text-[15px]"
           />
           <InputGroupAddon align="block-end" className="justify-between">
             <span className="flex items-center gap-2 text-muted-foreground text-xs">
               <Mic onText={(t) => setText((x) => (x ? `${x} ${t}` : t))} />
-              Actions are simulated. Permissions are real.
+              Actions are simulated
             </span>
             {busy ? (
               <InputGroupButton variant="secondary" size="sm" className="rounded-full" onClick={onStop}>Stop</InputGroupButton>
@@ -472,7 +516,7 @@ function ChatReceipts({ messages }: { messages: UIMessage[] }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-3 px-4 py-6 md:px-6">
-        {rows.length === 0 && <p className="py-16 text-center text-muted-foreground">No receipts in this chat yet. Everything that gets allowed leaves one.</p>}
+        {rows.length === 0 && <p className="py-16 text-center text-muted-foreground">No receipts yet.</p>}
         {rows.map(({ p, req }) => {
           const meta = TOOLS[getToolName(p)] ?? { act: "*", title: () => getToolName(p) };
           return <ChatReceipt key={p.toolCallId} grantId={req!.grantId!} req={req} act={meta.act} title={meta.title((p.input ?? {}) as Record<string, unknown>)} />;
@@ -488,7 +532,7 @@ function Transcript({ messages }: { messages: UIMessage[] }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <ol className="mx-auto max-w-3xl space-y-4 px-4 py-6 font-mono text-xs md:px-6">
-        {messages.length === 0 && <li className="py-16 text-center font-sans text-muted-foreground text-sm">The transcript fills in as you chat.</li>}
+        {messages.length === 0 && <li className="py-16 text-center font-sans text-muted-foreground text-sm">Nothing yet.</li>}
         {messages.flatMap((m) =>
           m.parts.map((part, i) => {
             if (part.type === "text" && part.text.trim()) {

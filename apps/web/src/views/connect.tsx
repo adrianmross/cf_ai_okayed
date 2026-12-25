@@ -40,11 +40,7 @@ export function Connect({ session }: { session: Session }) {
           <ActionTile tone="policy" icon={<PlugIcon />} size="lg" />
           <h1 className="font-semibold text-xl leading-snug"><span className="text-primary">{client}</span> wants to connect to your okayed</h1>
         </div>
-        <ul className="space-y-1.5 text-muted-foreground text-sm">
-          <li>It becomes one of your agents: it can ask you for permission before it acts.</li>
-          <li>It can't allow anything itself, and it never sees a credential.</li>
-          <li>Disconnect it any time in Settings.</li>
-        </ul>
+        <p className="text-muted-foreground">It can ask you for permission, but never allow anything itself.</p>
         <SwipeDecide title={busy === "allow" ? "Connecting…" : busy === "deny" ? "Saying no…" : "Swipe to connect"} label={`Connect ${client}`} disabled={!!busy} onAllow={() => decide(true)} back={{ word: "Not now", onBack: () => decide(false) }} />
         {back && <p className="text-center text-muted-foreground text-xs">Then you'll go back to {back}.</p>}
       </div>

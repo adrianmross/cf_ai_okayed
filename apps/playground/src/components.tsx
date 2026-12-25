@@ -1,4 +1,4 @@
-import { ALWAYS_SPANS, ApprovalCard, BLOCK_SPANS, Figure, HOLD_DURATIONS, HoldSlide, SlideToConfirm, SwipeDecide, type ApprovalFlow, type ApprovalLayout, type ApprovalState, type Mood } from "@okayed/design/okayed";
+import { ALWAYS_SPANS, ApprovalCard, BLOCK_SPANS, Figure, HOLD_DURATIONS, HoldSlide, Info, SlideToConfirm, SwipeDecide, type ApprovalFlow, type ApprovalLayout, type ApprovalState, type Mood } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Switch } from "@okayed/design/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { PR } from "./data";
 
 const REGISTRY = `${(import.meta.env.VITE_WEB_URL as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:8787" : location.origin)}/r`;
+const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copied."), () => toast.error("Couldn't copy."));
 type Passkey = "ready" | "setup" | "unsupported";
 
 const lasting = (s: number | null | undefined) =>
@@ -39,18 +40,18 @@ export function ComponentsView() {
   const buttons = flow !== "swipe";
   const example = flow === "swipe" ? (ask === "pay" ? "approval-card-pay" : "approval-card-swipe") : flow === "hold" ? "approval-card-hold" : layout === "row" ? "approval-card-row" : "approval-card";
   const props = [flow !== "swipe" && `flow="${flow}"`, buttons && layout !== "stack" && `layout="${layout}"`, block && "onBlock={…}"].filter(Boolean).join(" ");
-  const commands = `npx shadcn add ${REGISTRY}/${example}.json\n# or, with "@okayed": "${REGISTRY}/{name}.json" in components.json:\nnpx shadcn add @okayed/${example}`;
+  const command = `npx shadcn add ${REGISTRY}/${example}.json`;
 
   return (
-    <main className="animate-view overflow-x-clip mx-auto max-w-5xl space-y-10 px-4 py-8 md:px-8">
+    <main className="animate-view overflow-x-clip mx-auto max-w-6xl space-y-8 px-5 py-6 md:px-8 md:py-8">
       <section className="space-y-1">
         <h1 className="okayed-display text-3xl md:text-[40px]">Components</h1>
-        <p className="text-muted-foreground">Everything here installs into any shadcn app from okayed's registry. Pick how the decision looks and how it's made.</p>
+        <p className="text-muted-foreground">They install into any shadcn app.</p>
       </section>
 
       <section className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="space-y-5">
-          <Control label="Request" hint="What the agent asks for. A payment is a money card.">
+          <Control label="Request">
             <ToggleGroup type="single" variant="outline" size="sm" value={ask} onValueChange={(v) => v && (setAsk(v as Ask), setState("pending"))}>
               <ToggleGroupItem value="deploy">Deploy</ToggleGroupItem>
               <ToggleGroupItem value="merge">Merge</ToggleGroupItem>
@@ -58,7 +59,7 @@ export function ComponentsView() {
             </ToggleGroup>
           </Control>
           {ask !== "pay" && (
-            <Control label="Risk" hint="From the action itself. High risk turns the card red.">
+            <Control label="Risk">
               <ToggleGroup type="single" variant="outline" size="sm" value={risk} onValueChange={(v) => v && (setRisk(v as Risk), setState("pending"))}>
                 <ToggleGroupItem value="low">Low</ToggleGroupItem>
                 <ToggleGroupItem value="medium">Medium</ToggleGroupItem>
@@ -67,7 +68,7 @@ export function ComponentsView() {
               </ToggleGroup>
             </Control>
           )}
-          <Control label="Flow" hint="Swipe: swipe to allow; hold Always or Deny and rest on how long. Or buttons to tap, or to hold and slide up a ladder.">
+          <Control label="Flow">
             <ToggleGroup type="single" variant="outline" size="sm" value={flow} onValueChange={(v) => v && (setFlow(v as ApprovalFlow), setState("pending"))}>
               <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>
               <ToggleGroupItem value="tap">Tap</ToggleGroupItem>
@@ -75,17 +76,17 @@ export function ComponentsView() {
             </ToggleGroup>
           </Control>
           {buttons && (
-            <Control label="Layout" hint="The main decision with two under it, or all of them in one row.">
+            <Control label="Layout">
               <ToggleGroup type="single" variant="outline" size="sm" value={layout} onValueChange={(v) => v && (setLayout(v as ApprovalLayout), setState("pending"))}>
                 <ToggleGroupItem value="stack">Stack</ToggleGroupItem>
                 <ToggleGroupItem value="row">Row</ToggleGroupItem>
               </ToggleGroup>
             </Control>
           )}
-          <Control label="Block" hint={flow === "swipe" ? "Holding Deny offers how long to block requests like this." : "Offer Block…, a rule that blocks requests like this."}>
+          <Control label="Block">
             <Switch checked={block} onCheckedChange={setBlock} aria-label="Offer blocking" />
           </Control>
-          <Control label="Face ID" hint="Whether this browser has a passkey set up.">
+          <Control label="Face ID">
             <ToggleGroup type="single" variant="outline" size="sm" value={passkey} onValueChange={(v) => v && setPasskey(v as Passkey)}>
               <ToggleGroupItem value="ready">Ready</ToggleGroupItem>
               <ToggleGroupItem value="setup">Not set up</ToggleGroupItem>
@@ -95,11 +96,11 @@ export function ComponentsView() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-medium text-sm">Install</span>
-              <Button size="xs" variant="ghost" onClick={() => navigator.clipboard.writeText(commands.split("\n")[0]!).then(() => toast.success("Copied."), () => toast.error("Couldn't copy."))}>
+              <Button size="xs" variant="ghost" onClick={() => copy(command)}>
                 <CopyIcon />Copy
               </Button>
             </div>
-            <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 font-mono text-xs leading-relaxed" data-testid="install">{commands}</pre>
+            <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 font-mono text-xs leading-relaxed" data-testid="install">{command}</pre>
             <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 font-mono text-xs">{`<ApprovalCard ${props ? `${props} ` : ""}… />`}</pre>
           </div>
         </div>
@@ -130,14 +131,14 @@ export function ComponentsView() {
             />
           </div>
           {state !== "pending" && <Button size="sm" variant="secondary" onClick={() => setState("pending")}>Ask again</Button>}
-          <Log entries={log} />
+          {log.length > 0 && <Log entries={log} />}
         </div>
       </section>
 
       <section className="space-y-4">
-        <div>
-          <h2 className="font-semibold text-lg">The pieces on their own</h2>
-          <p className="text-muted-foreground text-sm">Build your own decision area from these and pass it to the card as <code className="font-mono">actions</code>.</p>
+        <div className="flex items-center gap-1.5">
+          <h2 className="font-semibold text-lg">The pieces</h2>
+          <Info>Build your own decision area from these and pass it to the card as actions.</Info>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Piece name="swipe-decide" title="SwipeDecide">
@@ -172,13 +173,10 @@ export function ComponentsView() {
   );
 }
 
-function Control({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+function Control({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="font-medium text-sm">{label}</div>
-        <div className="text-muted-foreground text-xs">{hint}</div>
-      </div>
+      <div className="font-medium text-sm">{label}</div>
       {children}
     </div>
   );
@@ -187,9 +185,9 @@ function Control({ label, hint, children }: { label: string; hint: string; child
 function Piece({ name, title, children }: { name: string; title: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-3 rounded-2xl border bg-card p-4">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="font-mono font-semibold text-sm">{title}</span>
-        <code className="truncate font-mono text-muted-foreground text-xs">npx shadcn add @okayed/{name}</code>
+        <Button size="icon-xs" variant="ghost" aria-label={`Copy the command that installs ${title}`} onClick={() => copy(`npx shadcn add ${REGISTRY}/${name}.json`)}><CopyIcon /></Button>
       </div>
       {children}
     </div>
@@ -200,15 +198,11 @@ function Log({ entries }: { entries: { n: number; text: string }[] }) {
   return (
     <div className="rounded-2xl border bg-card p-3">
       <div className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">Calls</div>
-      {entries.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Make a decision on the card to see what it calls.</p>
-      ) : (
-        <ol className="space-y-0.5 font-mono text-xs" data-testid="calls">
-          {entries.map((e) => (
-            <li key={e.n}>{e.text}</li>
-          ))}
-        </ol>
-      )}
+      <ol className="space-y-0.5 font-mono text-xs" data-testid="calls">
+        {entries.map((e) => (
+          <li key={e.n}>{e.text}</li>
+        ))}
+      </ol>
     </div>
   );
 }

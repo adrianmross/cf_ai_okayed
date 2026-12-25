@@ -115,6 +115,10 @@ try {
 
   check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), "a long chat scrolls inside its own page, so a new card is never below the screen");
 
+  await page.getByRole("button", { name: "Suggestions" }).click({ timeout: 15000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Read the okayed repo" }).click();
+  check(await page.getByText("12 open issues").waitFor({ timeout: 20000 }).then(() => true, () => false), "left alone, the message box offers suggestions in a bubble, and picking one sends it");
+
   await page.click('button:has-text("Transcript")');
   check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's Face ID assurance");
 
@@ -142,6 +146,17 @@ try {
   await page.click('button:has-text("Save")');
   await page.waitForSelector("text=Rule saved.", { timeout: 10000 });
   check(true, "a rule can be changed in the Shortcuts-style editor");
+
+  const tiles = () => page.locator("button.okayed-tile:visible").count();
+  const all = await tiles();
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await page.waitForSelector("text=/Everything asks you\\. Plus 3 of your own/", { timeout: 10000 });
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length < n, all, { timeout: 10000 });
+  check((await tiles()) === 3, "the slider moves to Ask always, and keeps the three rules that are the person's own");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length === n, all, { timeout: 10000 });
+  check(true, "and Undo brings back the rules as they were");
 
   // A rule with conditions and a look of its own, in place of the one that always asks.
   const sheet = page.getByRole("dialog");

@@ -85,10 +85,10 @@ export function tileText(r: Rule, now: number, usage?: Usage): { title: string; 
   const p = ruleParts(r, now, usage);
   const t = tileTitle(r);
   const what = r.look?.name && (TILE_TITLE[r.act] ?? actionMeta(r.act).title);
-  const sub = [what, !t.usedWhere && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, p.horizon].filter(Boolean).join(" · ");
+  const sub = [what, !t.usedWhere && r.res && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, r.until && p.horizon].filter(Boolean).join(" · ");
   return {
     title: t.title,
-    subtitle: sub || (r.effect === "allow" ? "anywhere, any time" : r.effect === "ask" ? "always asks" : "always blocked"),
+    subtitle: sub,
     spent: !!r.budget && /^0 of/.test(p.budget ?? ""),
   };
 }

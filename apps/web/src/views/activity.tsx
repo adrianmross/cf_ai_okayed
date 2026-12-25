@@ -2,7 +2,7 @@ import type { Card, GrantRecord } from "@okayed/core";
 import { ApprovalCard, Loading, ReceiptCard, type ApprovalState } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@okayed/design/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@okayed/design/ui/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@okayed/design/ui/empty";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@okayed/design/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@okayed/design/ui/tabs";
 import { CATALOG, labelRes } from "@okayed/engine";
@@ -73,7 +73,6 @@ export function ActivityView() {
   return (
     <Page
       title="Activity"
-      description="What's waiting for you, what your agents can do right now, and everything that happened."
       actions={<StopEverything paused={snap.paused} />}
     >
       <Tabs defaultValue={waiting.length ? "waiting" : active.length ? "permissions" : "history"}>
@@ -84,7 +83,7 @@ export function ActivityView() {
         </TabsList>
         <TabsContent value="waiting" className="mt-4">
           {cards.length === 0 ? (
-            <Empty className="border"><EmptyHeader><EmptyTitle>Nothing is waiting for you</EmptyTitle><EmptyDescription>When an agent asks for something your rules don't cover, it shows up here and in the chat.</EmptyDescription></EmptyHeader></Empty>
+            <Empty className="border"><EmptyHeader><EmptyTitle>Nothing is waiting for you</EmptyTitle></EmptyHeader></Empty>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {cards.map((c) => (
@@ -116,13 +115,13 @@ export function ActivityView() {
         </TabsContent>
         <TabsContent value="permissions" className="mt-4 space-y-2">
           {active.length === 0 ? (
-            <Empty className="border"><EmptyHeader><EmptyTitle>No active permissions</EmptyTitle><EmptyDescription>When you or a rule allows something, the agent gets a one-time permission. It stays here until it's used, expires or you take it back.</EmptyDescription></EmptyHeader></Empty>
+            <Empty className="border"><EmptyHeader><EmptyTitle>No active permissions</EmptyTitle></EmptyHeader></Empty>
           ) : (
             active.map(receipt)
           )}
         </TabsContent>
         <TabsContent value="history" className="mt-4 space-y-6">
-          {byDay.size === 0 && <Empty className="border"><EmptyHeader><EmptyTitle>Nothing yet</EmptyTitle><EmptyDescription>Every permission, whether you or a rule allowed it, leaves a signed receipt here once it's used or expires.</EmptyDescription></EmptyHeader></Empty>}
+          {byDay.size === 0 && <Empty className="border"><EmptyHeader><EmptyTitle>Nothing yet</EmptyTitle></EmptyHeader></Empty>}
           {[...byDay].map(([d, gs]) => (
             <section key={d} className="space-y-2">
               <h2 className="font-medium text-muted-foreground text-sm">{d}</h2>
@@ -150,7 +149,7 @@ export function ActivityView() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           <SheetHeader>
             <SheetTitle>Signed permission</SheetTitle>
-            <SheetDescription>okayed signs every permission as a grant: a Nostr event (kind 4841) that expires on its own (NIP-40). Anyone can check the signature; only okayed can spend its uses.</SheetDescription>
+            <SheetDescription>Anyone can check its signature. Only okayed can spend it.</SheetDescription>
           </SheetHeader>
           {event && (
             <div className="space-y-3 px-4 pb-6">
@@ -179,7 +178,7 @@ function StopEverything({ paused }: { paused: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Stop everything?</DialogTitle>
-          <DialogDescription>Every active permission is taken back at once, and your rules stop allowing things on their own until you resume. Agents will have to ask you for everything.</DialogDescription>
+          <DialogDescription>Every permission is taken back, and agents ask you for everything until you resume.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
