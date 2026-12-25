@@ -121,7 +121,9 @@ A rounded square with a gradient by family and a white icon (`lucide`). Sizes `s
 
 ### Posture — `PostureSlider`
 
-One slider from Ask always, through Cautious, to Balanced. It changes the rules when it's let go, not on the way, and
+One thick slider from Ask always, through Cautious, to Balanced, with the stop's name above it and one line below. The
+knob follows the finger and settles on the nearest stop. The fill runs from blue to violet, and at the last stop a few
+specks of light drift along it. It changes the rules when it's let go, not on the way, and
 swaps only the presets' own untouched rules: rules a person wrote or changed stay at every stop, and the line above the
 slider counts them. `posture-model.ts` is the plain logic. Give the move an Undo, as the Rules page does.
 
