@@ -237,6 +237,12 @@ reply, and one that takes the message box's place. It also compares what's left 
 drafts, in `apps/web/src/views/design.tsx`, and not in the registry. In the drafts a small everyday request is allowed
 with a tap, or a press that slides the way it points, as Face ID is the second step. High risk and money are still swiped.
 
+### Site header — `SiteHeader`, `Brand`
+
+Every page outside the app has the same header (`@okayed/design/site`): the logo, then Demo, Playground and Design in one
+order and size, with the page you're on in the foreground colour. The app uses `Brand` in its sidebar and its phone
+header. The logo always goes to the home page.
+
 ## Writing
 
 - Name things the way people do: "Merge PR #182 in okayed", not `github.pr.merge`. Ids appear only in transcripts and

@@ -135,7 +135,7 @@ try {
   await page.goto(`${WEB}/design`);
   const line = page.getByRole("log", { name: "Line, a chat to try" });
   await line.getByRole("button", { name: "Allow", exact: true }).click();
-  await line.getByRole("button", { name: "Allowed with Face ID, details" }).click({ timeout: 10000 });
+  await line.getByRole("button", { name: /^Merge PR #182.*with Face ID/ }).click({ timeout: 10000 });
   check(await line.getByText("used once").isVisible(), "the design page shows each look of an approval in a chat, to try");
   await page.getByRole("radio", { name: "High risk" }).click();
   await line.getByRole("button", { name: "Deny", exact: true }).scrollIntoViewIfNeeded();
@@ -145,7 +145,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(deny.x - 320, deny.y + 6, { steps: 8 });
   await page.mouse.up();
-  check(await line.getByText("Okay, I won't deploy it.").waitFor({ timeout: 5000 }).then(() => true, () => false), "pressing Deny and swiping left in one movement denies, with no wait for a hold");
+  check(await line.getByText("Okay, production stays on #179.").waitFor({ timeout: 5000 }).then(() => true, () => false), "pressing Deny and swiping left in one movement denies, with no wait for a hold");
 
   await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');

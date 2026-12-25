@@ -10,6 +10,7 @@
     "./ui/*": "./src/ui/*.tsx",
     "./ai/*": "./src/ai/*.tsx",
     "./okayed": "./src/okayed/index.ts",
+    "./site": "./src/site.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts"
   },
