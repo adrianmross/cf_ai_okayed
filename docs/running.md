@@ -149,7 +149,8 @@ packages/client      a dependency-free client for agents: ask, wait, merge
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
                      the API and the site
-apps/web             the demo (Chat, Rules, Activity, Settings), React on @okayed/design, and /r/ (the registry)
+apps/web             the demo (Chat, Rules, Activity, Settings), React on @okayed/design, /design (looks for approvals in
+                     a chat) and /r/ (the registry)
 apps/playground      at /playground: ask your rules, build one, see every component configuration, and watch words
                      narrow into a grant; the engine in the browser
 apps/node            the same API on Node: SQLite, in-process timers, no build step

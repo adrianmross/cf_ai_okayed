@@ -31,6 +31,8 @@ const ActivityView = lazy(() => import("./views/activity").then((m) => ({ defaul
 const RulesView = lazy(() => import("./views/rules").then((m) => ({ default: m.RulesView })));
 const SettingsView = lazy(() => import("./views/settings").then((m) => ({ default: m.SettingsView })));
 
+const DesignView = lazy(() => import("./views/design").then((m) => ({ default: m.DesignView })));
+
 const NAV: { route: ViewName; label: string; icon: typeof MessageCircleIcon }[] = [
   { route: "chat", label: "Chat", icon: MessageCircleIcon },
   { route: "rules", label: "Rules", icon: ShieldCheckIcon },
@@ -66,6 +68,8 @@ export function App() {
     return <Welcome note="An app wants to connect to your okayed. Start, or use your account, and you'll be asked to allow it." signedIn={false} onSession={keep} onOpen={() => undefined} />;
   }
   if (route === "home") return <Welcome signedIn={!!session} onSession={keep} onOpen={() => go("chat")} />;
+  // Anyone can look: it needs no account.
+  if (route === "design") return <Suspense fallback={<Loading className="min-h-svh" />}><DesignView /></Suspense>;
   if (!session) return <Begin onSession={keep} onFail={() => go("home")} />;
   return (
     <OkayedProvider session={session} onSignOut={signOut} onReset={reset}>

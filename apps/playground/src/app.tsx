@@ -35,7 +35,8 @@ export function App() {
             <ToggleGroupItem value="orgs">Sign-in &amp; orgs</ToggleGroupItem>
             <ToggleGroupItem value="components">Components</ToggleGroupItem>
           </ToggleGroup>
-          <a href={`${WEB.replace(/\/$/, "")}/chat`} className="ml-auto whitespace-nowrap md:ml-0 text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
+          <a href={`${WEB.replace(/\/$/, "")}/design`} className="ml-auto whitespace-nowrap md:ml-0 text-muted-foreground text-sm underline-offset-4 hover:underline">Design</a>
+          <a href={`${WEB.replace(/\/$/, "")}/chat`} className="whitespace-nowrap text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
         </div>
       </header>
       <Suspense fallback={<Loading className="min-h-svh" />}>
