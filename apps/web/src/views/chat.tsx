@@ -99,14 +99,16 @@ export function ChatView() {
         </Button>
       </div>
 
-      {view === "conversation" && (
+      {/* A new chat starts at its top; only a conversation is kept at its end. */}
+      {view === "conversation" && chat.messages.length === 0 && !thinking && (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-3xl px-5 py-6 md:px-6"><Suggestions onPick={send} /></div>
+        </div>
+      )}
+      {view === "conversation" && (chat.messages.length > 0 || thinking) && (
         <Conversation className="min-h-0">
           <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-6 pb-16 md:px-6">
-            {chat.messages.length === 0 ? (
-              <Suggestions onPick={send} />
-            ) : (
-              chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)
-            )}
+            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
             {thinking && (
               <Message from="assistant">
                 <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
@@ -127,7 +129,7 @@ export function ChatView() {
 
 function Suggestions({ onPick }: { onPick: (t: string) => void }) {
   return (
-    <div className="flex flex-col items-center gap-6 py-[8vh] text-center">
+    <div className="flex flex-col items-center gap-6 py-4 text-center md:py-[8vh]">
       <div className="space-y-2">
         <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
         <p className="mx-auto max-w-[46ch] text-muted-foreground">
