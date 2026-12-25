@@ -10,6 +10,7 @@ import { DEFAULT_POSTURE, type Rule } from "@okayed/engine";
 import { ChevronRightIcon, CopyIcon, KeyRoundIcon, PlugIcon, RotateCcwIcon, ScanFaceIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Gateways } from "../components/gateways";
 import { OwnChecks } from "../components/own-checks";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
@@ -89,6 +90,8 @@ export function SettingsView() {
         </Section>
 
         <OwnChecks />
+
+        <Gateways />
 
         <Section title="Agents" description="Agents that can ask you for permission. The assistant is the one in Chat; connect your own over MCP." action={<div className="flex gap-2"><TrustWorkload /><ConnectAgent /></div>}>
           <div className="space-y-2">
