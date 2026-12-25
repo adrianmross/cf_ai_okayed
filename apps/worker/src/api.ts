@@ -110,7 +110,7 @@ const INFO = {
     "POST /api/u/:user/cards/:card/deny": "owner",
     "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up Face ID / Touch ID for approving",
     "POST /api/u/:user/approvers": "owner: { pubkey, name } pairs an approver app on another device",
-    "GET /api/u/:user/approvers/inbox": "approver app, signed (NIP-98): approvals waiting for it",
+    "GET /api/u/:user/approvers/inbox": "approver app, signed (NIP-98): approvals waiting for it, each with its full draft",
     "POST /api/u/:user/approvals": "approver app: { event } a signed kind-4845 answer",
     "WS /agents/okayed-chat/:user?token=": "owner: the demo chat (Agents SDK AIChatAgent)",
     "POST /api/u/:user/grants/:grant/revoke": "owner: { reason? }",

@@ -1,0 +1,24 @@
+{
+  "name": "@okayed/approver",
+  "version": "0.1.0",
+  "description": "For apps that approve okayed requests: read what's waiting, check it says what you'd sign, and answer with a key.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vectors.json": "./vectors.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "vectors": "node scripts/vectors.mjs"
+  },
+  "dependencies": {
+    "@okayed/engine": "workspace:*",
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

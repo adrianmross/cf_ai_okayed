@@ -42,7 +42,10 @@ passkey in the browser. The approver is a port, so an approval can also go to an
 phone: pair the app's public key (Settings, or `POST /approvers`), and okayed keeps what's waiting in an inbox the app reads with
 a signed request (NIP-98). The app answers with a signed approval event (kind 4845), which becomes the grant's proof
 (`assurance.method: "approver"`). A `Notifier` port can wake the app; the wake carries nothing. okayed's side is
-built and tested end to end. No app ships with it yet.
+built and tested end to end.
+
+Any app can be an approver. [The approver standard](approver-standard.md) says how, and
+[`apps/approver`](../apps/approver) is a small sample to try or copy.
 
 ## Interpreting people
 
