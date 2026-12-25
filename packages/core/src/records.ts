@@ -34,6 +34,18 @@ export interface AgentRecord {
   groups?: string[];
 }
 
+/** A gateway or an app that asks okayed on behalf of agents, over AuthZEN. Its token does nothing else. */
+export interface GatewayRecord {
+  id: string;
+  name: string;
+  tokenHash: string;
+  /** The agents it may ask for. */
+  agents: string[];
+  createdAt: number;
+}
+
+export type GatewayView = Omit<GatewayRecord, "tokenHash">;
+
 export type RequestStatus = "pending" | "granted" | "denied" | "expired";
 
 export interface RequestRecord {
@@ -152,5 +164,7 @@ export interface Snapshot {
   packs: CapabilityPack[];
   /** Your own checks, without their secrets. */
   checks: CheckView[];
+  /** Gateways that may ask about your agents, without their tokens. */
+  gateways: GatewayView[];
 }
 

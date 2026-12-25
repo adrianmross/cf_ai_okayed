@@ -125,7 +125,7 @@ function AddCheck() {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+export function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <div className="font-medium">{label}</div>

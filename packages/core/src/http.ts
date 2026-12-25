@@ -1,4 +1,5 @@
 import { KIND } from "@okayed/grant";
+import { handleAuthzen, isAuthzen } from "./authzen.ts";
 import { performWithGrant, type Connector } from "./connectors.ts";
 import { bearerOf } from "./identity.ts";
 import type { RelyingParty } from "./passkeys.ts";
@@ -14,6 +15,8 @@ import type { OkayedService } from "./service.ts";
 export type Caller = { kind: "owner" } | { kind: "agent"; agent: string } | { kind: "anyone" };
 
 export interface ApiHooks {
+  /** The origin people reach this at, when it isn't the request's own (behind a proxy that ends TLS). */
+  origin?: string;
   /** Tools agents act through, at POST /tools/<connector id>. */
   connectors?: Connector<any>[];
   /** Turns the browser's claimed origin into a passkey relying party, or throws. Same-origin only by default. */
@@ -61,6 +64,10 @@ export function sameOrigin(origin: unknown, req: Request): RelyingParty {
 /** Handles one call to a person's okayed. `path` is everything after `/api/u/<user>`, e.g. `/requests`. */
 export async function handleApi(svc: OkayedService, req: Request, path: string, hooks: ApiHooks = {}): Promise<Response> {
   const url = new URL(req.url);
+  if (isAuthzen(path)) {
+    const base = url.pathname.endsWith(path) ? url.pathname.slice(0, -path.length) : "";
+    return handleAuthzen(svc, req, path, (hooks.origin ?? url.origin) + base, hooks);
+  }
   try {
     const out = await route(svc, req, path, url, hooks);
     if (out instanceof Response) return out;
@@ -153,6 +160,8 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /stop") return changed(svc.stop(typeof b.reason === "string" && b.reason ? b.reason : undefined).then((revoked) => ({ revoked })));
   if (r === "POST /resume") return changed(svc.resume());
   if (r === "POST /agents") return changed(svc.addAgent(String(b.name ?? "agent")), 201);
+  if (r === "POST /gateways") return changed(svc.addGateway(b), 201);
+  if ((x = /^DELETE \/gateways\/([a-z0-9-]+)$/.exec(r))) return changed(svc.removeGateway(x[1]!));
   if (r === "POST /trusts") return changed(svc.trustWorkload(b), 201);
   if (r === "PUT /targets") return changed(svc.setTargets(b as never));
   if (r === "PUT /policy") return changed(svc.setRules(b.rules));

@@ -10,6 +10,8 @@ import {
   OkayedService,
   OpenAICompatibleDrafter,
   SystemClock,
+  authzenMetadata,
+  authzenUser,
   cryptoRandom,
   enablePacks,
   handleApi,
@@ -34,7 +36,7 @@ export interface NodeOptions {
   secret: string;
   /** SQLite file, or ":memory:". */
   db?: string;
-  /** Other origins the web app is served from; passkeys bind to them. */
+  /** Origins people reach okayed or its web app at: passkeys bind to them, and AuthZEN callers are given them. */
   origins?: string[];
   /** An OIDC provider whose ID token stands in for the owner token. */
   oidc?: { issuer: string; audience: string };
@@ -109,6 +111,10 @@ export function okayedServer(o: NodeOptions): Server {
 
   const handle = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
+    // Behind a proxy that ends TLS, requests arrive as http; `origins` knows the address people use.
+    const origin = o.origins?.filter((x) => URL.canParse(x)).map((x) => new URL(x)).find((x) => x.host === url.host)?.origin ?? url.origin;
+    const pdp = req.method === "GET" ? authzenUser(url.pathname) : null;
+    if (pdp) return Response.json(authzenMetadata(`${origin}/api/u/${pdp}`));
     if (directory && (url.pathname === "/scim/v2" || url.pathname.startsWith("/scim/v2/"))) {
       return handleScim(directory, req, url.pathname.slice("/scim/v2".length), { token: o.org!.scimToken!, base: `${url.origin}/scim/v2` });
     }
@@ -126,6 +132,7 @@ export function okayedServer(o: NodeOptions): Server {
     const svc = person(m[1]!);
     if (!(await svc.exists())) return Response.json({ error: "no such user" }, { status: 404 });
     return handleApi(svc, req, m[2]!, {
+      origin,
       connectors,
       readRequest: readRichRequests(),
       relyingParty: (origin, r) => {

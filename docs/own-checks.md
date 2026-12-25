@@ -9,7 +9,7 @@ There are two kinds. Use the first when okayed can reach your check over the int
 
 okayed posts a question to your address each time a rule needs the answer. The question is an
 [AuthZEN](https://openid.net/specs/authorization-api-1_0.html) access evaluation, so an existing policy engine that
-speaks AuthZEN can answer it as it is.
+speaks AuthZEN can answer it as it is. It works the other way too: [a gateway can ask okayed](gateways.md).
 
 ```json
 {
