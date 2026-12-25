@@ -292,7 +292,7 @@ type Respond = (r: { id: string; approved: boolean; reason?: string }) => unknow
 
 function ChatMessage({ message, latest, respond }: { message: UIMessage; latest: boolean; respond: Respond }) {
   return (
-    <Message from={message.role} className="animate-rise">
+    <Message from={message.role} className={cn("animate-rise", message.role === "assistant" && "max-w-full")}>
       {message.parts.map((part, i) => {
         if (part.type === "text") {
           if (!part.text.trim()) return null;
@@ -332,10 +332,10 @@ function howOf(method: string | undefined): string {
   return method === "webauthn" ? "with Face ID" : method === "policy" ? "by your rules" : method === "approver" ? "on your phone" : "by you";
 }
 
-/** The rules a permission came from, in words. One removed since has no words left, so it's left out. */
+/** The rules a permission came from, in words, without how often each has been used. One removed since is left out. */
 function rulesOf(ids: string[] | undefined, snap: Snapshot | null): string[] {
   const all = snap?.policy.described.flatMap((l) => l.rules) ?? [];
-  return (ids ?? []).flatMap((id) => all.find((r) => r.id === id)?.text ?? []);
+  return (ids ?? []).flatMap((id) => all.find((r) => r.id === id)?.text.replace(/, used \d+ times?\b/, "") ?? []);
 }
 
 /**
