@@ -51,6 +51,8 @@ const a = await okayed.ask("invoice.send", ["invoice:acme/7"], "It's due today")
 if (a.status === "granted") await fetchWithGrant(a.event!, key, "https://api.example.com/invoices/7/send", { method: "POST" });
 ```
 
+Python agents do the same with [`okayed.signed`](../python/README.md#call-another-api).
+
 An agent sets its key once. After that only the owner can change it (`PUT /agents/:agent/key`), which takes back every
 permission the old key held. Removing the agent does the same.
 
