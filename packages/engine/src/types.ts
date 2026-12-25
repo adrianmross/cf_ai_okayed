@@ -108,6 +108,8 @@ export interface GrantDraft {
   uses: number;
   risk: Risk;
   from: { utterance: string; request: string | null };
+  /** The agent's public key. A use of the grant must then come with a request this key signed. */
+  key?: string;
 }
 
 /** One thing that was asked for and not granted, with the reason. */

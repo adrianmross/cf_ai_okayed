@@ -126,6 +126,8 @@ invocation's arguments. They're the closest thing in the wild to an okayed grant
 - `ucanForGrant(grant, { audience })` and `requestFromUcan(delegation)` go each way. Reading accepts only exact
   policies. A glob or a powerline (`sub: null`) is refused, never approximated into something wider.
 
+An agent with its own key (`grant.key`, see [verify.md](verify.md)) has a DID to be the audience: `didKey(grant.key)`.
+
 What doesn't map: use counts (UCANs are stateless, so "once" needs the issuer to see each use) and okayed's
 conditions, which ride in `meta`. These are payloads. Signing the UCAN envelope (DAG-CBOR with a varsig) is a UCAN
 library's job.

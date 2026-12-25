@@ -31,6 +31,8 @@ export interface AgentRecord {
   workload?: { issuer: string; subject: string; audience: string };
   /** Groups it's in: rules and limits for `group:<name>` cover it. */
   groups?: string[];
+  /** Its public key. Grants issued to it are tied to this key, so a copy of one is no use without it. */
+  key?: string;
 }
 
 export type RequestStatus = "pending" | "granted" | "denied" | "expired";
@@ -119,11 +121,15 @@ export interface VerifyInput {
   res: string;
   consume: boolean;
   facts?: Facts;
+  /** The agent's signed request, for a grant tied to its key. */
+  proof?: unknown;
+  /** Set by okayed's own tools, where the agent has already signed in with its token. Never read from a request. */
+  signedIn?: boolean;
 }
 
 export type VerifyResult =
   | { ok: true; grant: string; left: number; receipt?: NostrEvent }
-  | { ok: false; code: UseCode | "unknown_grant" | "bad_event"; reason: string };
+  | { ok: false; code: UseCode | "unknown_grant" | "bad_event" | "bad_proof"; reason: string };
 
 export interface Snapshot {
   userId: string;
@@ -138,7 +144,7 @@ export interface Snapshot {
   grants: (GrantRecord & { sentence: string })[];
   audit: AuditEntry[];
   chat: ChatMessage[];
-  agents: { id: string; name: string; createdAt: number; workload?: { issuer: string; subject: string; audience: string }; groups?: string[] }[];
+  agents: { id: string; name: string; createdAt: number; workload?: { issuer: string; subject: string; audience: string }; groups?: string[]; key?: string }[];
   targets: Targets;
   /** What each standing policy has spent, by rule id. */
   usage: Usage;

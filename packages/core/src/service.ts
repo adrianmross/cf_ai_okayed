@@ -23,8 +23,11 @@ import {
   type Usage,
 } from "@okayed/engine";
 import {
+  PROOF_WINDOW,
   buildGrant,
+  checkProof,
   grantTemplate,
+  isPublicKey,
   openGrantEvent,
   policyTemplate,
   receiptTemplate,
@@ -167,7 +170,35 @@ export class OkayedService implements FlowTarget {
     });
   }
 
+  /**
+   * Ties an agent's permissions to its public key: each grant it gets from now on names the key, and a use must come
+   * with a request the key signed. The agent sets its key once, with its token; only the person can replace or remove
+   * it (`replace`), which takes back what the old key held.
+   */
+  async setAgentKey(id: string, key: unknown, replace = false): Promise<{ agent: string; key: string | null }> {
+    if (!(replace && key === null) && !isPublicKey(key)) throw new OkayedError(400, "key must be a BIP-340 public key: 64 lowercase hex characters");
+    const next = key as string | null;
+    const old = await this.d.store.transaction(async (tx) => {
+      const a = await tx.get<AgentRecord>(id);
+      if (!a) throw new OkayedError(404, `no agent ${id}`);
+      const { key: before, ...rest } = a;
+      if ((before ?? null) === next) return undefined;
+      if (before && !replace) throw new OkayedError(409, `${id} already has a key; you can replace it as the owner`);
+      await tx.put<AgentRecord>(id, next ? { ...rest, key: next } : rest);
+      await this.audit(tx, { type: "agent", text: next ? `${id} now signs its requests with key ${next.slice(0, 8)}.` : `${id} no longer has a key.`, ref: id });
+      return before;
+    });
+    if (old) await this.revokeKey(old, "the agent's key changed");
+    return { agent: id, key: next };
+  }
+
+  private async revokeKey(key: string, reason: string): Promise<void> {
+    const held = [...(await this.d.store.list<GrantRecord>("grant:")).values()].filter((g) => g.status === "active" && g.grant.key === key);
+    for (const g of held) await this.revoke(g.grant.id, reason);
+  }
+
   async removeAgent(id: string): Promise<void> {
+    const key = (await this.d.store.get<AgentRecord>(id))?.key;
     await this.d.store.transaction(async (tx) => {
       await tx.delete(id);
       const t = await this.targets(tx);
@@ -175,6 +206,7 @@ export class OkayedService implements FlowTarget {
       await tx.put("targets", t);
       await this.audit(tx, { type: "agent", text: `Removed agent ${id}; its token no longer works.`, ref: id });
     });
+    if (key) await this.revokeKey(key, "the agent was removed");
   }
 
   /** Puts an agent in groups, so rules and limits for `group:<name>` cover it. An empty list takes it out of all. */
@@ -310,7 +342,7 @@ export class OkayedService implements FlowTarget {
         await this.audit(tx, { type: "deny", text: `Refused ${request.id}: ${rec.reason}`, ref: request.id });
         return { rec, card: null as Card | null, auto: false };
       }
-      const card = grantCard(`c_${this.d.random.hex(8)}`, result, "request", now);
+      const card = await this.tieToKey(tx, grantCard(`c_${this.d.random.hex(8)}`, result, "request", now));
       if (result.decision.spent) {
         card.topUp = result.decision.spent;
         card.notes.push(await this.statement(tx, result.decision.spent));
@@ -513,7 +545,7 @@ export class OkayedService implements FlowTarget {
       const policy = await this.policy(tx);
       const targets = await this.targets(tx);
       const pending = draft.intent === "grant" ? await this.pendingRequests(tx, now) : [];
-      const card = chatCard(`c_${this.d.random.hex(8)}`, text, draft, { policy, targets, pending, now, usage: await this.usage(tx), groups: await this.groups(tx) });
+      const card = await this.tieToKey(tx, chatCard(`c_${this.d.random.hex(8)}`, text, draft, { policy, targets, pending, now, usage: await this.usage(tx), groups: await this.groups(tx) }));
       card.drafter = this.d.drafter.name;
       await tx.put(`card:${card.id}`, card);
       await this.say(tx, { role: "okayed", text: card.sentence, cardId: card.id });
@@ -693,11 +725,22 @@ export class OkayedService implements FlowTarget {
     if (!id) return { ok: false, code: "unknown_grant", reason: "pass the grant event or its id" };
     const grantId = id;
 
-    const result = await this.d.store.transaction(async (tx): Promise<VerifyResult & { use?: number }> => {
+    const result = await this.d.store.transaction(async (tx): Promise<VerifyResult & { use?: number; proof?: string }> => {
       const rec = await tx.get<GrantRecord>(`grant:${grantId}`);
       if (!rec) return { ok: false, code: "unknown_grant", reason: "this issuer never issued that grant" };
       if (input.event !== undefined && (input.event as NostrEvent).id !== rec.event.id) {
         return { ok: false, code: "bad_event", reason: "the event is not the one this issuer published" };
+      }
+      const proofs = await this.recentProofs(tx, now);
+      let proof: string | undefined;
+      if (rec.grant.key && !input.signedIn) {
+        const signed = checkProof(input.proof, { key: rec.grant.key, grant: grantId, now });
+        const reason = !signed.ok ? signed.reason : proofs[signed.id] ? "the signed request was already used" : null;
+        if (reason) {
+          await this.audit(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${reason}.`, ref: grantId });
+          return { ok: false, code: "bad_proof", reason };
+        }
+        if (signed.ok) proof = signed.id;
       }
       const meta = await this.meta(tx);
       const state = { revoked: rec.status === "revoked", used: rec.used, issuedAt: rec.grant.nbf, ...(meta.stoppedAt !== undefined ? { stoppedAt: meta.stoppedAt } : {}) };
@@ -707,19 +750,26 @@ export class OkayedService implements FlowTarget {
         return check;
       }
       if (!input.consume) return { ok: true, grant: grantId, left: rec.grant.uses - rec.used };
+      if (proof) await tx.put("proofs", { ...proofs, [proof]: now });
       rec.used += 1;
       if (rec.used >= rec.grant.uses) rec.status = "used";
       await tx.put(`grant:${grantId}`, rec);
       await this.audit(tx, { type: "use", text: `Used ${grantId.slice(0, 8)}: ${input.act} on ${input.res} (${check.left} left).`, ref: grantId });
-      return { ok: true, grant: grantId, left: check.left, use: rec.used };
+      return { ok: true, grant: grantId, left: check.left, use: rec.used, ...(proof ? { proof } : {}) };
     });
     if (!result.ok || !result.use) {
-      const { use: _u, ...rest } = result as VerifyResult & { use?: number };
+      const { use: _u, proof: _p, ...rest } = result as VerifyResult & { use?: number; proof?: string };
       return rest as VerifyResult;
     }
-    const receipt = await this.d.signer.sign(receiptTemplate({ v: 0, grant: grantId, use: result.use, left: result.left, act: input.act, res: canonRes(input.res) ?? input.res, at: now }));
+    const receipt = await this.d.signer.sign(receiptTemplate({ v: 0, grant: grantId, use: result.use, left: result.left, act: input.act, res: canonRes(input.res) ?? input.res, at: now, ...(result.proof ? { proof: result.proof } : {}) }));
     await this.d.store.transaction((tx) => this.audit(tx, { type: "receipt", text: `Receipt for use ${result.use} of ${grantId.slice(0, 8)}.`, ref: grantId, event: receipt }));
     return { ok: true, grant: grantId, left: result.left, receipt };
+  }
+
+  /** Signed requests already spent, kept until they'd be too old to use again anyway. */
+  private async recentProofs(tx: Pick<Store, "get">, now: number): Promise<Record<string, number>> {
+    const all = (await tx.get<Record<string, number>>("proofs")) ?? {};
+    return Object.fromEntries(Object.entries(all).filter(([, at]) => now - at <= 2 * PROOF_WINDOW));
   }
 
   // ---------- lifecycle steps (called by the flow; all idempotent) ----------
@@ -761,6 +811,7 @@ export class OkayedService implements FlowTarget {
         await this.audit(tx, { type: "deny", text: `Not issued: ${reason}`, ref: cardId });
         return null;
       };
+      if (draft.key && (await tx.get<AgentRecord>(draft.aud))?.key !== draft.key) return close("the agent's key changed");
       if (assurance.method === "policy" && meta.paused) return close("rules are paused after Stop everything");
       const usage = await this.usage(tx);
       const decision = decideAll(await this.policy(tx), draft.act, draft.res, now, { ...ctx, usage });
@@ -900,6 +951,12 @@ export class OkayedService implements FlowTarget {
 
   private async pendingRequests(tx: Pick<Store, "list">, now: number): Promise<Request[]> {
     return [...(await tx.list<RequestRecord>("req:")).values()].filter((r) => r.status === "pending" && r.request.exp > now).map((r) => r.request);
+  }
+
+  /** Puts the agent's key in the draft, so what the person approves already names it. */
+  private async tieToKey(tx: Pick<Store, "get">, card: Card): Promise<Card> {
+    const key = card.draft && (await tx.get<AgentRecord>(card.draft.aud))?.key;
+    return key ? { ...card, draft: { ...card.draft!, key } } : card;
   }
 
   private async meta(tx: Pick<Store, "get">): Promise<Meta> {

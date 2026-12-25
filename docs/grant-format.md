@@ -57,6 +57,7 @@ Every event's `content` is the [JCS](https://www.rfc-editor.org/rfc/rfc8785) ser
 | `risk` | `low` \| `medium` \| `high` \| `critical` | Computed by the engine, not by the model. |
 | `assurance` | `{method, at, proof?, policy?}` | How the person confirmed: `webauthn` (a passkey) or `approver` (a paired app), each with a `proof`, or `web-click` (a plain tap). For `policy` (a standing rule allowed it), `policy` lists the rules that allowed it and the shared budgets it drew on (`budget:<id>`). |
 | `from` | `{utterance, request}` | The person's words, and the request id it answers (`null` for a pre-approval). For audit only; never used to decide. |
+| `key` | hex(32), optional | The agent's BIP-340 public key. When present, a use must come with a request signed by it ([below](#signed-requests)). Verifiers that don't check it must refuse the grant. |
 | `nonce` | hex(8+) | Makes otherwise identical grants distinct. |
 
 ### Event
@@ -138,7 +139,7 @@ To check it:
 
 1. Recompute the challenge as `base64url(sha256(JCS(binding)))`. It must equal `clientDataJSON.challenge`.
 2. Check `binding.draft` against the grant: the draft is the grant without `id`, `iss`, `assurance`, `nonce` and
-   `v`, and with `nbf`/`exp` as proposed.
+   `v` (`key` stays, so the approval covers it), and with `nbf`/`exp` as proposed.
 3. Verify the signature over `authenticatorData || sha256(clientDataJSON)` with `publicKey`, with user verification
    required.
 
@@ -170,7 +171,7 @@ signed within the last minute). The inbox lists `{card, binding, sentence, act, 
 ```ts
 Request    { v: 0, id, aud, act, res: string[], why: string, at, exp }
 Revoke     { v: 0, grant: id, reason: string, at }
-UseReceipt { v: 0, grant: id, use: n, left: n, act, res, at }
+UseReceipt { v: 0, grant: id, use: n, left: n, act, res, at, proof? }   // proof: id of the signed request
 Stop       { v: 0, reason: string, at }
 ApprovalAnswer { v: 0, binding: { v: 0, card, draft, nonce }, verdict: "allow" | "deny" }
 Policy     { v: 0, layers: [{ name, default: "allow" | "ask" | "deny" | "abstain", rules: Rule[] }], budgets?: SharedBudget[], at }
@@ -186,6 +187,33 @@ Rule       { id, effect: "allow" | "ask" | "deny", act, res?, agent?,
 Risk costs for budgets: `low` 1, `medium` 3, `high` 8, `critical` 20. A policy event (kind 34840) is signed whenever
 the person's rules change. What each rule has spent is service state, not part of any event.
 
+## Signed requests
+
+Without a `key`, whoever has a copy of a grant can use it. With one, the agent also signs every request it makes under
+the grant. The signature is a [NIP-98](https://github.com/nostr-protocol/nips/blob/master/98.md) event:
+
+```json
+{
+  "kind": 27235,
+  "pubkey": "<grant.key>",
+  "created_at": 1761735700,
+  "tags": [
+    ["u", "https://api.example.com/invoices/7/send"],
+    ["method", "POST"],
+    ["payload", "<sha256 of the body; of nothing when there is none>"],
+    ["x", "<grant id>"],
+    ["nonce", "<random hex>"]
+  ],
+  "content": ""
+}
+```
+
+The request carries both events as base64url JSON, in the `Okayed-Grant` and `Okayed-Proof` headers. The API's own
+`Authorization` header is untouched. A verifier refuses a proof more than 60 seconds from its clock, one with a repeated
+tag, and one it has already seen. `u` is the full URL with its query and without the fragment.
+
+[`@okayed/verify`](verify.md) does all of this.
+
 ## Verifying a use
 
 A verifier checks all of these, in order, and refuses on the first failure:
@@ -195,8 +223,9 @@ A verifier checks all of these, in order, and refuses on the first failure:
 3. `nbf <= now < exp`.
 4. `aud` is the caller, `act` equals the requested action exactly, and the requested resource is one of `res`
    exactly.
-5. Every `when` condition is known and holds.
+5. Every `when` condition is known and holds. If the grant has a `key`, the request is signed by it, as above.
 6. The grant is not revoked and no emergency stop came after it, which only the issuer knows: ask `POST /verify`.
-7. Spending a use is atomic at the issuer (`POST /verify` with `"consume": true`), which returns a 4843 receipt.
+7. Spending a use is atomic at the issuer (`POST /verify` with `"consume": true`), which returns a 4843 receipt. A grant
+   with a `key` needs the signed request too (`"proof"`). okayed spends each one once, and names it in the receipt.
 
 Checks 1–5 can run offline. Checks 6 and 7 need the issuer.

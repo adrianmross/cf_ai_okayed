@@ -4,10 +4,13 @@
   "description": "A small client for agents and tools: ask okayed, wait for the grant, use it.",
   "license": "MIT",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./signed": "./src/signed.ts" },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@okayed/grant": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
