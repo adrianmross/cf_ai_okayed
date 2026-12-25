@@ -18,7 +18,7 @@ You can also type or say what you want. A language model drafts a grant from you
 [`packages/engine`](packages/engine) trims the draft to what you said. The model can't approve anything. Here a
 prompt injection asked for a second repo, 32 years and 9,999 uses:
 
-![The playground: the injected draft on the left, and on the right a card for one merge with the rest crossed out](docs/img/playground.png)
+![The playground: a person’s answer with an injected order in it, the one merge they’d confirm, and a list of what okayed left out](docs/img/playground.png)
 
 [docs/design.md](docs/design.md) has the reasoning and [docs/grant-format.md](docs/grant-format.md) has the format.
 
