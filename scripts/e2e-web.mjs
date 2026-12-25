@@ -135,7 +135,7 @@ try {
   await page.goto(`${WEB}/design`);
   const line = page.getByRole("log", { name: "Line, a chat to try" });
   await line.getByRole("button", { name: "Allow", exact: true }).click();
-  await line.getByRole("button", { name: /^Merge PR #182.*with Face ID/ }).click({ timeout: 10000 });
+  await line.getByRole("button", { name: /^Merge PR #182.*with a passkey/ }).click({ timeout: 10000 });
   check(await line.getByText("used once").isVisible(), "the design page shows each look of an approval in a chat, to try");
   await page.getByRole("radio", { name: "High risk" }).click();
   await line.getByRole("button", { name: "Deny", exact: true }).scrollIntoViewIfNeeded();
