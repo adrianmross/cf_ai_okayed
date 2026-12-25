@@ -6,7 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@okayed/des
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import type { Risk } from "@okayed/engine";
-import { GitBranchIcon, ScanFaceIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
+import { GitBranchIcon, UserRoundKeyIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/logo";
@@ -225,7 +225,7 @@ function TryCard() {
 }
 
 const FACTS: { icon: ReactNode; tone: "read" | "comment" | "merge" | "deploy" | "spend" | "policy"; term: string; text: string }[] = [
-  { icon: <ScanFaceIcon />, tone: "policy", term: "Okay it with Face ID", text: "It signs that one request." },
+  { icon: <UserRoundKeyIcon />, tone: "policy", term: "Okay it with a passkey", text: "It signs that one request." },
   { icon: <SlidersHorizontalIcon />, tone: "merge", term: "Set rules for the rest", text: "You're asked only when none fits." },
   { icon: <Undo2Icon />, tone: "spend", term: "Take anything back", text: "Any time, or all at once." },
 ];

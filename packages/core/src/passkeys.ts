@@ -99,7 +99,7 @@ export async function verifyApproval(rp: RelyingParty, response: unknown, bindin
     credential: { id: passkey.id, publicKey: fromB64url(passkey.publicKey), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
     requireUserVerification: true,
   });
-  if (!out.verified) throw new Error("Face ID didn't verify");
+  if (!out.verified) throw new Error("the passkey didn't verify");
   const proof: PasskeyProof = {
     credential: passkey.id,
     publicKey: passkey.publicKey,

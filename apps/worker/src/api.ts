@@ -108,7 +108,7 @@ const INFO = {
     "POST /api/u/:user/cards/:card/challenge": "owner: { origin } → passkey options bound to this exact request",
     "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; without one, a plain okay",
     "POST /api/u/:user/cards/:card/deny": "owner",
-    "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up Face ID / Touch ID for approving",
+    "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up a passkey for approving",
     "POST /api/u/:user/approvers": "owner: { pubkey, name } pairs an approver app on another device",
     "GET /api/u/:user/approvers/inbox": "approver app, signed (NIP-98): approvals waiting for it",
     "POST /api/u/:user/approvals": "approver app: { event } a signed kind-4845 answer",

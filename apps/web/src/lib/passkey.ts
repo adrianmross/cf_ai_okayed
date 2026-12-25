@@ -3,7 +3,7 @@ import { ApiError, call, type Session } from "./session";
 
 /**
  * Some browsers have WebAuthn but never show its prompt (embedded browsers, some in-app webviews): the call neither
- * resolves nor fails. After one goes unanswered, this tab approves without Face ID instead of waiting forever.
+ * resolves nor fails. After one goes unanswered, this tab approves without a passkey instead of waiting forever.
  */
 let silent = false;
 export const passkeysSupported = () => !silent && browserSupportsWebAuthn();
@@ -17,7 +17,7 @@ async function ceremony<T>(run: () => Promise<T>, ms = 45_000): Promise<T> {
     timer = setTimeout(() => {
       silent = true;
       WebAuthnAbortService.cancelCeremony();
-      reject(new PasskeyNoResponse("Face ID didn't respond in this browser, so it's off here. Swipe again to allow without it."));
+      reject(new PasskeyNoResponse("Your passkey didn't respond in this browser, so it's off here. Swipe again to allow without it."));
     }, ms);
   });
   try {
@@ -32,7 +32,7 @@ export async function setUpPasskey(s: Session): Promise<void> {
   const origin = location.origin;
   const optionsJSON = await call<Parameters<typeof startRegistration>[0]["optionsJSON"]>(s, "POST", "/passkeys/options", { origin });
   const response = await ceremony(() => startRegistration({ optionsJSON }));
-  await call(s, "POST", "/passkeys", { origin, response, name: guessName() });
+  await call(s, "POST", "/passkeys", { origin, response, name: deviceName() });
 }
 
 /**
@@ -53,14 +53,8 @@ export async function approveWithPasskey(s: Session, cardId: string): Promise<vo
   await call(s, "POST", `/cards/${cardId}/confirm`, { origin, assertion });
 }
 
-function guessName(): string {
+/** What a new passkey is listed as in Settings: the device it was set up on. */
+function deviceName(): string {
   const ua = navigator.userAgent;
-  if (/iPhone|iPad/.test(ua)) return "Face ID";
-  if (/Mac/.test(ua)) return "Touch ID";
-  if (/Windows/.test(ua)) return "Windows Hello";
-  if (/Android/.test(ua)) return "Fingerprint";
-  return "Passkey";
+  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : "Passkey";
 }
-
-/** What to call the passkey in buttons: "Face ID" on Apple phones, the platform's name elsewhere. */
-export const passkeyName = (): string => guessName();

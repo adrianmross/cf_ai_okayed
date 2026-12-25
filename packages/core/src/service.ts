@@ -508,7 +508,7 @@ export class OkayedService implements FlowTarget {
     return options;
   }
 
-  async addPasskey(rp: RelyingParty, response: unknown, name = "Face ID"): Promise<{ id: string; name: string }> {
+  async addPasskey(rp: RelyingParty, response: unknown, name = "Passkey"): Promise<{ id: string; name: string }> {
     const pending = await this.d.store.get<{ challenge: string; exp: number }>("pk:register");
     if (!pending || pending.exp <= this.d.clock.now()) throw new OkayedError(409, "the setup took too long; try again");
     let passkey: StoredPasskey;
@@ -537,7 +537,7 @@ export class OkayedService implements FlowTarget {
     const card = await this.d.store.get<Card>(`card:${cardId}`);
     if (!card || card.status !== "open") throw new OkayedError(409, "this isn't waiting for an okay");
     const keys = (await this.passkeys()).filter((p) => p.rpID === rp.rpID);
-    if (!keys.length) throw new OkayedError(412, "set up Face ID first");
+    if (!keys.length) throw new OkayedError(412, "set up a passkey first");
     const binding = bindingFor(cardId, card.draft ?? card.rules ?? card.sentence, this.d.random.hex(8));
     await this.d.store.put(`pk:card:${cardId}`, { binding, exp: this.d.clock.now() + 300 });
     return approvalOptions(rp, binding, keys);

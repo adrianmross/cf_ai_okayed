@@ -22,6 +22,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.02 268);
   --primary: oklch(0.52 0.19 266);
+  /* The ends of the posture slider's fill. */
+  --posture-near: oklch(0.66 0.14 262);
+  --posture-far: oklch(0.55 0.23 295);
   --primary-foreground: oklch(0.985 0.005 266);
   --secondary: oklch(0.955 0.008 262);
   --secondary-foreground: oklch(0.27 0.02 268);
@@ -89,6 +92,8 @@
   --popover: oklch(0.22 0.016 268);
   --popover-foreground: oklch(0.95 0.006 262);
   --primary: oklch(0.68 0.16 266);
+  --posture-near: oklch(0.56 0.14 262);
+  --posture-far: oklch(0.72 0.17 298);
   --primary-foreground: oklch(0.17 0.03 268);
   --secondary: oklch(0.26 0.016 268);
   --secondary-foreground: oklch(0.95 0.006 262);
@@ -203,6 +208,13 @@
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
 }
+/* A speck of light drifting along: it comes up, moves a little, and goes. */
+@keyframes speck-drift {
+  0%, 100% { opacity: 0; translate: 0 0; }
+  25% { opacity: 0.9; }
+  60% { opacity: 0.45; }
+  100% { translate: 22px -5px; }
+}
 @keyframes sheen-sweep {
   from { left: -30%; opacity: 1; }
   to { left: 130%; opacity: 1; }
@@ -241,6 +253,8 @@
   .okayed-turn, .okayed-turn-back { transform-origin: 200px 200px; animation: turn 24s linear infinite; }
   .okayed-turn-back { animation-direction: reverse; animation-duration: 32s; }
   /* What a finger presses gives a little, and springs back. */
+  .okayed-speck { opacity: 0.6; }
+  @media (prefers-reduced-motion: no-preference) { .okayed-speck { animation: speck-drift 4.6s linear infinite; } }
   .okayed-press { transition: scale 380ms var(--ease-spring), box-shadow 200ms, background-color 200ms, border-color 200ms, color 200ms, opacity 200ms; }
   .okayed-press:active { scale: 0.965; transition-duration: 90ms, 200ms, 200ms, 200ms, 200ms, 200ms; }
   /* A grid or a stack whose items arrive one after another. */

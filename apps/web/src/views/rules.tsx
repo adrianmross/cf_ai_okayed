@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@okayed/design/ui/input";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { YOU, describeBudget, type Rule, type SharedBudget } from "@okayed/engine";
-import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, ScanFaceIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
+import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, UserRoundKeyIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useEditorWorld, useRules } from "../components/always-allow";
@@ -82,7 +82,7 @@ function DescribeIt({ onApplied }: { onApplied: () => void }) {
         <div className="space-y-2">
           {(card.ruleTexts ?? []).map((t) => <p key={t} className="text-sm">• {t}</p>)}
           {card.beyond.length > 0 && <p className="text-muted-foreground text-xs">Left out {card.beyond.length} thing{card.beyond.length > 1 ? "s" : ""} the draft asked for.</p>}
-          <Button size="sm" onClick={async () => (await okayed.approve(card.id)) && onApplied()}><ScanFaceIcon />Add rule</Button>
+          <Button size="sm" onClick={async () => (await okayed.approve(card.id)) && onApplied()}><UserRoundKeyIcon />Add rule</Button>
         </div>
       )}
       {card && card.kind !== "policy" && <p className="text-muted-foreground text-sm">{card.sentence}</p>}
