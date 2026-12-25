@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 
 export const VIEWS = ["chat", "rules", "activity", "settings"] as const;
 export type View = (typeof VIEWS)[number];
-/** The home page at /, or one of the demo's views at its own path. */
-export type Route = "home" | View;
+/** The home page at /, the design page, or one of the demo's views at its own path. */
+export type Route = "home" | "design" | View;
 
 const isView = (s: string): s is View => (VIEWS as readonly string[]).includes(s);
 export const pathOf = (r: Route): string => (r === "home" ? "/" : `/${r}`);
 
 function read(): Route {
   const path = location.pathname.replace(/^\/|\/$/g, "");
-  if (isView(path)) return path;
+  if (isView(path) || path === "design") return path;
   // Views used to live in the hash (/#rules): those links still open them.
   const old = location.hash.slice(1);
   if (isView(old)) {

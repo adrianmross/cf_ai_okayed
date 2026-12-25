@@ -197,6 +197,9 @@ A ticket with a dashed tear line:
 
 It carries the seal when you approved it yourself.
 
+Under a line that already names the action and how it was okayed, use `ReceiptMore` instead. It shows only what the line
+doesn't: the rule that allowed it, the time, the uses spent and the id. Opening something never repeats what's on screen.
+
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
 A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
@@ -223,6 +226,13 @@ AI Elements' structure:
 - each tool call as a collapsible row with its action tile and a status ("Waiting for you", "Done", "Not allowed")
 
 The approval card and the receipt render directly under the tool call they belong to.
+
+### Approvals in chat, other looks
+
+The web app's `/design` page compares ways an approval can look in a chat, each one live: the card used now, a line, a
+reply, and one that takes the message box's place. It also compares what's left in the chat afterwards. They're
+drafts, in `apps/web/src/views/design.tsx`, and not in the registry. In the drafts a small everyday request is allowed
+with a tap, as Face ID is the second step. High risk and money are still swiped.
 
 ## Writing
 

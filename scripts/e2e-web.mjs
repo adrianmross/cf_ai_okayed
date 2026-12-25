@@ -85,6 +85,8 @@ try {
   await page.click("text=Merge PR #182 in okayed");
   await page.waitForSelector("text=/^Merged PR #182 into adrianmross\\/okayed/", { timeout: 20000 });
   check(await page.isVisible("text=by your rules"), "a checked merge is allowed by the default rules: one line, and a one-line reply");
+  await page.getByRole("button", { name: /^Merge PR #182.*by your rules/ }).click();
+  check(await page.getByText("Your rule:").waitFor({ timeout: 5000 }).then(() => true, () => false) && await page.getByText("by your rules").count() === 1, "opening the line names the rule, the time and the uses, and repeats nothing");
 
   await say("Deploy example to production");
   const allow = await latestTrack("Allow once");
@@ -129,6 +131,12 @@ try {
   await page.goBack();
   await page.waitForSelector('button:has-text("Open the demo")', { timeout: 20000 });
   check(new URL(page.url()).pathname === "/", "going back shows the home page again");
+
+  await page.goto(`${WEB}/design`);
+  const line = page.getByRole("log", { name: "Line, a chat to try" });
+  await line.getByRole("button", { name: "Allow", exact: true }).click();
+  await line.getByRole("button", { name: "Allowed with Face ID, details" }).click({ timeout: 10000 });
+  check(await line.getByText("used once").isVisible(), "the design page shows each look of an approval in a chat, to try");
 
   await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');

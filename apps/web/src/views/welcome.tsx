@@ -124,6 +124,7 @@ export function Welcome({ signedIn, onSession, onOpen, note }: WelcomeProps) {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-muted-foreground text-sm md:px-8 [&_a:hover]:text-foreground">
           <span>Open source under the MIT license.</span>
           <a href={REPO} className="ml-auto">GitHub</a>
+          <a href="/design">Approvals in chat</a>
           <a href={`${REPO}/blob/main/docs/design.md`}>Design notes</a>
           <a href={`${REPO}/blob/main/docs/grant-format.md`}>Grant format</a>
         </div>
