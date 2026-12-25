@@ -50,7 +50,7 @@ export interface SwipeDecideProps {
   /** The knob's glyph on a right swipe; a chevron by default. */
   knob?: ReactNode;
   disabled?: boolean;
-  /** Working on a decision (Face ID, then signing): the knob stays where it was swiped, with a spinner, until it ends. */
+  /** Working on a decision (the passkey, then signing): the knob stays where it was swiped, with a spinner, until it ends. */
   busy?: boolean;
   /** On a dark card (money): a glass track and a white knob. */
   light?: boolean;
@@ -162,7 +162,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
     }, 700);
   }, []);
   useEffect(() => () => clearTimeout(settle.current), []);
-  // When the work ends without a decision (Face ID cancelled, signing failed), the knob goes home.
+  // When the work ends without a decision (the passkey cancelled, signing failed), the knob goes home.
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy) {

@@ -37,7 +37,7 @@ export interface ApprovalCardProps {
   /** Why it's a question, when a rule of the person's would have allowed it: "One of your rules allows this, but it only applies if the amount is at most $25, and it's $40.". */
   asks?: string;
   state: ApprovalState;
-  /** "ready": allow with Face ID; "setup": offer to set it up first; "unsupported": a plain okay. */
+  /** "ready": allow with a passkey; "setup": offer to set it up first; "unsupported": a plain okay. */
   passkey: "ready" | "setup" | "unsupported";
   approvedVia?: string;
   onApprove: () => void;
@@ -189,7 +189,7 @@ const MONEY: Record<ApprovalState, MoneyState> = { pending: "open", approving: "
 
 /**
  * An approval: where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason
- * under it as their claim, the details a tap away, and one decision. Allowing with Face ID signs a passkey assertion
+ * under it as their claim, the details a tap away, and one decision. Allowing with a passkey signs a passkey assertion
  * over this exact request, and the permission carries it. A payment is a money card.
  *
  * High risk turns it red. Answered, a small rosette becomes the mark of the answer. With `aura`, a larger one behind the
@@ -216,7 +216,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           what={p.what ?? p.why ?? labelRes(p.res[0]!)}
           method={p.method}
           state={MONEY[p.state]}
-          note={p.state === "approved" ? `${p.approvedVia ?? "With Face ID"} · simulated, nothing was charged` : undefined}
+          note={p.state === "approved" ? `${p.approvedVia ?? "With a passkey"} · simulated, nothing was charged` : undefined}
           onPay={p.onApprove}
           onDecline={p.onDeny}
         />
@@ -229,7 +229,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
     p.actions ??
     (flow === "swipe" ? (
       <SwipeDecide
-        title={p.state === "approving" ? "Allowing…" : p.passkey === "setup" ? "Swipe to set up Face ID" : "Swipe to allow"}
+        title={p.state === "approving" ? "Allowing…" : p.passkey === "setup" ? "Swipe to set up a passkey" : "Swipe to allow"}
         label={p.uses === 1 ? "Allow once" : "Allow"}
         busy={p.state === "approving"}
         danger={danger}
@@ -280,7 +280,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             <div>
               <div className="font-medium">Your answer</div>
               <p className="text-muted-foreground">
-                {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Face ID signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}, for {humanDuration(p.ttl)}.
+                {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Your passkey signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}, for {humanDuration(p.ttl)}.
               </p>
             </div>
             {p.onAlwaysAllow && flow === "swipe" && (
@@ -313,7 +313,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             {p.cuts && <Cuts cuts={p.cuts} />}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {p.onApprovePlain && p.passkey !== "unsupported" && flow === "swipe" && (
-                <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={p.onApprovePlain}>Allow without Face ID</button>
+                <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={p.onApprovePlain}>Allow without a passkey</button>
               )}
               {p.onAlwaysAllow && flow === "swipe" && (
                 <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => p.onAlwaysAllow!()}>Make a rule…</button>
@@ -331,7 +331,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             {p.state === "approved" ? (
               <span>
                 <span className="font-semibold">Allowed</span>
-                <span className="text-muted-foreground"> · {p.approvedVia ?? "with Face ID"}, {p.uses === 1 ? "once" : `${p.uses} uses`}</span>
+                <span className="text-muted-foreground"> · {p.approvedVia ?? "with a passkey"}, {p.uses === 1 ? "once" : `${p.uses} uses`}</span>
               </span>
             ) : p.state === "denied" ? (
               <span className="text-muted-foreground">Denied. Nothing was done.</span>
