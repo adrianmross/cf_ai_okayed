@@ -87,7 +87,7 @@ sequenceDiagram
   DO->>WF: start: propose → await decision
   DO->>Q: wake her approver app (empty nudge)
   DO-->>P: new snapshot over the WebSocket
-  P->>DO: confirm with Face ID (a passkey bound to this request)
+  P->>DO: confirm with a passkey bound to this request
   DO->>WF: decision event
   WF->>DO: issue: re-check, charge, sign (one transaction)
   Ag->>DO: GET /requests/:id?wait=20 returns the signed grant

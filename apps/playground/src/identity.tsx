@@ -1,7 +1,7 @@
 import { ActionTile, AgentAvatar, KeyChip, Mark, Seal } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { verifyEvent, type NostrEvent } from "@okayed/grant";
-import { BuildingIcon, CheckIcon, ChevronRightIcon, FileJson2Icon, KeyRoundIcon, ScanFaceIcon, SmartphoneIcon, WorkflowIcon } from "lucide-react";
+import { BuildingIcon, CheckIcon, ChevronRightIcon, FileJson2Icon, KeyRoundIcon, UserRoundKeyIcon, SmartphoneIcon, WorkflowIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ProviderMark } from "./marks";
 
@@ -85,7 +85,7 @@ export function IdentityCard({ id }: { id: Identity }) {
       </Group>
 
       <Group title="Where they say yes">
-        <Row icon={<ActionTile tone="policy" icon={<ScanFaceIcon />} size="sm" />} title="Face ID on this Mac" what="A passkey. It signs each approval." value={id.passkey} />
+        <Row icon={<ActionTile tone="policy" icon={<UserRoundKeyIcon />} size="sm" />} title="Passkey on this Mac" what="It signs each approval." value={id.passkey} />
         <Row icon={<ActionTile tone="deploy" icon={<SmartphoneIcon />} size="sm" />} title="Approver app on their phone" what="Its own key signs its answers." value={id.approver} />
       </Group>
 

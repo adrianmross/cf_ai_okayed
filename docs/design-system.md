@@ -144,7 +144,7 @@ From top to bottom:
    example.com.").
 3. The agent's reason, in grey, because it's their claim.
 4. **Details**, a tap away: the scope chips (the commit, the use count, the time, the conditions), what was left out
-   of the model's draft, Allow without Face ID, and Make a rule… (the rule editor, prefilled).
+   of the model's draft, Allow without a passkey, and Make a rule… (the rule editor, prefilled).
 5. One decision: by default, swipe to decide (below). `flow`, `layout` and `actions` change how it looks and how it's
    made.
 6. Decided, it folds to a line: what happened, with a small figure beside it that becomes the
@@ -179,8 +179,8 @@ as it moves. The rules are a pure, tested model (`swipe-model.ts`: `letGo`,
 
 | Callback | Means |
 |---|---|
-| `onApprove()` | Allow this one request (Face ID follows). |
-| `onApprovePlain()` | Allow it without Face ID. |
+| `onApprove()` | Allow this one request (the passkey prompt follows). |
+| `onApprovePlain()` | Allow it without a passkey. |
 | `onDeny()` | Deny it. |
 | `onAlwaysAllow(seconds)` / `onAlwaysAllow(null)` | Always, for that long or until removed: a rule, and this one allowed. |
 | `onAlwaysAllow()` | Make a rule…: open the rule editor. |
@@ -201,7 +201,7 @@ their own too, and `actions` replaces the decision area entirely.
 A ticket with a dashed tear line:
 
 - the tile, what happened, and the agent
-- how it was okayed: with Face ID, or by your rules
+- how it was okayed: with a passkey, or by your rules
 - the time, uses spent, the grant id, and an Active, Used, Expired or Taken back badge, with **Take back** while
   it's active
 
