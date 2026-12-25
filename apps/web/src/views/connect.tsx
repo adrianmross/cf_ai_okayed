@@ -1,8 +1,8 @@
 import { ActionTile, SwipeDecide } from "@okayed/design/okayed";
+import { Brand } from "@okayed/design/site";
 import { PlugIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Logo } from "../components/logo";
 import type { Session } from "../lib/session";
 
 /**
@@ -34,7 +34,7 @@ export function Connect({ session }: { session: Session }) {
 
   return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-5 py-12">
-      <div className="flex items-center gap-2 font-semibold text-xl"><Logo className="size-8" />okayed</div>
+      <Brand />
       <div className="animate-rise space-y-5 rounded-[26px] border bg-card p-5 shadow-sheet">
         <div className="flex items-center gap-3">
           <ActionTile tone="policy" icon={<PlugIcon />} size="lg" />

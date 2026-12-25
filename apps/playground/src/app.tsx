@@ -1,4 +1,5 @@
-import { Loading, Mark } from "@okayed/design/okayed";
+import { Loading } from "@okayed/design/okayed";
+import { SiteHeader } from "@okayed/design/site";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AskView } from "./ask";
@@ -23,22 +24,17 @@ export function App() {
   }, []);
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3 md:px-8">
-          <a href="#ask" className="flex items-center gap-2 font-semibold text-lg">
-            <Mark className="size-7" />
-            okayed <span className="font-normal text-muted-foreground">playground</span>
-          </a>
-          <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && (location.hash = v)} className="order-last w-full overflow-x-auto md:order-none md:ml-auto md:w-fit">
-            <ToggleGroupItem value="ask">Ask your rules</ToggleGroupItem>
-            <ToggleGroupItem value="words">Words → grant</ToggleGroupItem>
-            <ToggleGroupItem value="orgs">Sign-in &amp; orgs</ToggleGroupItem>
+      <SiteHeader home={WEB} here="playground" />
+      <div className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-5 py-2.5 md:px-8">
+          <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && (location.hash = v)} aria-label="Playground" className="max-md:w-full max-md:*:[button]:flex-auto">
+            <ToggleGroupItem value="ask">Rules</ToggleGroupItem>
+            <ToggleGroupItem value="words">Words</ToggleGroupItem>
+            <ToggleGroupItem value="orgs">Sign-in</ToggleGroupItem>
             <ToggleGroupItem value="components">Components</ToggleGroupItem>
           </ToggleGroup>
-          <a href={`${WEB.replace(/\/$/, "")}/design`} className="ml-auto whitespace-nowrap md:ml-0 text-muted-foreground text-sm underline-offset-4 hover:underline">Design</a>
-          <a href={`${WEB.replace(/\/$/, "")}/chat`} className="whitespace-nowrap text-muted-foreground text-sm underline-offset-4 hover:underline">Try the demo ↗</a>
         </div>
-      </header>
+      </div>
       <Suspense fallback={<Loading className="min-h-svh" />}>
         {view === "ask" ? <AskView /> : view === "words" ? <WordsView /> : view === "orgs" ? <OrgsView /> : <ComponentsView />}
       </Suspense>

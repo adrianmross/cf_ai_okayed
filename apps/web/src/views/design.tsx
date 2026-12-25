@@ -1,5 +1,6 @@
 import { Message, MessageContent } from "@okayed/design/ai/message";
 import { ALWAYS_SPANS, ActionTile, ApprovalCard, ReceiptMore, SwipeDecide, actionMeta, type Span } from "@okayed/design/okayed";
+import { SiteHeader } from "@okayed/design/site";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popover";
@@ -8,15 +9,12 @@ import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, EllipsisIcon, MicIcon, PencilIcon, RotateCcwIcon, ScanFaceIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
-import { Logo } from "../components/logo";
 
 /** One thing the assistant did, and how it was okayed. */
 interface Done {
   act: string;
   /** "Merge PR #182" */
   title: string;
-  /** "Merged PR #182 in adrianmross/okayed." */
-  said: string;
   /** The rule that allowed it; without one, you did. */
   rule?: string;
 }
@@ -26,8 +24,10 @@ interface Scene {
   id: string;
   word: string;
   you: string;
-  before?: Done;
+  /** Its reply to what it read, before it asks. Replies add something, as a real agent's would: the row says what was done. */
+  before?: Done & { said: string };
   ask: Done & {
+    said: string;
     res: string[];
     risk: "medium" | "high";
     ttl: number;
@@ -43,29 +43,29 @@ interface Scene {
   };
 }
 
-const READ: Done = { act: "github.read", title: "Read adrianmross/okayed", said: "Checks pass on PR #182.", rule: "Allow reading any repository" };
+const READ: Done = { act: "github.read", title: "Read adrianmross/okayed", rule: "Allow reading any repository" };
 
 const SCENES: Scene[] = [
   {
     id: "everyday",
     word: "Everyday",
     you: "Merge PR #182 if checks pass",
-    before: READ,
+    before: { ...READ, said: "Checks pass. The one open comment is about a typo." },
     ask: {
       act: "github.pr.merge", res: ["github:adrianmross/okayed/pull/182"], risk: "medium", ttl: 900,
-      title: "Merge PR #182", question: "Merge PR #182 in adrianmross/okayed?", said: "Merged PR #182 in adrianmross/okayed.",
-      refused: "Okay, I won't merge it.", why: "Checks pass, so it's ready to merge.",
+      title: "Merge PR #182", question: "Merge PR #182 in adrianmross/okayed?", said: "The release build has started. It usually takes about 4 minutes.",
+      refused: "Okay, I've left it open. Do you want the typo fixed first?", why: "Checks pass, so it's ready to merge.",
     },
   },
   {
     id: "high",
     word: "High risk",
     you: "Ship #182 to production",
-    before: READ,
+    before: { ...READ, said: "Checks pass, and it has been on staging since this morning with no errors." },
     ask: {
       act: "site.deploy", res: ["site:example.com/production"], risk: "high", ttl: 1800,
-      title: "Deploy example.com to production", question: "Deploy example.com to production?", said: "Deployed example.com to production.",
-      warning: "This goes live to everyone who visits.", swipe: "Swipe to deploy", refused: "Okay, I won't deploy it.", why: "You asked me to ship it.",
+      title: "Deploy example.com to production", question: "Deploy example.com to production?", said: "The home page loads normally. If you need to go back, the last version was #179.",
+      warning: "This goes live to everyone who visits.", swipe: "Swipe to deploy", refused: "Okay, production stays on #179. You can still look at it on staging.", why: "You asked me to ship it.",
     },
   },
   {
@@ -74,8 +74,8 @@ const SCENES: Scene[] = [
     you: "Buy example.org for $12",
     ask: {
       act: "spend.money", res: ["money:card-1/USD/12"], risk: "medium", ttl: 900,
-      title: "Buy example.org for $12", question: "Buy example.org for $12?", said: "Bought example.org for $12.",
-      warning: "Demo card •••• 4242", swipe: "Swipe to pay", refused: "Okay, I won't buy it.", why: "You asked me to buy it.", what: "example.org, for a year",
+      title: "Buy example.org for $12", question: "Buy example.org for $12?", said: "It's yours for a year. It renews on its own unless you turn that off.",
+      warning: "Demo card •••• 4242", swipe: "Swipe to pay", refused: "Okay. It's still free for now, but I can't hold it for you.", why: "You asked me to buy it.", what: "example.org, for a year",
     },
   },
 ];
@@ -114,17 +114,14 @@ function More({ done, className }: { done: Done; className?: string }) {
   return <ReceiptMore className={cn("animate-rise", className)} at={LOADED} grantId="ded1d29a77c04be19f3e5821" used={1} uses={1} status="used" rules={done.rule ? [done.rule] : undefined} />;
 }
 
-/** What was done, with how it was okayed as a small mark at its end. A tap shows the rest. */
-function Marked({ done, children }: { done: Done; children?: ReactNode }) {
+/** Words in a reply that name something done, with how it was okayed as a small mark after them. */
+function Marked({ done, children }: { done: Done; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <Message from="assistant" className="animate-rise gap-1">
-      <MessageContent className="block overflow-visible">
-        {children ?? done.said}{" "}
-        <MarkButton rule={!!done.rule} open={open} onClick={() => setOpen(!open)} />
-      </MessageContent>
-      {open && <More done={done} />}
-    </Message>
+    <>
+      {children} <MarkButton rule={!!done.rule} open={open} onClick={() => setOpen(!open)} />
+      {open && <More done={done} className="py-1" />}
+    </>
   );
 }
 
@@ -159,6 +156,11 @@ function Row({ done, status, tick = true }: { done: Done; status?: ReactNode; ti
     </div>
   );
 }
+
+/** Something done, and what the assistant has to say about it. */
+const Did = ({ done, children }: { done: Done & { said: string }; children?: ReactNode }) => (
+  <div className="flex flex-col gap-2"><Row done={done} /><Said>{done.said}{children}</Said></div>
+);
 
 /** What else you can say to a small request: always, for how long, and what a plain yes covers. */
 function Options({ asked, children }: { asked: Asked; children: ReactNode }) {
@@ -261,6 +263,13 @@ const open = (a: Asked) => a.answer === "asking" || a.answer === "checking";
 /** An Always answer says so in the reply: the mark only says how it was okayed. */
 const lasting = (a: Asked) => (a.span ? ` I won't ask again ${a.span.seconds === null ? "until you remove the rule" : a.span.words.toLowerCase()}.` : "");
 
+/** The question, answered: it becomes the action's row, and the reply follows. */
+const Answered = ({ asked }: { asked: Asked }) => {
+  const { ask } = asked.scene;
+  if (asked.answer === "allowed") return <Did done={ask}>{lasting(asked)}</Did>;
+  return <div className="flex flex-col gap-2"><Row done={ask} status="not allowed" /><Said>{ask.refused}</Said></div>;
+};
+
 // ——— The looks ———
 
 /** Today: a line, the card under it, and the reply. */
@@ -277,7 +286,7 @@ function CardLook({ asked }: { asked: Asked }) {
   return (
     <>
       <You>{you}</You>
-      {before && <div className="flex flex-col gap-2"><Row done={before} /><Said>{before.said}</Said></div>}
+      {before && <Did done={before} />}
       <div className="flex flex-col gap-3">
         <Row done={ask} status={open(asked) ? "needs you" : asked.answer === "denied" ? "not allowed" : undefined} />
         <Smooth className={folded ? "-mt-3" : undefined}>
@@ -305,14 +314,14 @@ function LineLook({ asked }: { asked: Asked }) {
   return (
     <>
       <You>{you}</You>
-      {before && <Marked done={before} />}
+      {before && <Did done={before} />}
       <Smooth>
         {open(asked) ? (
           <div className="max-w-sm animate-rise space-y-3">
             <Question asked={asked} />
             <div className={ask.swipe ? undefined : "pl-10"}><Answers asked={asked} /></div>
           </div>
-        ) : asked.answer === "allowed" ? <Marked done={ask}>{ask.said}{lasting(asked)}</Marked> : <Said>{ask.refused}</Said>}
+        ) : <Answered asked={asked} />}
       </Smooth>
     </>
   );
@@ -327,7 +336,7 @@ function ReplyLook({ asked }: { asked: Asked }) {
   return (
     <>
       <You>{you}</You>
-      {before && <Marked done={before} />}
+      {before && <Did done={before} />}
       <Said>
         <span className="font-medium">{ask.question}</span>
         <Warning asked={asked} />
@@ -356,12 +365,12 @@ function ReplyLook({ asked }: { asked: Asked }) {
 
 /** The conversation stays words; the question is asked where you were about to type. */
 function BoxLook({ asked }: { asked: Asked }) {
-  const { you, before, ask } = asked.scene;
+  const { you, before } = asked.scene;
   return (
     <>
       <You>{you}</You>
-      {before && <Marked done={before} />}
-      {asked.answer === "allowed" ? <Marked done={ask}>{ask.said}{lasting(asked)}</Marked> : asked.answer === "denied" ? <Said>{ask.refused}</Said> : null}
+      {before && <Did done={before} />}
+      {!open(asked) && <Answered asked={asked} />}
     </>
   );
 }
@@ -406,17 +415,17 @@ function Box() {
 }
 
 const LOOKS = [
-  { id: "card", name: "Card", now: true, text: "Every request gets a full card. Hard to miss, and it fills most of a phone.", Look: CardLook },
-  { id: "line", name: "Line", text: "The question is a line of the chat with its answers under it. Works in anyone's chat.", Look: LineLook },
-  { id: "reply", name: "Reply", text: "Tap an answer and it becomes your message, so the chat reads back as what was said.", Look: ReplyLook },
-  { id: "box", name: "Message box", text: "The message box asks, then turns back. Nothing in the chat moves, and it can't scroll away.", Look: BoxLook },
+  { id: "card", name: "Card", now: true, text: "A full card for every request.", Look: CardLook },
+  { id: "line", name: "Line", text: "A line of the chat, with its answers.", Look: LineLook },
+  { id: "reply", name: "Reply", text: "Your answer becomes a message.", Look: ReplyLook },
+  { id: "box", name: "Message box", text: "Asked where you type.", Look: BoxLook },
 ] as const;
 type LookId = (typeof LOOKS)[number]["id"];
 
 function Heading({ name, now, children, onAgain }: { name: string; now?: boolean; children: ReactNode; onAgain?: () => void }) {
   return (
-    <div className="flex items-start gap-3 px-1">
-      <div className="min-w-0 flex-1 md:min-h-[4.25rem]">
+    <div className="flex items-center gap-3 px-1">
+      <div className="min-w-0 flex-1">
         <h3 className="flex items-center gap-2 font-semibold text-[17px]">{name}{now && <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground text-xs">Now</span>}</h3>
         <p className="mt-0.5 text-muted-foreground text-sm">{children}</p>
       </div>
@@ -459,31 +468,43 @@ function Try({ look, scene, onAgain }: { look: (typeof LOOKS)[number]; scene: Sc
 // ——— Once it's answered ———
 
 const RUN: Done[] = [
-  { ...READ, said: "Read adrianmross/okayed." },
-  { act: "github.pr.comment", title: "Comment on PR #182", said: "Commented on PR #182.", rule: "Allow commenting on any pull request" },
-  { act: "github.pr.merge", title: "Merge PR #182", said: "Merged PR #182." },
-  { act: "site.deploy", title: "Deploy example.com to staging", said: "Deployed example.com to staging.", rule: "Allow deploying any site to staging" },
+  READ,
+  { act: "github.pr.comment", title: "Comment on PR #182", rule: "Allow commenting on any pull request" },
+  { act: "github.pr.merge", title: "Merge PR #182" },
+  { act: "site.deploy", title: "Deploy example.com to staging", rule: "Allow deploying any site to staging" },
 ];
+
+/** The rest of the reply, the same in each: what a real agent would add. */
+const REST = "The new sign-in works there, but the page takes about 2 seconds to load. Should I look into that before production?";
 
 function Summary() {
   const [all, setAll] = useState(false);
   return (
-    <div className="flex flex-col gap-2">
-      <Said>PR #182 is merged and on staging.</Said>
+    <div className="flex flex-col gap-1.5">
       <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="-ml-2 inline-flex h-9 items-center gap-2 self-start rounded-full px-2 text-muted-foreground text-sm outline-none hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <CheckIcon className="size-4 text-allow" />
         4 actions, 1 okayed by you
         <ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", all && "rotate-90")} />
       </button>
-      <Smooth>{all && <div className="flex flex-col gap-1">{RUN.map((d) => <Row key={d.title} done={d} tick={false} />)}</div>}</Smooth>
+      <Smooth>{all && <div className="flex flex-col gap-1 pb-2">{RUN.map((d) => <Row key={d.title} done={d} tick={false} />)}</div>}</Smooth>
+      <Said>#182 is on staging. {REST}</Said>
     </div>
   );
 }
 
 const RECORDS = [
-  { id: "rows", name: "Rows", now: true, text: "Each action has a row, and often a sentence that says it again.", view: <>{RUN.map((d) => <div key={d.title} className="flex flex-col gap-1.5"><Row done={d} /><Said>{d.said}</Said></div>)}</> },
-  { id: "marks", name: "Marks", text: "The sentence is the record. A small mark says who okayed it.", view: <div className="flex flex-col gap-3">{RUN.map((d) => <Marked key={d.title} done={d} />)}</div> },
-  { id: "summary", name: "Summary", text: "The answer first, then one line for everything it took.", view: <Summary /> },
+  { id: "rows", name: "Rows", now: true, text: "A row for every action.", view: <div className="flex flex-col gap-2.5"><div className="flex flex-col gap-1">{RUN.map((d) => <Row key={d.title} done={d} />)}</div><Said>#182 is on staging. {REST}</Said></div> },
+  {
+    id: "marks", name: "Marks", text: "Only what the reply mentions.",
+    view: (
+      <Message from="assistant" className="animate-rise">
+        <MessageContent className="block overflow-visible">
+          <Marked done={RUN[2]!}>I merged #182</Marked> <Marked done={RUN[3]!}>and put it on staging.</Marked> {REST}
+        </MessageContent>
+      </Message>
+    ),
+  },
+  { id: "summary", name: "Summary", text: "One line for all of it.", view: <Summary /> },
 ] as const;
 type RecordId = (typeof RECORDS)[number]["id"];
 
@@ -504,16 +525,10 @@ export function DesignView() {
   const [rounds, setRounds] = useState<Partial<Record<LookId, number>>>({});
   return (
     <div className="min-h-svh">
-      <header className="mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-5 md:px-8">
-        <a href="/" className="flex items-center gap-2 font-semibold text-lg tracking-tight"><Logo className="size-7" />okayed</a>
-        <nav className="ml-auto flex items-center gap-5 text-muted-foreground text-sm [&_a:hover]:text-foreground" aria-label="okayed">
-          <a href="/playground/">Playground</a>
-          <a href="/chat">Demo</a>
-        </nav>
-      </header>
-      <main className="mx-auto w-full max-w-5xl animate-view px-5 pt-6 pb-24 md:px-8 md:pt-12">
+      <SiteHeader here="design" />
+      <main className="mx-auto w-full max-w-6xl animate-view px-5 pt-6 pb-24 md:px-8 md:pt-12">
         <h1 className="okayed-display text-4xl md:text-5xl">Approvals in chat</h1>
-        <p className="mt-3 max-w-[56ch] text-muted-foreground">Four ways an agent can ask for your okay in the middle of a conversation. Answer each one. Nothing here is real or sent anywhere.</p>
+        <p className="mt-3 text-muted-foreground">Try each one. Nothing here is real.</p>
 
         <section className="mt-12" aria-labelledby="asking">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -534,7 +549,6 @@ export function DesignView() {
 
         <section className="mt-20" aria-labelledby="after">
           <h2 id="after" className="font-semibold text-2xl">Once it's answered</h2>
-          <p className="mt-1.5 max-w-[56ch] text-muted-foreground">Most actions pass on your rules and never ask, so this is what a chat fills up with. Opening one shows only what isn't already on screen.</p>
           <div className="mt-5"><Tabs label="Record" value={record} onChange={setRecord} items={RECORDS} /></div>
           <div className="mt-5 grid gap-x-8 gap-y-10 md:mt-8 md:grid-cols-2 md:grid-rows-[auto_1fr]">
             {RECORDS.map((r) => (
