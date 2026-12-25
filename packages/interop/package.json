@@ -1,6 +1,7 @@
 {
   "name": "@okayed/interop",
   "version": "0.1.0",
+  "private": true,
   "description": "okayed and the rest of the permission world: OAuth scopes and rich authorization requests, OIDC and SAML groups, SCIM directories and UCAN, mapped onto okayed's actions, resources and principals.",
   "license": "MIT",
   "type": "module",
