@@ -28,9 +28,9 @@ export const PAGES = [
 export function SiteHeader({ home = "/", here }: { home?: string; here?: (typeof PAGES)[number]["id"] }) {
   const link = "rounded-md py-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50";
   return (
-    <header className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-5 md:px-8">
+    <header className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-5 md:px-8">
       <Brand home={home} />
-      <nav className="ml-auto flex items-center gap-4 text-muted-foreground text-sm sm:gap-6" aria-label="okayed">
+      <nav className="ml-auto flex items-center gap-3.5 text-muted-foreground text-sm sm:gap-6" aria-label="okayed">
         {PAGES.map((p) => (
           <a key={p.id} href={home + p.path} aria-current={p.id === here ? "page" : undefined} className={cn(link, p.id === here && "font-medium text-foreground")}>{p.label}</a>
         ))}
