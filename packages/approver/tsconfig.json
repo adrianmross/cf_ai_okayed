@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "erasableSyntaxOnly": true, "resolveJsonModule": true }, "include": ["src", "test"] }

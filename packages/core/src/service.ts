@@ -467,7 +467,10 @@ export class OkayedService implements FlowTarget {
     const out: PushedApproval[] = [];
     for (const [, p] of await this.d.store.list<PushedApproval>("ap:card:")) {
       const card = await this.d.store.get<Card>(`card:${p.card}`);
-      if (card?.status === "open" && p.exp > now) out.push(p);
+      if (card?.status !== "open" || p.exp <= now) continue;
+      // The whole draft, so the app can check that the binding it signs is for what it shows.
+      const why = card.requestId ? (await this.d.store.get<RequestRecord>(`req:${card.requestId}`))?.request.why : undefined;
+      out.push({ ...p, ...(card.draft || card.rules ? { draft: card.draft ?? card.rules! } : {}), at: card.createdAt, ...(why ? { why } : {}) });
     }
     return out;
   }
