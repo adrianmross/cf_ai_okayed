@@ -123,6 +123,8 @@ const INFO = {
     "POST /api/u/:user/requests": "agent: { act, res[], why, ttl? }, or { authorization_details, why } (RFC 9396)",
     "PUT /api/u/:user/agents/:agent/groups": "owner: { groups } rules for group:<name> cover the agent",
     "PUT /api/u/:user/key": "agent: { key } ties its permissions to its public key, once",
+    "POST /api/u/:user/requests/:id/ucan": "agent: its granted permission as a signed UCAN, which spends it here",
+    "PUT /api/u/:user/agents/:agent/ucan": "owner: { allow } lets the agent do that; off by default",
     "PUT /api/u/:user/agents/:agent/key": "owner: { key } replaces an agent's key and takes back what the old one held; null removes it",
     "GET /api/u/:user/requests/:id?wait=10": "agent: status, and the grant event once issued",
     "POST /api/u/:user/tools/github/merge": "agent: { grant, owner, repo, number, sha } — merges using okayed's token",

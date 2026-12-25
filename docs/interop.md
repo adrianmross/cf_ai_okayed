@@ -129,8 +129,35 @@ invocation's arguments. They're the closest thing in the wild to an okayed grant
 An agent with its own key (`grant.key`, see [verify.md](verify.md)) has a DID to be the audience: `didKey(grant.key)`.
 
 What doesn't map: use counts (UCANs are stateless, so "once" needs the issuer to see each use) and okayed's
-conditions, which ride in `meta`. These are payloads. Signing the UCAN envelope (DAG-CBOR with a varsig) is a UCAN
-library's job.
+conditions, which ride in `meta`.
+
+### Signed UCANs
+
+An agent can take a permission to a service that knows UCAN but not okayed:
+
+```ts
+const a = await okayed.ask("site.deploy", ["site:example.com/staging"]);
+const { ucan } = await okayed.asUcan(a.request);        // base64, a signed ucan/dlg@1.0.0 delegation
+const secret = ucanSecret(key);                         // from @okayed/client/signed: an ES256K key for your UCAN library
+```
+
+The service has to accept the person's `did:key` as the owner of what it guards. The agent then signs invocations with
+its own key, using any UCAN 1.0 library.
+
+Once a UCAN is out, okayed can't count its uses or take it back, and Stop doesn't reach it. The agent could also
+delegate it to someone else. So:
+
+- The owner allows it per agent (`PUT /agents/:agent/ucan { "allow": true }`). It's off by default.
+- It lasts five minutes at most, or until the grant would have ended.
+- High and critical risk grants are refused, and so are conditions other than a cut-off time.
+- Taking it spends the whole grant in okayed, so the permission is never live in both places.
+
+For anything that needs "once" or "take it back", use [signed requests](verify.md) instead.
+
+`signDelegation` and `openDelegation` write and read the tokens themselves. Issuers sign with ES256K, by the same key
+as their grants. Reading takes ES256K, Ed25519 and ES256, and the older `1.0.0-rc.1` tag. The tests check both
+directions against [iso-ucan](https://github.com/hugomrdias/iso-repo). go-ucan 1.2 reads only the older tag, so it
+doesn't take okayed's UCANs yet.
 
 ## Principals
 
@@ -143,7 +170,8 @@ Entra, AD FS, Auth0, Keycloak, Google, eduPerson). Pass your own names when your
 
 - **SAML XML signatures.** okayed doesn't verify them. Put Cloudflare Access (or another SAML-to-OIDC broker) in
   front, or use a SAML library and hand okayed what it read.
-- **UCAN envelopes.** okayed maps payloads only.
+- **UCAN invocations and chains.** okayed signs and reads single delegations. It doesn't check an invocation or a chain
+  of delegations.
 - **Relationship-based authorization** (Zanzibar, OpenFGA, SpiceDB). This would fit as a grant condition a
   connector checks ("`user:ada` is `editor` of `doc:x`"), using the same facts mechanism `checks.pass` uses.
 - **Cedar and IAM-style policies.** An organization's policy could be written in Cedar and compiled to an

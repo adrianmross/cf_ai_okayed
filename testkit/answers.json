@@ -1,0 +1,194 @@
+{
+  "issuer": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+  "request": {
+    "grant": "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb",
+    "act": "site.deploy",
+    "res": "site:example.com/staging",
+    "proof": "62a14467f495398b4c9cf794656b57cfee9aa83b4b462a7f6ebd371a5a9f0099"
+  },
+  "cases": [
+    {
+      "name": "a yes signed for this request",
+      "accept": true,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"left\":0,\"proof\":\"62a14467f495398b4c9cf794656b57cfee9aa83b4b462a7f6ebd371a5a9f0099\",\"res\":\"site:example.com/staging\",\"use\":1,\"v\":0}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "c97908955d93901e78f251e9526f743c0de728aec335474abbfef57c326fc887",
+          "sig": "2a24f61261952d0ed44ac54338748fe07ecb88bb7c045ea51ddf630991bb405c4b20c70a6797a786e2cad52cf793b52167b51f29b59fde417e7ca322f2867795"
+        }
+      }
+    },
+    {
+      "name": "a yes with no signature",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0
+      }
+    },
+    {
+      "name": "a yes signed by a stranger",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"left\":0,\"proof\":\"62a14467f495398b4c9cf794656b57cfee9aa83b4b462a7f6ebd371a5a9f0099\",\"res\":\"site:example.com/staging\",\"use\":1,\"v\":0}",
+          "pubkey": "531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337",
+          "id": "42f8cee78528034c464ffb15c5e8a9991f88ba6e768bed494c9362516e7f6f19",
+          "sig": "b5f786d26ede8b0ad0b7ee32967a88277ae36b1dc822f16e132f910a6d30aa39a54ad2bf5806e31c7036f50d7c8396d6e2e752d31b4afa6412525724d802c9cd"
+        }
+      }
+    },
+    {
+      "name": "a yes to an earlier request",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"left\":0,\"proof\":\"abababababababababababababababababababababababababababababababab\",\"res\":\"site:example.com/staging\",\"use\":1,\"v\":0}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "8bec6b2ac959093760e74e01f4beaa069f70e8f5dbf0e62821126e04b030745d",
+          "sig": "d06f0cefb87f89c01f9bd7bda789577f89fd5d2fe6fbc46d253edb060723716d73519bb8f0fe482202ae6890831166972258d96100f8d55e00c38ee188a938d1"
+        }
+      }
+    },
+    {
+      "name": "a yes that names no request",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"left\":0,\"res\":\"site:example.com/staging\",\"use\":1,\"v\":0}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "f11b974d6b6eec91f2d08490e8dc2bf8352ad1c8c9f426dd10a15f3bbf71dae0",
+          "sig": "5755acee99ecf92b981b4822edfbb9cf05c25ed27ac17aac09f5c49e1d472fd5e64897964b6cf060014ae4966d83fe15a78f310acf49ddbc129f21cebebeed5f"
+        }
+      }
+    },
+    {
+      "name": "a yes for another target",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"left\":0,\"proof\":\"62a14467f495398b4c9cf794656b57cfee9aa83b4b462a7f6ebd371a5a9f0099\",\"res\":\"site:example.com/preview\",\"use\":1,\"v\":0}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "5d82f11f2ceb31f2086a580e6515a76590b374fa77cd3dff085e9d72aeb44a93",
+          "sig": "9ba69c3021c70a4640019a638aef4f10b7b2b03d50ff0fb479d10c6347af9f17076a6779eba94ec40e742edf068e445ad2978358a5424f04e49b41dbca32f1a4"
+        }
+      }
+    },
+    {
+      "name": "a yes for another grant",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4843,
+          "created_at": 1761735610,
+          "tags": [
+            [
+              "x",
+              "abababababababababababababababababababababababababababababababab"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"at\":1761735610,\"grant\":\"abababababababababababababababababababababababababababababababab\",\"left\":0,\"proof\":\"62a14467f495398b4c9cf794656b57cfee9aa83b4b462a7f6ebd371a5a9f0099\",\"res\":\"site:example.com/staging\",\"use\":1,\"v\":0}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "b6cb456ffed18333eb7a1a63a990a82c6621f85125e626e2943b377eb7e807a0",
+          "sig": "45e0296140cf54907bf21fdcaf05c42235f96e599b50271815cc58abc4f386536a791bf047be5154ff9408ddc853c0a430cfb8289e03129f5265a904ce7ca28b"
+        }
+      }
+    },
+    {
+      "name": "some other event the person signed",
+      "accept": false,
+      "answer": {
+        "ok": true,
+        "left": 0,
+        "receipt": {
+          "kind": 4841,
+          "created_at": 1761735600,
+          "tags": [
+            [
+              "x",
+              "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+            ],
+            [
+              "act",
+              "site.deploy"
+            ],
+            [
+              "aud",
+              "agent:assistant"
+            ],
+            [
+              "expiration",
+              "1761736500"
+            ]
+          ],
+          "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+          "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+          "id": "c57edd2d3064bdf8864237635ca01fde40d7d08aa0c2c6ee262b131aa0e59c99",
+          "sig": "8ea6aa9b595c65c99c370d1fea22522e7fc9c5f49963d903444d8f46b1d80abd487bfe6573c9b88934c3276338e3ce2a58be44a8a21b4b61a37002b5bb581c6f"
+        }
+      }
+    },
+    {
+      "name": "a no",
+      "accept": false,
+      "answer": {
+        "ok": false,
+        "code": "revoked",
+        "reason": "the grant was revoked"
+      }
+    }
+  ]
+}
