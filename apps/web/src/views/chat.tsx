@@ -40,7 +40,7 @@ const SUGGESTIONS: [string, string][] = [
   ["site.deploy", "Deploy example to production"],
   ["github.pr.comment", "Comment on PR #182: ship it"],
   ["spend.money", "Buy example.org for $12"],
-  ["policy", "Always allow merges in okayed for 2 weeks, up to 30 merges"],
+  ["policy", "Always allow merges in okayed for 2 weeks"],
   ["github.read", "Read the okayed repo"],
 ];
 
@@ -81,13 +81,11 @@ export function ChatView() {
 
   return (
     <div ref={whole} className="flex h-[calc(100svh-3rem)] min-h-0 shrink-0 flex-col bg-background md:h-[calc(100svh-1rem)]">
-      <div className="flex shrink-0 items-center gap-3 border-b px-5 py-2.5 md:px-6">
+      {/* A new chat has nothing to switch between or clear. */}
+      {(chat.messages.length > 0 || view !== "conversation") && <div className="flex shrink-0 animate-rise items-center gap-3 border-b px-5 py-2.5 md:px-6">
         <div className="flex items-center gap-2">
           <ActionTile tone="policy" icon={<span className="font-semibold text-sm">A</span>} size="sm" />
-          <div className="hidden leading-tight sm:block">
-            <div className="font-semibold">Assistant</div>
-            <div className="hidden text-muted-foreground text-xs sm:block">{busy ? "working…" : "every action goes through okayed"}</div>
-          </div>
+          <div className="hidden font-semibold sm:block">Assistant</div>
         </div>
         <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as View)} className="ml-auto">
           <ToggleGroupItem value="conversation">Chat</ToggleGroupItem>
@@ -97,7 +95,7 @@ export function ChatView() {
         <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clearHistory()}>
           <SquarePenIcon /><span className="hidden sm:inline">Reset chat</span><span className="sr-only sm:hidden">Reset chat</span>
         </Button>
-      </div>
+      </div>}
 
       {/* A new chat starts at its top; only a conversation is kept at its end. */}
       {view === "conversation" && chat.messages.length === 0 && !thinking && (
@@ -130,12 +128,7 @@ export function ChatView() {
 function Suggestions({ onPick }: { onPick: (t: string) => void }) {
   return (
     <div className="flex flex-col items-center gap-6 py-4 text-center md:py-[8vh]">
-      <div className="space-y-2">
-        <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
-        <p className="mx-auto max-w-[46ch] text-muted-foreground">
-          Ask for something that needs permission. Your rules decide whether it's allowed, and when they ask you, you allow it with Face ID right here.
-        </p>
-      </div>
+      <h2 className="okayed-display text-4xl md:text-[44px]">What should we do?</h2>
       <SuggestionList onPick={onPick} className="max-w-2xl" />
     </div>
   );
@@ -224,7 +217,7 @@ function Composer({ busy, quiet, onSend, onStop }: { busy: boolean; quiet: boole
           <InputGroupAddon align="block-end" className="justify-between">
             <span className="flex items-center gap-2 text-muted-foreground text-xs">
               <Mic onText={(t) => setText((x) => (x ? `${x} ${t}` : t))} />
-              Actions are simulated. Permissions are real.
+              Actions are simulated
             </span>
             {busy ? (
               <InputGroupButton variant="secondary" size="sm" className="rounded-full" onClick={onStop}>Stop</InputGroupButton>
@@ -522,7 +515,7 @@ function ChatReceipts({ messages }: { messages: UIMessage[] }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-3 px-4 py-6 md:px-6">
-        {rows.length === 0 && <p className="py-16 text-center text-muted-foreground">No receipts in this chat yet. Everything that gets allowed leaves one.</p>}
+        {rows.length === 0 && <p className="py-16 text-center text-muted-foreground">No receipts yet.</p>}
         {rows.map(({ p, req }) => {
           const meta = TOOLS[getToolName(p)] ?? { act: "*", title: () => getToolName(p) };
           return <ChatReceipt key={p.toolCallId} grantId={req!.grantId!} req={req} act={meta.act} title={meta.title((p.input ?? {}) as Record<string, unknown>)} />;
@@ -538,7 +531,7 @@ function Transcript({ messages }: { messages: UIMessage[] }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <ol className="mx-auto max-w-3xl space-y-4 px-4 py-6 font-mono text-xs md:px-6">
-        {messages.length === 0 && <li className="py-16 text-center font-sans text-muted-foreground text-sm">The transcript fills in as you chat.</li>}
+        {messages.length === 0 && <li className="py-16 text-center font-sans text-muted-foreground text-sm">Nothing yet.</li>}
         {messages.flatMap((m) =>
           m.parts.map((part, i) => {
             if (part.type === "text" && part.text.trim()) {
