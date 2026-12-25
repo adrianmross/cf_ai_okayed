@@ -17,11 +17,11 @@ export interface Provider {
 export function SignInScreen({ providers, provider, onProvider, children }: { providers: Provider[]; provider: string; onProvider: (id: string) => void; children?: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-md rounded-3xl border bg-card p-6 shadow-sheet">
-      <div className="mb-1 flex items-center gap-2 font-semibold text-lg">
+      <div className="mb-5 flex items-center gap-2 font-semibold text-lg">
         <Mark className="size-6" />okayed <span className="font-normal text-muted-foreground">· Acme</span>
       </div>
-      <p className="mb-5 text-muted-foreground text-sm">Sign in with your company account.</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <p className="sr-only">Sign in</p>
+      <div className="grid grid-cols-2 gap-2">
         {providers.map((p) => (
           <button
             key={p.id}
@@ -73,38 +73,38 @@ export function IdentityCard({ id }: { id: Identity }) {
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted"><ProviderMark id={id.provider.mark} className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{id.name}</div>
-          <div className="text-muted-foreground text-sm">{id.email} · signed in with {id.provider.name}</div>
+          <div className="text-muted-foreground text-sm">{id.email}</div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted-foreground">Identity</span><KeyChip value={id.principal} head={22} tail={8} /></div>
         </div>
         {id.active ? <Seal className="size-11 [&_svg]:size-9" label="Signed in" /> : <span className="rounded-full bg-deny/12 px-2 py-0.5 font-medium text-deny text-xs">Removed</span>}
       </div>
 
       <Group title="Their okayed">
-        <Row icon={<ActionTile tone="policy" icon={<KeyRoundIcon />} size="sm" />} title="Signing key" what="Signs every permission, take-back and receipt. A secp256k1 Schnorr key, as in Nostr, so anyone can check a signature without asking okayed." value={id.issuer} />
-        <Row icon={<ActionTile tone="any" icon={<span className="font-mono text-[10px]">id</span>} size="sm" />} title="Account" what={`From ${id.provider.name}'s issuer and subject, so the same person always lands on the same okayed.`} value={id.userId} />
+        <Row icon={<ActionTile tone="policy" icon={<KeyRoundIcon />} size="sm" />} title="Signing key" what="Signs every permission. Anyone can check it." value={id.issuer} />
+        <Row icon={<ActionTile tone="any" icon={<span className="font-mono text-[10px]">id</span>} size="sm" />} title="Account" what="The same person always gets the same one." value={id.userId} />
       </Group>
 
       <Group title="Where they say yes">
-        <Row icon={<ActionTile tone="policy" icon={<ScanFaceIcon />} size="sm" />} title="Face ID on this Mac" what="A passkey (P-256). It signs each approval, bound to that exact request, and the signature travels with the permission." value={id.passkey} />
-        <Row icon={<ActionTile tone="deploy" icon={<SmartphoneIcon />} size="sm" />} title="Approver app on their phone" what="Its own Nostr key. It answers with a signed approval (kind 4845); okayed trusts that signature, not the network." value={id.approver} />
+        <Row icon={<ActionTile tone="policy" icon={<ScanFaceIcon />} size="sm" />} title="Face ID on this Mac" what="A passkey. It signs each approval." value={id.passkey} />
+        <Row icon={<ActionTile tone="deploy" icon={<SmartphoneIcon />} size="sm" />} title="Approver app on their phone" what="Its own key signs its answers." value={id.approver} />
       </Group>
 
       <Group title="Agents that act for them">
-        <Row icon={<AgentAvatar agent="agent:assistant" />} title="Assistant" what="An agent token, stored only as its hash." value={id.agentToken} />
-        <Row icon={<AgentAvatar agent="agent:claude" />} title="Claude, over MCP" what={`An OAuth client they allowed on okayed's consent screen. Its token carries ${id.scopes.length ? id.scopes.join(", ") : "no scopes"}.`} value={id.oauthClient} />
-        <Row icon={<ActionTile tone="merge" icon={<WorkflowIcon />} size="sm" />} title="Release workflow" what="GitHub Actions proves which workflow it is with a short-lived OIDC token, so CI holds no secret." value={id.workload} />
+        <Row icon={<AgentAvatar agent="agent:assistant" />} title="Assistant" what="A token, stored as its hash." value={id.agentToken} />
+        <Row icon={<AgentAvatar agent="agent:claude" />} title="Claude, over MCP" what={`OAuth: ${id.scopes.length ? id.scopes.join(", ") : "no scopes"}.`} value={id.oauthClient} />
+        <Row icon={<ActionTile tone="merge" icon={<WorkflowIcon />} size="sm" />} title="Release workflow" what="A short-lived GitHub token. No stored secret." value={id.workload} />
       </Group>
 
       <Group title="Their organization">
         <Row
           icon={<ActionTile tone="any" icon={<BuildingIcon />} size="sm" />}
           title="Acme"
-          what={id.active ? `${id.groups.length ? `In ${id.groups.join(", ")}` : "No groups in the token"}: ${id.limits} limits above their own rules.` : "The directory removed them: every permission their agents hold is taken back, and nothing new can be issued."}
+          what={id.active ? `${id.groups.length ? `In ${id.groups.join(", ")}` : "No groups in the token"}: ${id.limits} limits.` : "Removed. Their agents hold nothing."}
         />
       </Group>
 
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5 text-xs">
-        <span className={cn("inline-flex items-center gap-1", valid ? "text-allow" : "text-muted-foreground")}><CheckIcon className="size-3.5" />{valid ? "A permission signed by this key checks out" : "Signing…"}</span>
+        <span className={cn("inline-flex items-center gap-1", valid ? "text-allow" : "text-muted-foreground")}><CheckIcon className="size-3.5" />{valid ? "Signature checks out" : "Signing…"}</span>
         <button type="button" onClick={() => setOpen(!open)} className="ml-auto inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
           <FileJson2Icon className="size-3.5" />Signed record<ChevronRightIcon className={cn("size-3.5 transition-transform", open && "rotate-90")} />
         </button>
