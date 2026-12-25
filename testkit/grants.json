@@ -1,0 +1,529 @@
+{
+  "keys": {
+    "person": {
+      "secret": "0101010101010101010101010101010101010101010101010101010101010101",
+      "public": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f"
+    },
+    "agent": {
+      "secret": "0202020202020202020202020202020202020202020202020202020202020202",
+      "public": "4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766"
+    },
+    "stranger": {
+      "secret": "0303030303030303030303030303030303030303030303030303030303030303",
+      "public": "531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337"
+    }
+  },
+  "issuer": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+  "cases": [
+    {
+      "name": "a grant tied to the agent's key",
+      "valid": true,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "c57edd2d3064bdf8864237635ca01fde40d7d08aa0c2c6ee262b131aa0e59c99",
+        "sig": "8ea6aa9b595c65c99c370d1fea22522e7fc9c5f49963d903444d8f46b1d80abd487bfe6573c9b88934c3276338e3ce2a58be44a8a21b4b61a37002b5bb581c6f"
+      }
+    },
+    {
+      "name": "a grant with no key",
+      "valid": true,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "57349b56b371c3a207637111ae87f20ff2b29073097b1a31146c80cd41bb3e47"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"57349b56b371c3a207637111ae87f20ff2b29073097b1a31146c80cd41bb3e47\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "9288da9ef42599cdbea213cd1bb9fef38d424cd67cd561a4a5a1a8cbf7c8df57",
+        "sig": "8525c8790a6efa426672bc28b1d50db7dee2482560395df31329504063496e72c4aeea3e1468608588507500ee2b96870be00edac409866eb6f89ddf6c7461b1"
+      }
+    },
+    {
+      "name": "a grant with a condition, for two targets",
+      "valid": true,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "b20f0a96151d29293f02cefd81ae6f7483f74c0c5d2f8598d0baeb541ac37299"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"b20f0a96151d29293f02cefd81ae6f7483f74c0c5d2f8598d0baeb541ac37299\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\",\"site:example.com/preview\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[{\"c\":\"before\",\"v\":1761735660}]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "41ea99abc5683e9d0716784d88a33dd35b84b9f9d4cc59906bf0e1194689aaa6",
+        "sig": "6cf4b649083535e7a0458454570f3f3a547d6756cdcd71811406ad7017c2104ca243ff5724d0df1092d5c75e9ea8953dfc553600edea6edee1e4ca1f0a80f514"
+      }
+    },
+    {
+      "name": "the signature has one digit changed",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "c57edd2d3064bdf8864237635ca01fde40d7d08aa0c2c6ee262b131aa0e59c99",
+        "sig": "0ea6aa9b595c65c99c370d1fea22522e7fc9c5f49963d903444d8f46b1d80abd487bfe6573c9b88934c3276338e3ce2a58be44a8a21b4b61a37002b5bb581c6f"
+      }
+    },
+    {
+      "name": "the content was changed after signing",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship preview ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "c57edd2d3064bdf8864237635ca01fde40d7d08aa0c2c6ee262b131aa0e59c99",
+        "sig": "8ea6aa9b595c65c99c370d1fea22522e7fc9c5f49963d903444d8f46b1d80abd487bfe6573c9b88934c3276338e3ce2a58be44a8a21b4b61a37002b5bb581c6f"
+      }
+    },
+    {
+      "name": "the content was changed and the event id worked out again",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship preview ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "7db15f29627a43ebea56560dc48781d5d6e75654215622758e4f8a27de8881bf",
+        "sig": "8ea6aa9b595c65c99c370d1fea22522e7fc9c5f49963d903444d8f46b1d80abd487bfe6573c9b88934c3276338e3ce2a58be44a8a21b4b61a37002b5bb581c6f"
+      }
+    },
+    {
+      "name": "signed by a stranger who names the person as issuer",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337",
+        "id": "500540e0a04409b7fb7aff14b46c7f5f6540f71f3a013122076504fbf3654593",
+        "sig": "74303b6220a36db5d22125e0b77b8e45eceed494a984c07c56a8a9c216d539d1f5d8bb4964f5dd89984df7ef2c8acdd29953576265217009f0ac8842cea892a5"
+      }
+    },
+    {
+      "name": "a stranger's own valid grant",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "7ebcc5aadf4d17fcccbca0ae994f240a9a022dc1db1722c0b97cb5e303876a30"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"7ebcc5aadf4d17fcccbca0ae994f240a9a022dc1db1722c0b97cb5e303876a30\",\"iss\":\"531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337",
+        "id": "8f7e78c6999da4c185ef919de9eebf0cf5aadb35e15e8e31df24fff9cdcfe0aa",
+        "sig": "20ba308fa8f20035abc3e40460cf408939223f749e1cce8797c3f50c4f710f1a40c41ee76c767cf62912fcb32c4299b57bd06a659be244084157548855a716ff"
+      }
+    },
+    {
+      "name": "the grant id doesn't match its content",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":99,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "6f97e5a3f5b4ae7a0e3e993d8a2874183e227920535c95bcbc0b4c04d2802499",
+        "sig": "41f891f832cc2d7ffe0b686e01121570803d7b6963e7d5cb82a59aabaeac3d82651103d24ab32ccaf2b399d1c6c7923246c7d3ed2cff4fcd52d1ec0b4d93c440"
+      }
+    },
+    {
+      "name": "the event is another kind",
+      "valid": false,
+      "event": {
+        "kind": 4843,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "0f66ac47b184ee9ba1ded05789631f02e715b0c392bad2d212c9d69d8e0f87ca",
+        "sig": "01be721c859fa43c2f3514df85eb763444db9993abbda44507d4ac334faedb6672e42dda36b69d36da9207c8b3bf1a2c8f192c0466a00beec56db321a9098618"
+      }
+    },
+    {
+      "name": "the content isn't canonical JSON",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"v\":0,\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"aud\":\"agent:assistant\",\"act\":\"site.deploy\",\"res\":[\"site:example.com/staging\"],\"when\":[],\"nbf\":1761735600,\"exp\":1761736500,\"uses\":1,\"risk\":\"medium\",\"assurance\":{\"method\":\"web-click\",\"at\":1761735600},\"from\":{\"utterance\":\"yes, ship staging ✅\",\"request\":\"r_1\"},\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nonce\":\"0011223344556677\",\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\"}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "4cea2d90fb70b00706063562450f459af33b49e0c8e3d5c6afa81db9c7acdb78",
+        "sig": "336e5356714262411bd10696415a444dd9f5d43b35ae8cfff8c51c9a751b147056ebdeb92fb2fb1baead4047b5f8b307439fadc9b293df2269ee9d0642d3adc4"
+      }
+    },
+    {
+      "name": "a format version from the future",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "1b5d474e3913a374489adac53c289c181c3f0ed3a51904b9fa977abf51ad930c"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"1b5d474e3913a374489adac53c289c181c3f0ed3a51904b9fa977abf51ad930c\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":1,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "4c909b05cb403baf13c65bc197c3733b62b8615754b53ee7f519c46ae86c5a65",
+        "sig": "ee64a89c35232485b01d46f156aaedf41c2f146a48d4828930bf1787f3e551532af9ebe581381a4655444fb4dd1aacc346c2c43316f0b9e8366b5ca0a4adf57a"
+      }
+    },
+    {
+      "name": "the expiration tag is later than exp",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761825600"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "002f72c5247557cc3b00b2d2ddba66bb83084f278754b9bd4e310c24385573af",
+        "sig": "ed84d0314029a550d618658d78a32653e4479959221ea3555984b146dc2af10bd6627e75896040bfab4f5c3e1485b0bf4758a627df850e8cdd5045bcdbb8f88f"
+      }
+    },
+    {
+      "name": "the x tag names another grant",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"c42aeace4df58e67ec02073bdf293a35ee1be4be1c96cde26cdaf81016715cbb\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "831dbc509657dd95d413210b216a5a45ea4f56e273ac272756df7c7b28b481b7",
+        "sig": "67ba26b522999b1cda868c730abbd4047b9f871d067ea34525d561f6492a66843bec059edba669679cd219f032d3f67f666195fd11c213c0451de17f2619c40e"
+      }
+    },
+    {
+      "name": "it names no targets",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "52d3bf9bafedc90daa655bc3fcfd295aac45d7fe9b40714a060978f03f34fb63"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"52d3bf9bafedc90daa655bc3fcfd295aac45d7fe9b40714a060978f03f34fb63\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "15234c54931e107c34eb93825105bd189fa44db06ac57cb4ac8389cc98614ab6",
+        "sig": "74fd968e40468442d0c0f4fcfcbe05585b991a08546cf01a7b44b3c872833cd98a2bcfce51317f67075c2e301e3126cd4e7ff8a5635146b7adf31ec20738433a"
+      }
+    },
+    {
+      "name": "it has zero uses",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "8f54cbe52264ba28b386cb6da4221d85d70fb8e0a9f8f99415542d71535af7fc"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"8f54cbe52264ba28b386cb6da4221d85d70fb8e0a9f8f99415542d71535af7fc\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":0,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "3fd2a4916dcdc458618ad40b0df1ecac89750ff3b501a45461ae4be0ece69b23",
+        "sig": "7626e7f102b56fe76265bc881e4b641de14a6eaf96b6b8c4afce7979e8ba0c191dd037b671b27ced4836b6cc4d77a6ac89483b45ddeacad3b974c1599cdcff11"
+      }
+    },
+    {
+      "name": "the agent key isn't a point on the curve",
+      "valid": false,
+      "event": {
+        "kind": 4841,
+        "created_at": 1761735600,
+        "tags": [
+          [
+            "x",
+            "296bfe835330ccd69e8ebb12b4490c63a98f322bc1eea7425aad4f6068f7ae55"
+          ],
+          [
+            "act",
+            "site.deploy"
+          ],
+          [
+            "aud",
+            "agent:assistant"
+          ],
+          [
+            "expiration",
+            "1761736500"
+          ]
+        ],
+        "content": "{\"act\":\"site.deploy\",\"assurance\":{\"at\":1761735600,\"method\":\"web-click\"},\"aud\":\"agent:assistant\",\"exp\":1761736500,\"from\":{\"request\":\"r_1\",\"utterance\":\"yes, ship staging ✅\"},\"id\":\"296bfe835330ccd69e8ebb12b4490c63a98f322bc1eea7425aad4f6068f7ae55\",\"iss\":\"1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f\",\"key\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"nbf\":1761735600,\"nonce\":\"0011223344556677\",\"res\":[\"site:example.com/staging\"],\"risk\":\"medium\",\"uses\":1,\"v\":0,\"when\":[]}",
+        "pubkey": "1b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+        "id": "a4c1712059bd1e4f584b1425c4e0245181debb39fc75be8f308f73c771e2eaf0",
+        "sig": "ba5d2df6e6330c8b84a4432bbdd2efcd06af2702521f5e22ce8a5daefb952625bc2f056146deaf1df2029333b4c5233da2605e6878557388307d3dd81e414760"
+      }
+    }
+  ]
+}

@@ -33,6 +33,8 @@ export interface AgentRecord {
   groups?: string[];
   /** Its public key. Grants issued to it are tied to this key, so a copy of one is no use without it. */
   key?: string;
+  /** The person lets it take permissions out of okayed as UCANs. */
+  ucan?: true;
 }
 
 export type RequestStatus = "pending" | "granted" | "denied" | "expired";
@@ -144,7 +146,7 @@ export interface Snapshot {
   grants: (GrantRecord & { sentence: string })[];
   audit: AuditEntry[];
   chat: ChatMessage[];
-  agents: { id: string; name: string; createdAt: number; workload?: { issuer: string; subject: string; audience: string }; groups?: string[]; key?: string }[];
+  agents: { id: string; name: string; createdAt: number; workload?: { issuer: string; subject: string; audience: string }; groups?: string[]; key?: string; ucan?: true }[];
   targets: Targets;
   /** What each standing policy has spent, by rule id. */
   usage: Usage;

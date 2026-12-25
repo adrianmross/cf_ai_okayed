@@ -12,11 +12,18 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ipld/dag-cbor": "^10.0.2",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
     "@okayed/core": "workspace:*",
     "@okayed/engine": "workspace:*",
     "@okayed/grant": "workspace:*"
   },
   "devDependencies": {
+    "iso-signatures": "^0.7.0",
+    "iso-ucan": "^3.0.0",
+    "multiformats": "^14.0.5",
+    "@okayed/client": "workspace:*",
     "@types/node": "^22.18.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.5"

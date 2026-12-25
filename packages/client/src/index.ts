@@ -119,6 +119,14 @@ export class OkayedClient {
     await this.call("PUT", "/key", { key });
   }
 
+  /**
+   * The permission as a signed UCAN, for services that take UCANs and don't know okayed. The person has to allow it
+   * for this agent. It lasts five minutes at most, and okayed counts the permission as used.
+   */
+  async asUcan(request: string): Promise<{ ucan: string; cid: string; exp: number }> {
+    return this.call("POST", `/requests/${request}/ucan`, {});
+  }
+
   /** Merges a PR through okayed's tool: it verifies and spends the grant, then merges with a token you never hold. */
   async merge(event: NostrEvent, pr: { owner: string; repo: string; number: number; sha: string; method?: "merge" | "squash" | "rebase" }): Promise<{ merged: true; sha: string; left: number }> {
     return this.call("POST", "/tools/github/merge", { grant: event, ...pr });

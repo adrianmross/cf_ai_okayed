@@ -26,7 +26,7 @@ import {
 } from "@okayed/core";
 import { cloudflareDnsEdit, cloudflarePagesDeploy, cloudflareToken, githubAppCredential, githubMerge, prHead, slackPost, zoneScope } from "@okayed/connectors";
 import { parseRes, type Layer } from "@okayed/engine";
-import { readRichRequests } from "@okayed/interop";
+import { grantAsUcan, readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter, withWorkerDecisions } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
@@ -220,6 +220,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       isOwner: async (r) => (await personOf(r, issuersFor(this.env)))?.userId === this.name,
       allowAgent: async (agent) => !this.env.AGENT_LIMIT || (await this.env.AGENT_LIMIT.limit({ key: `${this.name}:${agent}` })).success,
       readRequest: readRichRequests(),
+      asUcan: grantAsUcan,
       beforeRequest: (input) => this.checkHeads(input),
       extra: async (route, { body }) => {
         if (route === "POST /transcribe") return this.transcribe(body.audio);
