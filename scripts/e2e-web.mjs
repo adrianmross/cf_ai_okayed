@@ -152,8 +152,8 @@ try {
   await page.locator("#card").getByRole("button", { name: "Tap", exact: true }).or(page.locator("#card").getByRole("radio", { name: "Tap", exact: true })).click();
   check(await page.getByTestId("install").innerText().then((t) => t.endsWith("/r/approval-card.json")), "the components are on the design page, where their old playground link leads");
 
-  await page.goto(`${WEB}/playground/#components`);
-  const no = page.getByRole("button", { name: "Not now", exact: true }).first();
+  await page.goto(`${WEB}/design#pieces`);
+  const no = page.locator("#pieces").getByRole("button", { name: "Not now", exact: true }).first();
   await no.waitFor({ timeout: 20000 });
   for (const key of ["Enter", "Space"]) {
     await no.focus();
