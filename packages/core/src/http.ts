@@ -95,6 +95,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     return changed(svc.verify(input));
   }
   if (r === "GET /approvers/inbox") return ok(await svc.inbox(req.headers.get("authorization"), req.url));
+  if (r === "POST /approvers/join") return changed(svc.joinApprover(req.headers.get("authorization"), req.url, await req.text()), 201);
   if (r === "POST /approvals") {
     const b = await readBody(req);
     return changed(svc.answer(b.event ?? b));
@@ -161,6 +162,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/confirm$/.exec(r))) return changed(b.assertion ? svc.confirmWithPasskey(x[1]!, rp(b.origin), b.assertion) : svc.confirm(x[1]!, "web-click"));
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/deny$/.exec(r))) return changed(svc.deny(x[1]!));
   if ((x = /^DELETE \/passkeys\/([A-Za-z0-9_-]+)$/.exec(r))) return changed(svc.removePasskey(x[1]!));
+  if (r === "POST /approvers/invite") return ok(await svc.inviteApprover(), 201);
   if ((x = /^DELETE \/approvers\/([0-9a-f]{64})$/.exec(r))) return changed(svc.unpairApprover(x[1]!));
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/revoke$/.exec(r))) return changed(svc.revoke(x[1]!, typeof b.reason === "string" && b.reason ? b.reason : undefined));
   const decoded = decodeURIComponent(r);

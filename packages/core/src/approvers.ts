@@ -1,5 +1,5 @@
 import { challengeHex, type ApprovalAnswer, type ApprovalBinding } from "@okayed/approver";
-import { hexToBytes, jcs, KIND, tag, verifyEvent, type NostrEvent } from "@okayed/grant";
+import { hexToBytes, jcs, KIND, sha256Hex, tag, verifyEvent, type NostrEvent } from "@okayed/grant";
 
 /**
  * Approvers: where the person says yes. Every approver signs the same thing, a card's binding, whose JCS hash is the
@@ -57,9 +57,9 @@ export function readAnswer(e: unknown, approvers: PairedApprover[], expected: Ap
 
 /**
  * Signed HTTP requests from approver apps (NIP-98): a kind-27235 event naming the URL and method, signed within the
- * last minute. Returns the signer's public key, or why not.
+ * last minute. With `body`, the signature must cover it too (`payload`). Returns the signer's public key, or why not.
  */
-export function readHttpAuth(header: string | null, url: string, method: string, now: number): { ok: true; pubkey: string } | { ok: false; reason: string } {
+export function readHttpAuth(header: string | null, url: string, method: string, now: number, body?: string): { ok: true; pubkey: string } | { ok: false; reason: string } {
   if (!header?.startsWith("Nostr ")) return { ok: false, reason: "sign the request (NIP-98)" };
   let e: unknown;
   try {
@@ -70,6 +70,7 @@ export function readHttpAuth(header: string | null, url: string, method: string,
   if (!verifyEvent(e) || e.kind !== 27235) return { ok: false, reason: "the signed request is not valid" };
   if (Math.abs(now - e.created_at) > 60) return { ok: false, reason: "the signed request is too old" };
   if (tag(e, "u") !== url || tag(e, "method")?.toUpperCase() !== method.toUpperCase()) return { ok: false, reason: "the signed request is for another URL" };
+  if (body !== undefined && tag(e, "payload") !== sha256Hex(body)) return { ok: false, reason: "the signed request has another body" };
   return { ok: true, pubkey: e.pubkey };
 }
 

@@ -75,6 +75,7 @@ export interface ServiceDeps {
 const AUDIT_MAX = 300;
 const CHAT_MAX = 100;
 const REQUEST_TTL = 30 * 60;
+const INVITE_TTL = 10 * 60;
 const CHAT_CARD_WAIT = 30 * 60;
 
 const GROUP = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -438,6 +439,39 @@ export class OkayedService implements FlowTarget {
       await this.audit(tx, { type: "approver", text: `Paired ${a.name} for approvals.` });
     });
     return a;
+  }
+
+  /**
+   * A one-time code that lets one approver app pair itself, for ten minutes. Settings shows it as a QR code, so nobody
+   * copies a key by hand. Only its hash is kept, and a new code replaces the last one.
+   */
+  async inviteApprover(): Promise<{ code: string; exp: number }> {
+    const code = this.d.random.hex(16);
+    const exp = this.d.clock.now() + INVITE_TTL;
+    await this.d.store.put("ap:invite", { hash: sha256Hex(code), exp });
+    return { code, exp };
+  }
+
+  /** An app that read the code pairs the key it signs this with (NIP-98, over the body). */
+  async joinApprover(auth: string | null, url: string, body: string): Promise<{ pubkey: string; name: string }> {
+    const now = this.d.clock.now();
+    const who = readHttpAuth(auth, url, "POST", now, body);
+    if (!who.ok) throw new OkayedError(401, who.reason);
+    let b: { code?: unknown; name?: unknown } | null = null;
+    try {
+      b = JSON.parse(body);
+    } catch {}
+    const code = b?.code;
+    // Taken in one transaction, so two apps can't both use it.
+    const ok = await this.d.store.transaction(async (tx) => {
+      const invite = await tx.get<{ hash: string; exp: number }>("ap:invite");
+      if (typeof code !== "string" || !invite || invite.exp <= now || invite.hash !== sha256Hex(code)) return false;
+      await tx.delete("ap:invite");
+      return true;
+    });
+    if (!ok) throw new OkayedError(403, "that pairing code was used or has expired; make a new one in okayed's Settings");
+    const { pubkey, name } = await this.pairApprover(who.pubkey, b?.name);
+    return { pubkey, name };
   }
 
   async unpairApprover(pubkey: string): Promise<void> {
