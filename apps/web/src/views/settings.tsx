@@ -9,6 +9,7 @@ import { Spinner } from "@okayed/design/ui/spinner";
 import { ChevronRightIcon, CopyIcon, PlugIcon, PlusIcon, UserRoundKeyIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { APPROVAL_LOOKS, type ApprovalLook } from "../components/approval-looks";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
 import { useApprovalStyle } from "../lib/style";
@@ -128,7 +129,18 @@ function ResetDemo() {
   );
 }
 
-/** How approval cards decide, on this device: the layout of the buttons, and tap, swipe or hold-and-slide. */
+function Look({ label, value, onChange }: { label: string; value: ApprovalLook; onChange: (l: ApprovalLook) => void }) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-muted-foreground text-sm">{label}</h3>
+      <ToggleGroup type="single" variant="outline" value={value} onValueChange={(v) => v && onChange(v as ApprovalLook)} aria-label={label} className="max-sm:w-full">
+        {APPROVAL_LOOKS.map((l) => <ToggleGroupItem key={l.id} value={l.id} className="max-sm:flex-auto max-sm:px-2">{l.name}</ToggleGroupItem>)}
+      </ToggleGroup>
+    </div>
+  );
+}
+
+/** How approvals look in the chat, on this device, and how the card is answered: a swipe, or buttons and their layout. */
 function ApprovalButtons() {
   const [style, setStyle] = useApprovalStyle();
   const [log, setLog] = useState("");
@@ -137,8 +149,12 @@ function ApprovalButtons() {
   return (
     <Section
       title="Approvals"
-      description="Swipe right to allow. Hold Always or Deny to choose how long."
+      description="How a request looks in the chat."
+      action={<Button asChild variant="ghost" size="sm"><a href="/design">Compare</a></Button>}
     >
+      <Look label="Everyday" value={style.look} onChange={(look) => setStyle({ ...style, look })} />
+      <Look label="High risk and payments" value={style.highLook} onChange={(highLook) => setStyle({ ...style, highLook })} />
+      <h3 className="pt-2 text-muted-foreground text-sm">On the card</h3>
       <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup type="single" variant="outline" value={style.flow === "swipe" ? "swipe" : "tap"} onValueChange={(v) => v && setStyle({ ...style, flow: v as ApprovalFlow })} aria-label="To decide">
           <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>

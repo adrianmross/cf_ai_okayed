@@ -1,14 +1,19 @@
 import type { ApprovalFlow, ApprovalLayout } from "@okayed/design/okayed";
+import type { ApprovalLook } from "../components/approval-looks";
 import { useEffect, useState } from "react";
 
-/** How approval cards lay out their buttons and how a decision is made, on this device. */
+/** How approvals look, lay out their buttons and are decided, on this device. */
 export interface ApprovalStyle {
   layout: ApprovalLayout;
   flow: ApprovalFlow;
+  /** How an everyday request looks in the chat. */
+  look: ApprovalLook;
+  /** The same for high risk and payments. */
+  highLook: ApprovalLook;
 }
 
 const KEY = "okayed.approvalStyle.v1";
-const DEFAULT: ApprovalStyle = { layout: "stack", flow: "swipe" };
+const DEFAULT: ApprovalStyle = { layout: "stack", flow: "swipe", look: "line", highLook: "card" };
 const listeners = new Set<(s: ApprovalStyle) => void>();
 
 function read(): ApprovalStyle {

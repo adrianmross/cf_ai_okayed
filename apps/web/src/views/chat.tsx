@@ -4,7 +4,7 @@ import { Conversation, ConversationContent, ConversationKeepEnd, ConversationScr
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
-import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, ReceiptMore, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, ScopeChips, warningOf, Decided, Figure, ReceiptCard, ReceiptMore, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
@@ -12,12 +12,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popov
 import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
-import { describeRule } from "@okayed/engine";
+import { describeRule, riskAtLeast, riskOf } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { useAgent } from "agents/react";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, questionOf, type Ask } from "../components/approval-looks";
 import { useRuleFromCard } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
@@ -49,7 +51,11 @@ type View = "conversation" | "receipts" | "transcript";
 /** Dispatched on window to clear the chat from anywhere in the app. */
 export const RESET_CHAT = "okayed:reset-chat";
 
+/** Where a request is asked in the message box's place. */
+const BoxSlot = createContext<HTMLElement | null>(null);
+
 export function ChatView() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const { session } = useOkayed();
   const url = new URL(session.api);
   const agent = useAgent({
@@ -106,7 +112,9 @@ export function ChatView() {
       {view === "conversation" && (chat.messages.length > 0 || thinking) && (
         <Conversation className="min-h-0">
           <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-6 pb-16 md:px-6">
-            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
+            <BoxSlot value={slot}>
+              {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
+            </BoxSlot>
             {thinking && (
               <Message from="assistant">
                 <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
@@ -120,7 +128,13 @@ export function ChatView() {
       {view === "receipts" && <ChatReceipts messages={chat.messages} />}
       {view === "transcript" && <Transcript messages={chat.messages} />}
 
-      <Composer busy={busy} quiet={view === "conversation" && chat.messages.length > 0 && !busy && !asking} onSend={send} onStop={chat.stop} />
+      {/* A request asked here takes the box's place until it's answered or put aside; several take turns. */}
+      <div className="group shrink-0">
+        <div className="px-5 has-[[data-in-box]:first-child]:pt-2 has-[[data-in-box]:first-child]:pb-4 md:px-6"><Smooth className="mx-auto max-w-3xl"><div ref={setSlot} className="[&>*:not(:first-child)]:hidden" /></Smooth></div>
+        <div className="group-has-[[data-in-box]:first-child]:hidden">
+          <Composer busy={busy} quiet={view === "conversation" && chat.messages.length > 0 && !busy && !asking} onSend={send} onStop={chat.stop} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -339,7 +353,7 @@ function rulesOf(ids: string[] | undefined, snap: Snapshot | null): string[] {
 
 /**
  * One tool call, as one line: what the assistant is doing and where it stands. While it needs you, the approval card
- * takes the line's place; once decided it folds into the line. The receipt opens from the line, and the raw call is in
+ * takes the line's place, in the look chosen in Settings; once decided it folds into the line. The receipt opens from the line, and the raw call is in
  * Transcript, so the conversation stays a conversation.
  */
 function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The assistant said something just before it. */ spoke: boolean; latest: boolean; respond: Respond }) {
@@ -355,6 +369,7 @@ function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The as
   const [open, setOpen] = useState(false);
   const { alwaysAllow, block, editor } = useRuleFromCard();
   const [style] = useApprovalStyle();
+  const slot = useContext(BoxSlot);
   const grant = okayed.grant(output?.grant ?? req?.grantId);
 
   // Once okayed has issued the permission, tell the chat it was approved so the assistant carries on. One your rules
@@ -390,7 +405,15 @@ function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The as
   // It folds at once when you say something else, so nothing moves under the next card while you're deciding on it.
   const lingers = useLinger(here, 2300).length > 0;
   const fading = useLinger(here, 2000).length === 0;
-  const shown = here.length > 0 || (lingers && latest);
+  // The look chosen in Settings, for this kind of request. One a line can't say in full, as okayed cut something from it
+  // or it's for more than one use, is the card in any look.
+  const what = card?.draft ?? req?.request;
+  const pay = what?.act === "spend.money";
+  const danger = !!what && !pay && riskAtLeast(card?.draft?.risk ?? riskOf(what.act, what.res), "high");
+  const look = pay || danger ? style.highLook : style.look;
+  const small = look !== "card" && !!what && !card?.beyond.length && (card?.draft?.uses ?? 1) === 1;
+  const buying = pay ? String(input.item ?? "") : undefined;
+  const shown = here.length > 0 || (lingers && latest && !small);
   const done = part.state === "output-available" && output?.done === true;
   const settled = part.state.startsWith("output-");
   const status =
@@ -427,10 +450,43 @@ function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The as
     </button>
   );
 
+  const passkey = passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported";
+  const ask: Ask | undefined = small && shown && card?.draft ? {
+    act: card.draft.act,
+    question: questionOf(card.draft.act, card.draft.res, buying),
+    note: pay ? "Demo card •••• 4242" : danger ? warningOf(card.draft.act, card.draft.res) : spoke ? undefined : req?.request.why,
+    danger,
+    swipe: pay || danger ? (passkey === "setup" ? "Swipe to set up a passkey" : pay ? "Swipe to pay" : "Swipe to allow") : undefined,
+    busy: approving || card.status === "confirming",
+    passkey,
+    covers: (
+      <div className="space-y-2">
+        {spoke && req?.request.why && <p>{req.request.why}</p>}
+        <ScopeChips res={card.draft.res} uses={card.draft.uses} ttl={card.ttl ?? card.draft.exp - card.draft.nbf} when={card.draft.when} />
+      </div>
+    ),
+    allow: () => void approve(),
+    always: (s) => alwaysAllow(card, s.seconds),
+    block: (s) => block(card, s.seconds),
+    deny: () => void okayed.deny(card.id),
+  } : undefined;
+  // In the Reply look what you answered stays as a question and your message. What your rules decided is a line.
+  const yes = !!grant && grant.grant.assurance.method !== "policy";
+  const replied = look === "reply" && small && !ask && (yes || card?.status === "denied");
+
   return (
     <div className="flex w-full flex-col gap-3">
       <Smooth>
-      {shown && card?.draft ? (
+      {ask ? (
+        look === "line" ? <LineAsk ask={ask} /> : look === "reply" ? <div className="flex flex-col gap-4"><ReplyQuestion ask={ask} /><ReplyAnswers ask={ask} /></div> : slot && createPortal(<BoxAsk ask={ask} />, slot)
+      ) : replied ? (
+        <div className="flex flex-col gap-4">
+          <ReplyQuestion ask={{ question: questionOf(what!.act, what!.res, buying) }} />
+          <ReplyAnswer words={yes ? "Allow" : "Don't allow"}>
+            {yes && done ? <MarkButton rule={false} open={open} onClick={() => setOpen(!open)} /> : yes && <span className="text-sm">{status}</span>}
+          </ReplyAnswer>
+        </div>
+      ) : shown && card?.draft ? (
         <ApprovalCard
           className={cn("transition-opacity duration-300", fading && "opacity-0")}
           agent={card.draft.aud}
@@ -446,7 +502,7 @@ function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The as
           what={name === "buy" ? String(input.item ?? "") : undefined}
           method={name === "buy" ? "Demo card •••• 4242" : undefined}
           state={approving && stateOf(card) === "pending" ? "approving" : stateOf(card)}
-          passkey={passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported"}
+          passkey={passkey}
           onApprove={() => approve()}
           onApprovePlain={() => approve(true)}
           onAlwaysAllow={(t) => alwaysAllow(card, t)}
@@ -462,7 +518,7 @@ function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The as
 
       {open && grant && (
         <ReceiptMore
-          className="-mt-2 animate-rise pl-[38px]"
+          className={cn("-mt-2 animate-rise", replied ? "self-end" : "pl-[38px]")}
           at={grant.grant.nbf}
           grantId={grant.grant.id}
           used={grant.used}
