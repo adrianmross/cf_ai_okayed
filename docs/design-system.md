@@ -42,7 +42,7 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 | `low` | Blue, small soft petals, barely turning. |
 | `medium` | Blue, deeper petals. |
 | `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles a little. |
-| `allowed` | Its lines run together into a plain green check. |
+| `allowed` | Its lines run together into a plain green check, faster as they close, and one clean stroke is left. |
 | `always` | The same, into an endless loop. |
 | `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
 
@@ -320,7 +320,7 @@ npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swip
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |
 | `approval-card-swipe`, `approval-card-pay`, `approval-card-row`, `approval-card-hold` | Examples of each configuration, in `components/okayed/examples/`, to start from. |
 
-The playground's **Components** view shows every configuration live, with the calls each decision makes and the
+The web app's `/design` page shows every configuration live, with the calls each decision makes and the
 command that installs it.
 
 ## Adding a shadcn component

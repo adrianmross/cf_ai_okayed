@@ -9,6 +9,7 @@ import { ArrowUpIcon, CheckIcon, ChevronRightIcon, MicIcon, RotateCcwIcon } from
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { APPROVAL_LOOKS, BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, type ApprovalLook, type Ask } from "../components/approval-looks";
 import { useApprovalStyle } from "../lib/style";
+import { Components } from "./components";
 
 /** One thing the assistant did, and how it was okayed. */
 interface Done {
@@ -353,23 +354,32 @@ function Tabs<T extends string>({ label, value, onChange, items }: { label: stri
   );
 }
 
-/** Ways an approval can look in a chat, to try side by side. The playground is about how a permission is decided; this is only about how it's shown. */
+const PARTS = [["chat", "In a chat"], ["answered", "Answered"], ["card", "Card"], ["pieces", "Pieces"]] as const;
+
+/**
+ * How okayed looks: an approval in a chat, to try side by side, then the card and its pieces, with the command that
+ * installs each. The playground is about how a permission is decided; this is only about how it's shown.
+ */
 export function DesignView() {
   const [style] = useApprovalStyle();
   const [scene, setScene] = useState(SCENES[0]!);
   const [look, setLook] = useState(style.look);
   const [record, setRecord] = useState<RecordId>("rows");
+  // The page loads after its address is read, so a link to a part of it is followed here.
+  useEffect(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), []);
   const [rounds, setRounds] = useState<Partial<Record<ApprovalLook, number>>>({});
   return (
     <div className="min-h-svh">
       <SiteHeader here="design" />
       <main className="mx-auto w-full max-w-6xl animate-view px-5 pt-6 pb-24 md:px-8 md:pt-12">
-        <h1 className="okayed-display text-4xl md:text-5xl">Approvals in chat</h1>
-        <p className="mt-3 text-muted-foreground">Try each one. Nothing here is real.</p>
+        <h1 className="okayed-display text-4xl md:text-5xl">Design</h1>
+        <nav aria-label="On this page" className="-mx-3 mt-3 flex flex-wrap text-sm">
+          {PARTS.map(([id, name]) => <a key={id} href={`#${id}`} className="rounded-full px-3 py-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">{name}</a>)}
+        </nav>
 
-        <section className="mt-12" aria-labelledby="asking">
+        <section id="chat" className="mt-10 scroll-mt-6" aria-labelledby="asking">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h2 id="asking" className="font-semibold text-2xl">While it asks</h2>
+            <h2 id="asking" className="font-semibold text-2xl">In a chat</h2>
             <ToggleGroup type="single" variant="outline" size="sm" value={scene.id} aria-label="What it asks for" onValueChange={(v) => setScene((s) => SCENES.find((x) => x.id === v) ?? s)}>
               {SCENES.map((s) => <ToggleGroupItem key={s.id} value={s.id} className="px-3.5">{s.word}</ToggleGroupItem>)}
             </ToggleGroup>
@@ -384,7 +394,7 @@ export function DesignView() {
           </div>
         </section>
 
-        <section className="mt-20" aria-labelledby="after">
+        <section id="answered" className="mt-20 scroll-mt-6" aria-labelledby="after">
           <h2 id="after" className="font-semibold text-2xl">Once it's answered</h2>
           <div className="mt-5"><Tabs label="Record" value={record} onChange={setRecord} items={RECORDS} /></div>
           <div className="mt-5 grid gap-x-8 gap-y-10 md:mt-8 md:grid-cols-2 md:grid-rows-[auto_1fr]">
@@ -399,6 +409,8 @@ export function DesignView() {
             ))}
           </div>
         </section>
+
+        <Components />
       </main>
     </div>
   );
