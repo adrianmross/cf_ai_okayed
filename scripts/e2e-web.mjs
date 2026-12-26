@@ -147,6 +147,10 @@ try {
   await page.mouse.move(deny.x - 320, deny.y + 6, { steps: 8 });
   await page.mouse.up();
   check(await line.getByText("Okay, production stays on #179.").waitFor({ timeout: 5000 }).then(() => true, () => false), "pressing Deny and swiping left in one movement denies, with no wait for a hold");
+  await page.goto(`${WEB}/playground/#components`);
+  await page.waitForURL("**/design#card", { timeout: 10000 });
+  await page.locator("#card").getByRole("button", { name: "Tap", exact: true }).or(page.locator("#card").getByRole("radio", { name: "Tap", exact: true })).click();
+  check(await page.getByTestId("install").innerText().then((t) => t.endsWith("/r/approval-card.json")), "the components are on the design page, where their old playground link leads");
 
   await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');
