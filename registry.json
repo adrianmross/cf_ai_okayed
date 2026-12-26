@@ -190,7 +190,7 @@
           ".okayed-tick": {
             "stroke-dasharray": "1",
             "stroke-dashoffset": "0",
-            "animation": "tick-draw 280ms 90ms cubic-bezier(0.2, 0.8, 0.2, 1) both"
+            "animation": "tick-draw 240ms 90ms cubic-bezier(0.5, 0, 0.8, 0.6) both"
           },
           ".okayed-sheen": {
             "left": "-30%",
