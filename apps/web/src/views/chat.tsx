@@ -322,7 +322,7 @@ function stateOf(card: Card | undefined): ApprovalState {
 
 /** How a permission was okayed, in a few words. */
 function howOf(method: string | undefined): string {
-  return method === "webauthn" ? "with Face ID" : method === "policy" ? "by your rules" : method === "approver" ? "on your phone" : "by you";
+  return method === "webauthn" ? "with a passkey" : method === "policy" ? "by your rules" : method === "approver" ? "on your phone" : "by you";
 }
 
 /** The rules a permission came from, in words, without how often each has been used. One removed since is left out. */
@@ -470,7 +470,7 @@ function ChatReceipt({ grantId, req, title, act }: { grantId: string; req?: Requ
   const okayed = useOkayed();
   const g = okayed.grant(grantId);
   if (!g) return null;
-  const via = g.grant.assurance.method === "webauthn" ? "with Face ID" : g.grant.assurance.method === "policy" ? "by your rules" : "by you";
+  const via = g.grant.assurance.method === "webauthn" ? "with a passkey" : g.grant.assurance.method === "policy" ? "by your rules" : "by you";
   return (
     <ReceiptCard
       compact

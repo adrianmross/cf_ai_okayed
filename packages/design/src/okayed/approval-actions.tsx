@@ -1,4 +1,4 @@
-import { BanIcon, CheckIcon, RepeatIcon, ScanFaceIcon } from "lucide-react";
+import { BanIcon, CheckIcon, RepeatIcon, UserRoundKeyIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -14,14 +14,14 @@ export type ApprovalFlow = "tap" | "swipe" | "hold";
 export interface ApprovalActionsProps {
   layout?: ApprovalLayout;
   flow?: ApprovalFlow;
-  /** "ready": allow with Face ID; "setup": offer to set it up first; "unsupported": a plain tap. */
+  /** "ready": allow with a passkey; "setup": offer to set it up first; "unsupported": a plain tap. */
   passkey: "ready" | "setup" | "unsupported";
   /** How many uses the permission has: one reads "Allow once". */
   uses: number;
   /** Allowing is under way. */
   busy?: boolean;
   onApprove: () => void;
-  /** Allow without Face ID, where the browser could use it. */
+  /** Allow without a passkey, where the browser could use it. */
   onApprovePlain?: () => void;
   onDeny: () => void;
   /**
@@ -41,8 +41,8 @@ export interface ApprovalActionsProps {
  * build their own from `SlideToConfirm` and `HoldSlide`.
  */
 export function ApprovalActions({ layout = "stack", flow = "tap", passkey, uses, busy, onApprove, onApprovePlain, onDeny, onAlwaysAllow, onBlock, durations = HOLD_DURATIONS, className }: ApprovalActionsProps) {
-  const glyph = passkey === "unsupported" ? <CheckIcon className="size-5" /> : <ScanFaceIcon className="size-5" />;
-  const allowLabel = passkey === "setup" ? "Set up Face ID and allow" : uses === 1 ? "Allow once" : "Allow";
+  const glyph = passkey === "unsupported" ? <CheckIcon className="size-5" /> : <UserRoundKeyIcon className="size-5" />;
+  const allowLabel = passkey === "setup" ? "Set up a passkey and allow" : uses === 1 ? "Allow once" : "Allow";
   const row = layout === "row";
 
   const primary: ReactNode =
@@ -74,7 +74,7 @@ export function ApprovalActions({ layout = "stack", flow = "tap", passkey, uses,
   );
   const plain = onApprovePlain && passkey !== "unsupported" && (
     <Button variant="link" size="sm" className="w-full text-muted-foreground" disabled={busy} onClick={onApprovePlain}>
-      Allow without Face ID
+      Allow without a passkey
     </Button>
   );
 

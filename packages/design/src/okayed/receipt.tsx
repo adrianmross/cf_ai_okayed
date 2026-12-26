@@ -12,7 +12,7 @@ export interface ReceiptCardProps {
   /** "Merged PR #182 in adrianmross/okayed" */
   title: ReactNode;
   agent: string;
-  /** "with Face ID", "by your rule" */
+  /** "with a passkey", "by your rule" */
   how: string;
   at: number;
   grantId: string;

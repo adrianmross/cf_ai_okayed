@@ -6,13 +6,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@okayed/design/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@okayed/design/ui/item";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { ChevronRightIcon, CopyIcon, PlugIcon, PlusIcon, ScanFaceIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, CopyIcon, PlugIcon, PlusIcon, UserRoundKeyIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
 import { useApprovalStyle } from "../lib/style";
-import { passkeyName, passkeysSupported, setUpPasskey } from "../lib/passkey";
+import { passkeysSupported, setUpPasskey } from "../lib/passkey";
 
 export function SettingsView() {
   const okayed = useOkayed();
@@ -23,7 +23,7 @@ export function SettingsView() {
     setBusy(true);
     try {
       await setUpPasskey(okayed.session);
-      toast.success(`${passkeyName()} is ready.`);
+      toast.success("Your passkey is ready.");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -33,11 +33,11 @@ export function SettingsView() {
   return (
     <Page title="Settings">
       <div className="space-y-10">
-        <Section title="Face ID" description="A passkey on this device signs each thing you allow, and only that.">
+        <Section title="Passkey" description="It signs each thing you allow, and only that. On this device that may be Face ID, Touch ID or a security key.">
           <div className="space-y-2">
             {snap.passkeys.map((p) => (
               <Item key={p.id} variant="outline" className="bg-card">
-                <ItemMedia><ActionTile tone="policy" icon={<ScanFaceIcon />} size="sm" /></ItemMedia>
+                <ItemMedia><ActionTile tone="policy" icon={<UserRoundKeyIcon />} size="sm" /></ItemMedia>
                 <ItemContent>
                   <ItemTitle>{p.name}</ItemTitle>
                   <ItemDescription>Added {new Date(p.createdAt * 1000).toLocaleDateString()}</ItemDescription>
@@ -46,7 +46,7 @@ export function SettingsView() {
               </Item>
             ))}
             {passkeysSupported() ? (
-              <Button variant={snap.passkeys.length ? "outline" : "default"} onClick={setUp} disabled={busy}>{busy ? <Spinner /> : <ScanFaceIcon />}{snap.passkeys.length ? "Add another" : `Set up ${passkeyName()}`}</Button>
+              <Button variant={snap.passkeys.length ? "outline" : "default"} onClick={setUp} disabled={busy}>{busy ? <Spinner /> : <UserRoundKeyIcon />}{snap.passkeys.length ? "Add another" : "Set up a passkey"}</Button>
             ) : (
               <p className="text-muted-foreground text-sm">This browser has no passkeys, so a tap allows.</p>
             )}

@@ -129,7 +129,7 @@ export interface FigureProps {
   mood: Mood;
   /** A swipe under way, read on every frame, so moving it costs no renders. */
   feel?: RefObject<Feel | null>;
-  /** Working on the answer (Face ID, then signing): it turns faster. */
+  /** Working on the answer (the passkey, then signing): it turns faster. */
   busy?: boolean;
   /** The mood it starts from, so that one which arrives already answered is seen to turn into its answer. */
   from?: Mood;
