@@ -47,6 +47,7 @@ interface Spec<I> {
   input: z.ZodType<I>;
   act: string;
   res: (i: I) => string;
+  /** What the question itself doesn't say; empty when it says it all. */
   why: (i: I) => string;
   done: (i: I) => string;
 }
@@ -57,7 +58,7 @@ const SPECS = {
     input: z.object({ repo: z.string().describe("owner/name, e.g. adrianmross/okayed") }),
     act: "github.read",
     res: (i: { repo: string }) => `github:${repoOf(i.repo)}`,
-    why: (i: { repo: string }) => `I want to read ${repoOf(i.repo)} to answer you.`,
+    why: () => "",
     done: (i: { repo: string }) => `Read ${repoOf(i.repo)}: 12 open issues, 3 open pull requests.`,
   } satisfies Spec<{ repo: string }>,
   comment_on_pull_request: {
@@ -85,7 +86,7 @@ const SPECS = {
     }),
     act: "site.deploy",
     res: (i: { site: string; environment: string }) => `site:${i.site.toLowerCase()}/${i.environment}`,
-    why: (i: { environment: string }) => `I want to ship the latest build to ${i.environment}.`,
+    why: () => "",
     done: (i: { site: string; environment: string }) => `Deployed ${i.site} to ${i.environment}.`,
   } satisfies Spec<{ site: string; environment: string }>,
   buy: {
@@ -203,7 +204,7 @@ export function scriptedStep(prompt: LanguageModelV4Prompt): Step {
       const v = out.value as Record<string, unknown>;
       if (v.done === true) return { text: `${v.summary}` };
       if (v.done === false) return { text: `I couldn't: ${v.reason}.` };
-      if ("proposed" in v) return { text: v.proposed ? `Here's the rule I'd add: ${v.summary} Add it if it looks right.` : `${v.summary}` };
+      if ("proposed" in v) return { text: v.proposed ? "Add it if it looks right." : `${v.summary}` };
     }
     return { text: "That didn't work." };
   }

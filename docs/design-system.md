@@ -238,7 +238,7 @@ AI Elements' structure:
 - user messages as cobalt bubbles, assistant messages as plain text
 - each tool call as a collapsible row with its action tile and a status ("Waiting for you", "Done", "Not allowed")
 
-The approval card and the receipt render directly under the tool call they belong to.
+A waiting approval card takes its tool call's place, and folds into the row once answered. What opens from a row sits under it.
 
 ### Approvals in chat, other looks
 

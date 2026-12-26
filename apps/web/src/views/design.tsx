@@ -38,7 +38,6 @@ interface Scene {
     /** It's swiped rather than tapped: high risk, or money. */
     swipe?: string;
     refused: string;
-    why: string;
     what?: string;
   };
 }
@@ -54,7 +53,7 @@ const SCENES: Scene[] = [
     ask: {
       act: "github.pr.merge", res: ["github:adrianmross/okayed/pull/182"], risk: "medium", ttl: 900,
       title: "Merge PR #182", question: "Merge PR #182 in adrianmross/okayed?", said: "The release build has started. It usually takes about 4 minutes.",
-      refused: "Okay, I've left it open. Do you want the typo fixed first?", why: "Checks pass, so it's ready to merge.",
+      refused: "Okay, I've left it open. Do you want the typo fixed first?",
     },
   },
   {
@@ -65,7 +64,7 @@ const SCENES: Scene[] = [
     ask: {
       act: "site.deploy", res: ["site:example.com/production"], risk: "high", ttl: 1800,
       title: "Deploy example.com to production", question: "Deploy example.com to production?", said: "The home page loads normally. If you need to go back, the last version was #179.",
-      warning: "This goes live to everyone who visits.", swipe: "Swipe to deploy", refused: "Okay, production stays on #179. You can still look at it on staging.", why: "You asked me to ship it.",
+      warning: "This goes live to everyone who visits.", swipe: "Swipe to deploy", refused: "Okay, production stays on #179. You can still look at it on staging.",
     },
   },
   {
@@ -75,7 +74,7 @@ const SCENES: Scene[] = [
     ask: {
       act: "spend.money", res: ["money:card-1/USD/12"], risk: "medium", ttl: 900,
       title: "Buy example.org for $12", question: "Buy example.org for $12?", said: "It's yours for a year. It renews on its own unless you turn that off.",
-      warning: "Demo card •••• 4242", swipe: "Swipe to pay", refused: "Okay. It's still free for now, but I can't hold it for you.", why: "You asked me to buy it.", what: "example.org, for a year",
+      warning: "Demo card •••• 4242", swipe: "Swipe to pay", refused: "Okay. It's still free for now, but I can't hold it for you.", what: "example.org, for a year",
     },
   },
 ];
@@ -272,7 +271,7 @@ const Answered = ({ asked }: { asked: Asked }) => {
 
 // ——— The looks ———
 
-/** Today: a line, the card under it, and the reply. */
+/** Today: the card, in the action's place until it's answered, then the row and the reply. */
 function CardLook({ asked }: { asked: Asked }) {
   const { you, before, ask } = asked.scene;
   // The answered card stays long enough to be seen settling, as it does in the demo.
@@ -288,11 +287,10 @@ function CardLook({ asked }: { asked: Asked }) {
       <You>{you}</You>
       {before && <Did done={before} />}
       <div className="flex flex-col gap-3">
-        <Row done={ask} status={open(asked) ? "needs you" : asked.answer === "denied" ? "not allowed" : undefined} />
-        <Smooth className={folded ? "-mt-3" : undefined}>
-          {!folded && (
+        <Smooth>
+          {folded ? <Row done={ask} status={asked.answer === "denied" ? "not allowed" : undefined} /> : (
             <ApprovalCard
-              agent="agent:assistant" act={ask.act} res={ask.res} uses={1} ttl={ask.ttl} when={[]} risk={ask.risk} why={ask.why} what={ask.what}
+              agent="agent:assistant" act={ask.act} res={ask.res} uses={1} ttl={ask.ttl} when={[]} risk={ask.risk} what={ask.what}
               method={ask.act === "spend.money" ? ask.warning : undefined}
               state={asked.answer === "asking" ? "pending" : asked.answer === "checking" ? "approving" : asked.answer === "allowed" ? "approved" : "denied"}
               passkey="ready"

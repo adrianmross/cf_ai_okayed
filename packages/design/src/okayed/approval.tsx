@@ -33,6 +33,8 @@ export interface ApprovalCardProps {
   risk: Risk;
   /** The agent's reason, in its words: shown as its claim, under the question. */
   why?: string;
+  /** The agent has just spoken above the card, so its reason waits in Details and isn't said twice. */
+  whySaid?: boolean;
   cuts?: Beyond[];
   state: ApprovalState;
   /** "ready": allow with a passkey; "setup": offer to set it up first; "unsupported": a plain okay. */
@@ -208,7 +210,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           head={<span className="flex items-center gap-2"><AgentAvatar agent={p.agent} className="size-5 text-[10px]" />{agentName(p.agent)} asks to pay</span>}
           amount={amount}
           aura={p.aura}
-          what={p.what ?? p.why ?? labelRes(p.res[0]!)}
+          what={p.what || p.why || labelRes(p.res[0]!)}
           method={p.method}
           state={MONEY[p.state]}
           note={p.state === "approved" ? `${p.approvedVia ?? "With a passkey"} · simulated, nothing was charged` : undefined}
@@ -292,7 +294,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
         <ApprovalQuestion agent={p.agent} act={p.act} res={p.res} words={p.words} danger={danger && pending} />
       </div>
       {danger && pending && <p className="mt-2 font-medium text-[15px] text-deny">{warningOf(p.act, p.res)}</p>}
-      {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
+      {p.why && !p.whySaid && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
 
       {pending && (
         <Collapsible open={more} onOpenChange={setMore} className="mt-3">
@@ -301,6 +303,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
             <ChevronRightIcon className={cn("size-4 motion-safe:transition-transform", more && "rotate-90")} />
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2 space-y-3 rounded-2xl bg-muted/60 p-3">
+            {p.why && p.whySaid && <p className="text-sm">{p.why}</p>}
             <ScopeChips res={p.res} uses={p.uses} ttl={p.ttl} when={p.when} />
             {p.cuts && <Cuts cuts={p.cuts} />}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

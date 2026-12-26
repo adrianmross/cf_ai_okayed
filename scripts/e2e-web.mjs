@@ -91,6 +91,7 @@ try {
   await say("Deploy example to production");
   const allow = await latestTrack("Allow once");
   check(await page.isVisible("text=High risk") && await page.isVisible("text=/Allow Assistant to deploy/"), "a production deploy asks, with a high-risk approval card in plain words");
+  check(await page.getByText("needs you").count() === 0 && await page.getByRole("log").getByText("Deploy example.com to production", { exact: true }).count() === 0, "while its card asks, the action has no line of its own to say it twice");
   await drag(await allow.boundingBox(), true);
   await page.waitForSelector("text=Deployed example.com to production.", { timeout: 30000 });
   check(await page.isVisible("text=with a passkey"), "swiping allows it with a passkey bound to the request, and the assistant carries on");
