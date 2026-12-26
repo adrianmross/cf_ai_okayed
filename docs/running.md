@@ -16,7 +16,7 @@ cp apps/worker/.dev.vars.example apps/worker/.dev.vars
 # put 64 hex chars in ISSUER_SECRET:  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 pnpm build:site                # the web app, the playground (/playground) and the registry (/r), for the Worker
 pnpm dev:local                 # one Worker on :8787 serves all of it, with no Cloudflare login
-pnpm e2e                       # the API, remote MCP over OAuth, then the demo in a browser with a virtual Face ID
+pnpm e2e                       # the API, remote MCP over OAuth, then the demo in a browser with a virtual passkey
 ```
 
 Open <http://localhost:8787>. For hot reload while working on the UI, run `pnpm dev:web` (:5173) and
@@ -27,7 +27,7 @@ the static site are all simulated locally. The assistant is then played by a scr
 okayed's own anchors, and drafting uses the model-free `HeuristicDrafter`, so the whole demo works offline. To use
 Llama 3.3 and voice, run `wrangler login` and then `pnpm dev:worker`. The model only drafts; okayed still decides.
 
-Face ID works on `localhost`: browsers treat it as a secure context. Passkeys are bound to the Worker's own origin
+Passkeys work on `localhost`: browsers treat it as a secure context. They are bound to the Worker's own origin
 and to any origin in `WEB_ORIGINS`.
 
 ### Talk to it like an agent

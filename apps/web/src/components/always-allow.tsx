@@ -26,7 +26,7 @@ export function useRules(): Rule[] {
 
 /**
  * "Always allow…" and "Block…" on an approval card. Without a duration they open the editor on the narrowest rule
- * that covers requests like this one; saving adds the rule and decides this request too, so one Face ID covers both.
+ * that covers requests like this one; saving adds the rule and decides this request too, so one passkey prompt covers both.
  * With a duration (from hold-and-slide) the rule is added straight away, for that long or with no end (`null`).
  */
 export function useRuleFromCard(): { alwaysAllow: (card: Card, forSeconds?: number | null) => void; block: (card: Card, forSeconds?: number | null) => void; editor: ReactNode } {

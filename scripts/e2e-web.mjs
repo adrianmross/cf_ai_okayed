@@ -1,6 +1,6 @@
 // The demo in a real browser, end to end: node scripts/e2e-web.mjs [web-url]
 // Needs the Worker (wrangler dev --env local) and the web app (vite) running. A virtual platform authenticator
-// stands in for Face ID, so the passkey ceremony is the real WebAuthn one.
+// stands in for the passkey, so the passkey ceremony is the real WebAuthn one.
 import { chromium } from "playwright";
 
 const WEB = process.argv[2] ?? "http://localhost:5173";
@@ -93,7 +93,7 @@ try {
   check(await page.isVisible("text=High risk") && await page.isVisible("text=/Allow Assistant to deploy/"), "a production deploy asks, with a high-risk approval card in plain words");
   await drag(await allow.boundingBox(), true);
   await page.waitForSelector("text=Deployed example.com to production.", { timeout: 30000 });
-  check(await page.isVisible("text=with Face ID"), "swiping allows it with Face ID (a passkey bound to the request), and the assistant carries on");
+  check(await page.isVisible("text=with a passkey"), "swiping allows it with a passkey bound to the request, and the assistant carries on");
 
   await say("Buy example.org for $12");
   await latestTrack("Pay $12.00");
@@ -107,7 +107,7 @@ try {
   await holdAndSwipe("Always", "forever", await latestTrack("Allow once"), true);
   await page.waitForSelector("text=Rule added: allowed from now on.", { timeout: 10000 });
   await page.waitForFunction(() => document.body.innerText.split("Deployed example.com to production.").length > 2, null, { timeout: 30000 });
-  check(true, "holding Always, resting on ∞ and swiping makes a rule and allows this one with one Face ID");
+  check(true, "holding Always, resting on ∞ and swiping makes a rule and allows this one with one passkey prompt");
 
   await say("Deploy buzz.dev to production");
   await holdAndSwipe("Deny", "day", await latestTrack("Allow once"), false);
@@ -122,7 +122,7 @@ try {
   check(await page.getByText("12 open issues").waitFor({ timeout: 20000 }).then(() => true, () => false), "left alone, the message box offers suggestions in a bubble, and picking one sends it");
 
   await page.click('button:has-text("Transcript")');
-  check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's Face ID assurance");
+  check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's passkey assurance");
 
   await page.click('a[title="Home"]');
   await page.click('button:has-text("Open the demo")');
