@@ -56,6 +56,8 @@
     // "workers-ai", "openai-compatible" or "heuristic" (no model; useful offline).
     "DRAFTER": "workers-ai",
     "MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    // Reads what kind of message it is, before the drafter: Clef 2 on Workers AI, or any provider in docs/rules.md.
+    "DECISION_PROVIDER": "cloudflare",
     // Other origins the web app may be served from (the Worker's own origin always counts); passkeys bind to them.
     "WEB_ORIGINS": "http://localhost:5173,http://localhost:5174"
     // Optional: "CAPABILITY_PACKS" (e.g. "slack,email,cloudflare-dns,aws-s3"), "AI_GATEWAY" (an AI Gateway id),
@@ -64,7 +66,7 @@
     // "SCIM_SUBJECT", "DEMO": "0".
   },
   // Secrets (wrangler secret put): ISSUER_SECRET (64 hex chars); optional GITHUB_TOKEN, TURNSTILE_SECRET,
-  // CF_API_TOKEN (Account API Tokens: Edit, for real deploys), DRAFT_API_KEY, SCIM_TOKEN (turns on /scim/v2).
+  // CF_API_TOKEN (Account API Tokens: Edit, for real deploys), DRAFT_API_KEY, DECISION_API_KEY, SCIM_TOKEN (turns on /scim/v2).
   "observability": { "enabled": true },
   "env": {
     // `wrangler dev --env local`: everything but Workers AI, so it runs without a Cloudflare login.
