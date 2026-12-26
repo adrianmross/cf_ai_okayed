@@ -1,9 +1,27 @@
-import { CATALOG, policyClauses } from "@okayed/engine";
+import { CATALOG, policyClauses, type Targets } from "@okayed/engine";
 import type { Draft, DraftContext, Drafter, PolicyProposalJSON } from "./ports.ts";
 
 const POLICY_WORDS = /\b(?:auto[- ]?approve|always|never|ask me|from now on|don't ask|without asking|block|forbid|by default|rule)\b/i;
 /** Standing-authority phrasing: "let assistant merge anything …", "whenever …", "up to 30 merges", "for 2 weeks". */
 const STANDING_WORDS = /\b(?:let|allow) \w+ \w+ (?:anything|any|all|every)\b|\bwhenever\b|\bup to \d+ \w+|\bfor (?:\d+|a|one|two) (?:days?|weeks?)\b/i;
+
+/** The reply to a message that is neither an okay nor a rule. */
+export const HELP = "I turn okays into narrow grants. Say what to approve (\"I approve merging #182\") or set a rule (\"ask me before anything that spends money\").";
+
+/** The rules a sentence states, read with the engine's own anchors. */
+export function policyRules(utterance: string, targets: Targets): PolicyProposalJSON["rules"] {
+  const rules: PolicyProposalJSON["rules"] = [];
+  for (const c of policyClauses(utterance, targets)) {
+    if (!c.effect) continue;
+    const acts = c.acts.length ? c.acts : c.everything ? Object.keys(CATALOG) : [];
+    for (const act of acts) {
+      const rule: PolicyProposalJSON["rules"][number] = { effect: c.effect, act };
+      if (c.ttl !== undefined) rule.ttl = c.ttl;
+      rules.push(rule);
+    }
+  }
+  return rules;
+}
 
 /**
  * A drafter with no model: plain rules over the sentence. Used offline, in tests, and as the fallback when the
@@ -14,20 +32,11 @@ export class HeuristicDrafter implements Drafter {
 
   async draft(utterance: string, ctx: DraftContext): Promise<Draft> {
     if (POLICY_WORDS.test(utterance) || STANDING_WORDS.test(utterance)) {
-      const rules: PolicyProposalJSON["rules"] = [];
-      for (const c of policyClauses(utterance, ctx.targets)) {
-        if (!c.effect) continue;
-        const acts = c.acts.length ? c.acts : c.everything ? Object.keys(CATALOG) : [];
-        for (const act of acts) {
-          const rule: PolicyProposalJSON["rules"][number] = { effect: c.effect, act };
-          if (c.ttl !== undefined) rule.ttl = c.ttl;
-          rules.push(rule);
-        }
-      }
+      const rules = policyRules(utterance, ctx.targets);
       if (rules.length) return { intent: "policy", policy: { rules } };
     }
     if (/\?\s*$/.test(utterance) && !/\b(?:can you|could you|please)\b/i.test(utterance)) {
-      return { intent: "other", reply: "I turn okays into narrow grants. Say what to approve (\"I approve merging #182\") or set a rule (\"ask me before anything that spends money\")." };
+      return { intent: "other", reply: HELP };
     }
     return { intent: "grant", grant: {} };
   }

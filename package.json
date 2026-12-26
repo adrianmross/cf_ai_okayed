@@ -18,6 +18,7 @@
     "dev:web": "pnpm --filter @okayed/web dev",
     "dev:playground": "pnpm --filter @okayed/playground dev",
     "dev:approver": "pnpm --filter @okayed/approver-app dev",
+    "eval:interpret": "pnpm --filter @okayed/worker eval:interpret",
     "e2e": "node scripts/smoke.mjs && node scripts/mcp-remote.mjs && node scripts/e2e-web.mjs http://localhost:8787"
   },
   "devDependencies": {
