@@ -6,9 +6,8 @@ import type { Risk } from "@okayed/engine";
 import { BanIcon, CopyIcon, RepeatIcon, UserRoundKeyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { PR } from "./data";
 
-const REGISTRY = `${(import.meta.env.VITE_WEB_URL as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:8787" : location.origin)}/r`;
+const REGISTRY = `${import.meta.env.DEV ? "http://localhost:8787" : location.origin}/r`;
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copied."), () => toast.error("Couldn't copy."));
 type Passkey = "ready" | "setup" | "unsupported";
 
@@ -18,14 +17,14 @@ const lasting = (s: number | null | undefined) =>
 /** What the showcase card asks for. */
 const ASKS = {
   deploy: { act: "site.deploy", res: ["site:example.com/production"], ttl: 1800, when: [], why: "I want to ship the latest build to production." },
-  merge: { act: "github.pr.merge", res: [PR], ttl: 900, when: [{ c: "checks.pass" }], why: "Checks are green on #182, so it's ready to merge." },
+  merge: { act: "github.pr.merge", res: ["github:adrianmross/okayed/pull/182"], ttl: 900, when: [{ c: "checks.pass" }], why: "Checks are green on #182, so it's ready to merge." },
   pay: { act: "spend.money", res: ["money:card-1/USD/12"], ttl: 900, when: [], why: "I want to buy example.org for you." },
 } as const;
 const MOODS: Mood[] = ["loading", "low", "medium", "high", "critical", "allowed", "always", "denied", "expired"];
 type Ask = keyof typeof ASKS;
 
 /** The registry's showcase: every way to lay out and make the decision, with what each one calls. */
-export function ComponentsView() {
+export function Components() {
   const [layout, setLayout] = useState<ApprovalLayout>("stack");
   const [flow, setFlow] = useState<ApprovalFlow>("swipe");
   const [ask, setAsk] = useState<Ask>("deploy");
@@ -43,13 +42,10 @@ export function ComponentsView() {
   const command = `npx shadcn add ${REGISTRY}/${example}.json`;
 
   return (
-    <main className="animate-view overflow-x-clip mx-auto max-w-6xl space-y-8 px-5 py-6 md:px-8 md:py-8">
-      <section className="space-y-1">
-        <h1 className="okayed-display text-3xl md:text-[40px]">Components</h1>
-        <p className="text-muted-foreground">They install into any shadcn app.</p>
-      </section>
-
-      <section className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+    <>
+      <section id="card" className="mt-20 scroll-mt-6" aria-labelledby="card-title">
+        <h2 id="card-title" className="font-semibold text-2xl">The card</h2>
+      <div className="mt-5 grid grid-cols-1 gap-8 overflow-x-clip md:mt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="space-y-5">
           <Control label="Request">
             <ToggleGroup type="single" variant="outline" size="sm" value={ask} onValueChange={(v) => v && (setAsk(v as Ask), setState("pending"))}>
@@ -133,11 +129,12 @@ export function ComponentsView() {
           {state !== "pending" && <Button size="sm" variant="secondary" onClick={() => setState("pending")}>Ask again</Button>}
           {log.length > 0 && <Log entries={log} />}
         </div>
+        </div>
       </section>
 
-      <section className="space-y-4">
+      <section id="pieces" className="mt-20 scroll-mt-6 space-y-5 md:space-y-8" aria-labelledby="pieces-title">
         <div className="flex items-center gap-1.5">
-          <h2 className="font-semibold text-lg">The pieces</h2>
+          <h2 id="pieces-title" className="font-semibold text-2xl">The pieces</h2>
           <Info>Build your own decision area from these and pass it to the card as actions.</Info>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -149,7 +146,7 @@ export function ComponentsView() {
             />
           </Piece>
           <Piece name="swipe-decide" title="SwipeDecide, one row">
-            <SwipeDecide title="Swipe to connect" onAllow={() => say("SwipeDecide (row): onAllow()")} back={{ word: "Not now", onBack: () => say("SwipeDecide (row): onBack()") }} />
+            <SwipeDecide title="Connect" onAllow={() => say("SwipeDecide (row): onAllow()")} back={{ word: "Not now", onBack: () => say("SwipeDecide (row): onBack()") }} />
           </Piece>
           <Piece name="figure" title="Figure">
             <Figure mood={mood} className="mx-auto size-56" />
@@ -169,7 +166,7 @@ export function ComponentsView() {
           </Piece>
         </div>
       </section>
-    </main>
+    </>
   );
 }
 
