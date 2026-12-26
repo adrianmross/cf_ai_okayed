@@ -109,7 +109,7 @@ describe("the demo assistant", () => {
     const { svc, backend } = setup();
     await svc.claim();
     const out = await turn(backend, [{ role: "user", content: "let assistant merge anything in okayed for 2 weeks, up to 30 merges" }]);
-    expect(out.text).toMatch(/^Here's the rule I'd add/);
+    expect(out.text).toBe("Add it if it looks right.");
     expect((await svc.snapshot()).cards.find((c) => c.kind === "policy")?.status).toBe("open");
   });
 });

@@ -1,10 +1,10 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
-import type { Card, RequestRecord } from "@okayed/core";
+import type { Card, RequestRecord, Snapshot } from "@okayed/core";
 import { Conversation, ConversationContent, ConversationKeepEnd, ConversationScrollButton } from "@okayed/design/ai/conversation";
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
 import { Shimmer } from "@okayed/design/ai/shimmer";
 import type { ToolPart } from "@okayed/design/ai/tool";
-import { ActionTile, ApprovalCard, Decided, Figure, ReceiptCard, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
+import { ActionTile, ApprovalCard, ScopeChips, warningOf, Decided, Figure, ReceiptCard, ReceiptMore, Step, SwipeDecide, Token, type ApprovalState } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@okayed/design/ui/input-group";
@@ -12,12 +12,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popov
 import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
-import { describeRule } from "@okayed/engine";
+import { describeRule, riskAtLeast, riskOf } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { useAgent } from "agents/react";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, questionOf, type Ask } from "../components/approval-looks";
 import { useRuleFromCard } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
@@ -49,7 +51,11 @@ type View = "conversation" | "receipts" | "transcript";
 /** Dispatched on window to clear the chat from anywhere in the app. */
 export const RESET_CHAT = "okayed:reset-chat";
 
+/** Where a request is asked in the message box's place. */
+const BoxSlot = createContext<HTMLElement | null>(null);
+
 export function ChatView() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const { session } = useOkayed();
   const url = new URL(session.api);
   const agent = useAgent({
@@ -106,7 +112,9 @@ export function ChatView() {
       {view === "conversation" && (chat.messages.length > 0 || thinking) && (
         <Conversation className="min-h-0">
           <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-6 pb-16 md:px-6">
-            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
+            <BoxSlot value={slot}>
+              {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
+            </BoxSlot>
             {thinking && (
               <Message from="assistant">
                 <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
@@ -120,7 +128,13 @@ export function ChatView() {
       {view === "receipts" && <ChatReceipts messages={chat.messages} />}
       {view === "transcript" && <Transcript messages={chat.messages} />}
 
-      <Composer busy={busy} quiet={view === "conversation" && chat.messages.length > 0 && !busy && !asking} onSend={send} onStop={chat.stop} />
+      {/* A request asked here takes the box's place until it's answered or put aside; several take turns. */}
+      <div className="group shrink-0">
+        <div className="px-5 has-[[data-in-box]:first-child]:pt-2 has-[[data-in-box]:first-child]:pb-4 md:px-6"><Smooth className="mx-auto max-w-3xl"><div ref={setSlot} className="[&>*:not(:first-child)]:hidden" /></Smooth></div>
+        <div className="group-has-[[data-in-box]:first-child]:hidden">
+          <Composer busy={busy} quiet={view === "conversation" && chat.messages.length > 0 && !busy && !asking} onSend={send} onStop={chat.stop} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -283,9 +297,15 @@ function Mic({ onText }: { onText: (t: string) => void }) {
 
 type Respond = (r: { id: string; approved: boolean; reason?: string }) => unknown;
 
+/** Whether words come right before this part, with only step marks between. */
+function spokeBefore(parts: UIMessage["parts"], at: number): boolean {
+  const before = parts.slice(0, at).reverse().find((p) => p.type !== "step-start" && !(p.type === "text" && !p.text.trim()));
+  return before?.type === "text";
+}
+
 function ChatMessage({ message, latest, respond }: { message: UIMessage; latest: boolean; respond: Respond }) {
   return (
-    <Message from={message.role} className="animate-rise">
+    <Message from={message.role} className={cn("animate-rise", message.role === "assistant" && "max-w-full")}>
       {message.parts.map((part, i) => {
         if (part.type === "text") {
           if (!part.text.trim()) return null;
@@ -297,7 +317,7 @@ function ChatMessage({ message, latest, respond }: { message: UIMessage; latest:
             </MessageContent>
           );
         }
-        if (isToolUIPart(part)) return <ToolCall key={part.toolCallId} part={part as ToolPart} latest={latest} respond={respond} />;
+        if (isToolUIPart(part)) return <ToolCall key={part.toolCallId} part={part as ToolPart} spoke={spokeBefore(message.parts, i)} latest={latest} respond={respond} />;
         return null;
       })}
     </Message>
@@ -325,12 +345,18 @@ function howOf(method: string | undefined): string {
   return method === "webauthn" ? "with a passkey" : method === "policy" ? "by your rules" : method === "approver" ? "on your phone" : "by you";
 }
 
+/** The rules a permission came from, in words, without how often each has been used. One removed since is left out. */
+function rulesOf(ids: string[] | undefined, snap: Snapshot | null): string[] {
+  const all = snap?.policy.described.flatMap((l) => l.rules) ?? [];
+  return (ids ?? []).flatMap((id) => all.find((r) => r.id === id)?.text.replace(/, used \d+ times?\b/, "") ?? []);
+}
+
 /**
  * One tool call, as one line: what the assistant is doing and where it stands. While it needs you, the approval card
- * sits under the line; once decided it folds into the line. The receipt opens from the line, and the raw call is in
+ * takes the line's place, in the look chosen in Settings; once decided it folds into the line. The receipt opens from the line, and the raw call is in
  * Transcript, so the conversation stays a conversation.
  */
-function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; respond: Respond }) {
+function ToolCall({ part, spoke, latest, respond }: { part: ToolPart; /** The assistant said something just before it. */ spoke: boolean; latest: boolean; respond: Respond }) {
   const okayed = useOkayed();
   const name = getToolName(part);
   const meta = TOOLS[name] ?? { act: "*", title: () => name };
@@ -343,6 +369,7 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
   const [open, setOpen] = useState(false);
   const { alwaysAllow, block, editor } = useRuleFromCard();
   const [style] = useApprovalStyle();
+  const slot = useContext(BoxSlot);
   const grant = okayed.grant(output?.grant ?? req?.grantId);
 
   // Once okayed has issued the permission, tell the chat it was approved so the assistant carries on. One your rules
@@ -378,7 +405,15 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
   // It folds at once when you say something else, so nothing moves under the next card while you're deciding on it.
   const lingers = useLinger(here, 2300).length > 0;
   const fading = useLinger(here, 2000).length === 0;
-  const shown = here.length > 0 || (lingers && latest);
+  // The look chosen in Settings, for this kind of request. One a line can't say in full, as okayed cut something from it
+  // or it's for more than one use, is the card in any look.
+  const what = card?.draft ?? req?.request;
+  const pay = what?.act === "spend.money";
+  const danger = !!what && !pay && riskAtLeast(card?.draft?.risk ?? riskOf(what.act, what.res), "high");
+  const look = pay || danger ? style.highLook : style.look;
+  const small = look !== "card" && !!what && !card?.beyond.length && (card?.draft?.uses ?? 1) === 1;
+  const buying = pay ? String(input.item ?? "") : undefined;
+  const shown = here.length > 0 || (lingers && latest && !small);
   const done = part.state === "output-available" && output?.done === true;
   const settled = part.state.startsWith("output-");
   const status =
@@ -396,25 +431,62 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
       <span className="text-deny">failed{/invalid input/i.test(part.errorText ?? "") ? ": the request wasn't understood" : ""}</span>
     ) : null;
 
+  // A suggested rule's card says it all, and so does a card that asks: each stands in for the line, never under it.
+  const proposal = part.state === "output-available" && name === "propose_policy" && okayed.card(output?.card)?.kind === "policy" ? output!.card : undefined;
+  const line = (
+    <button
+      type="button"
+      onClick={() => grant && setOpen((v) => !v)}
+      aria-expanded={grant ? open : undefined}
+      className={cn("flex w-full items-center gap-2.5 rounded-xl text-left text-sm", grant && "-mx-2 px-2 py-1 hover:bg-muted/60")}
+      disabled={!grant}
+    >
+      <ActionTile act={meta.act} size="sm" />
+      <span className="min-w-0 truncate font-medium">{meta.title(input)}</span>
+      {done ? <CheckIcon className="size-4 shrink-0 animate-rise text-allow" /> : part.state === "output-denied" || (part.state === "output-available" && !output?.done && name !== "propose_policy") ? <XIcon className="size-4 shrink-0 animate-rise text-muted-foreground" /> : null}
+      {/* Keyed by what it says, so each change eases in instead of swapping. */}
+      <span key={settled ? part.state : asks ? "asks" : "working"} className="shrink-0 animate-rise whitespace-nowrap">{status}</span>
+      {grant && settled && <span className="ml-auto flex shrink-0 animate-rise items-center gap-1 text-muted-foreground text-xs"><span className="max-sm:sr-only">Receipt</span><ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", open && "rotate-90")} /></span>}
+    </button>
+  );
+
+  const passkey = passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported";
+  const ask: Ask | undefined = small && shown && card?.draft ? {
+    act: card.draft.act,
+    question: questionOf(card.draft.act, card.draft.res, buying),
+    note: pay ? "Demo card •••• 4242" : danger ? warningOf(card.draft.act, card.draft.res) : spoke ? undefined : req?.request.why,
+    danger,
+    swipe: pay || danger ? (passkey === "setup" ? "Swipe to set up a passkey" : pay ? "Swipe to pay" : "Swipe to allow") : undefined,
+    busy: approving || card.status === "confirming",
+    passkey,
+    covers: (
+      <div className="space-y-2">
+        {spoke && req?.request.why && <p>{req.request.why}</p>}
+        <ScopeChips res={card.draft.res} uses={card.draft.uses} ttl={card.ttl ?? card.draft.exp - card.draft.nbf} when={card.draft.when} />
+      </div>
+    ),
+    allow: () => void approve(),
+    always: (s) => alwaysAllow(card, s.seconds),
+    block: (s) => block(card, s.seconds),
+    deny: () => void okayed.deny(card.id),
+  } : undefined;
+  // In the Reply look what you answered stays as a question and your message. What your rules decided is a line.
+  const yes = !!grant && grant.grant.assurance.method !== "policy";
+  const replied = look === "reply" && small && !ask && (yes || card?.status === "denied");
+
   return (
     <div className="flex w-full flex-col gap-3">
-      <button
-        type="button"
-        onClick={() => grant && setOpen((v) => !v)}
-        aria-expanded={grant ? open : undefined}
-        className={cn("flex w-full items-center gap-2.5 rounded-xl text-left text-sm", grant && "-mx-2 px-2 py-1 hover:bg-muted/60")}
-        disabled={!grant}
-      >
-        <ActionTile act={meta.act} size="sm" />
-        <span className="min-w-0 truncate font-medium">{meta.title(input)}</span>
-        {done ? <CheckIcon className="size-4 shrink-0 animate-rise text-allow" /> : part.state === "output-denied" || (part.state === "output-available" && !output?.done && name !== "propose_policy") ? <XIcon className="size-4 shrink-0 animate-rise text-muted-foreground" /> : null}
-        {/* Keyed by what it says, so each change eases in instead of swapping. */}
-        <span key={settled ? part.state : asks ? "asks" : "working"} className="shrink-0 animate-rise whitespace-nowrap">{status}</span>
-        {grant && settled && <span className="ml-auto flex shrink-0 animate-rise items-center gap-1 text-muted-foreground text-xs"><span className="max-sm:sr-only">Receipt</span><ChevronRightIcon className={cn("size-3.5 motion-safe:transition-transform", open && "rotate-90")} /></span>}
-      </button>
-
-      <Smooth className={shown ? undefined : "-mt-3"}>
-      {shown && card?.draft && (
+      <Smooth>
+      {ask ? (
+        look === "line" ? <LineAsk ask={ask} /> : look === "reply" ? <div className="flex flex-col gap-4"><ReplyQuestion ask={ask} /><ReplyAnswers ask={ask} /></div> : slot && createPortal(<BoxAsk ask={ask} />, slot)
+      ) : replied ? (
+        <div className="flex flex-col gap-4">
+          <ReplyQuestion ask={{ question: questionOf(what!.act, what!.res, buying) }} />
+          <ReplyAnswer words={yes ? "Allow" : "Don't allow"}>
+            {yes && done ? <MarkButton rule={false} open={open} onClick={() => setOpen(!open)} /> : yes && <span className="text-sm">{status}</span>}
+          </ReplyAnswer>
+        </div>
+      ) : shown && card?.draft ? (
         <ApprovalCard
           className={cn("transition-opacity duration-300", fading && "opacity-0")}
           agent={card.draft.aud}
@@ -425,11 +497,12 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
           when={card.draft.when}
           risk={card.draft.risk}
           why={req?.request.why}
+          whySaid={spoke}
           cuts={card.beyond}
           what={name === "buy" ? String(input.item ?? "") : undefined}
           method={name === "buy" ? "Demo card •••• 4242" : undefined}
           state={approving && stateOf(card) === "pending" ? "approving" : stateOf(card)}
-          passkey={passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported"}
+          passkey={passkey}
           onApprove={() => approve()}
           onApprovePlain={() => approve(true)}
           onAlwaysAllow={(t) => alwaysAllow(card, t)}
@@ -439,13 +512,21 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
           approvedVia={grant ? howOf(grant.grant.assurance.method) : undefined}
           onDeny={() => card && okayed.deny(card.id)}
         />
-      )}
+      ) : proposal ? <RuleProposal cardId={proposal} /> : line}
       </Smooth>
       {editor}
 
-      {part.state === "output-available" && name === "propose_policy" && output?.card && <RuleProposal cardId={output.card} />}
-
-      {open && grant && <ChatReceipt grantId={grant.grant.id} req={req} title={output?.summary ?? meta.title(input)} act={meta.act} />}
+      {open && grant && (
+        <ReceiptMore
+          className={cn("-mt-2 animate-rise", replied ? "self-end" : "pl-[38px]")}
+          at={grant.grant.nbf}
+          grantId={grant.grant.id}
+          used={grant.used}
+          uses={grant.grant.uses}
+          status={grant.status}
+          rules={rulesOf(grant.grant.assurance.policy, okayed.snap)}
+        />
+      )}
     </div>
   );
 }
@@ -496,7 +577,7 @@ function RuleProposal({ cardId }: { cardId: string }) {
         ))}
       </div>
       {card.status === "open" || card.status === "confirming" ? (
-        <SwipeDecide title={card.status === "confirming" ? "Adding…" : "Swipe to add the rule"} label="Add the rule" busy={card.status === "confirming"} onAllow={() => okayed.approve(card.id)} back={{ word: "Not now", onBack: () => okayed.deny(card.id) }} />
+        <SwipeDecide title={card.status === "confirming" ? "Adding…" : "Add rule"} label="Add the rule" busy={card.status === "confirming"} onAllow={() => okayed.approve(card.id)} back={{ word: "Not now", onBack: () => okayed.deny(card.id) }} />
       ) : (
         <Decided ok={card.status === "confirmed"} mark={<Figure mood={card.status === "confirmed" ? "allowed" : "denied"} from="low" className="size-14 shrink-0" />}>
           <span className="text-muted-foreground">{card.status === "confirmed" ? "Added. It's in Rules." : "Not added."}</span>

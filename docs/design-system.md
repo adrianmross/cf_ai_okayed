@@ -42,7 +42,7 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 | `low` | Blue, small soft petals, barely turning. |
 | `medium` | Blue, deeper petals. |
 | `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles a little. |
-| `allowed` | Its lines run together into a plain green check. |
+| `allowed` | Its lines run together into a plain green check, faster as they close, and one clean stroke is left. |
 | `always` | The same, into an endless loop. |
 | `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
 
@@ -167,7 +167,10 @@ track and the knob comes to your finger, so a swipe can start in the middle; a p
 |---|---|---|
 | **Allow** | swipe right past 85% of the track | swipe right the full length; the track grows over Not now as you go |
 | **Always**, for how long | hold Always: its spans pop up as chips (1d, 30d, ∞); rest on one, slide up into the track and swipe right. Or tap Always and pick from the spans that replace the pills | — |
-| **Deny** | hold Deny: the track turns red; slide straight up into it, anywhere, and swipe left past 85%. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
+| **Deny** | press Deny and swipe left past 85%, straight away or after going up into the track, which turns red. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | press Not now and swipe left past 85%, or tap it and swipe left the full length |
+
+A press and a swipe can be one movement: Deny and Not now don't wait for a hold, and a press a few pixels off a control is
+on it. Allowing takes as long a swipe as ever, and Always still needs a rest on a chip.
 
 A chip is picked only when the finger rests on it (180 ms); passing over one picks nothing, and the pick stays until
 another is rested on. Lifted anywhere short of a swipe, nothing happens. A tapped Deny goes back to Allow after a few
@@ -207,6 +210,9 @@ A ticket with a dashed tear line:
 
 It carries the seal when you approved it yourself.
 
+Under a line that already names the action and how it was okayed, use `ReceiptMore` instead. It shows only what the line
+doesn't: the rule that allowed it, the time, the uses spent and the id. Opening something never repeats what's on screen.
+
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
 A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
@@ -232,7 +238,25 @@ AI Elements' structure:
 - user messages as cobalt bubbles, assistant messages as plain text
 - each tool call as a collapsible row with its action tile and a status ("Waiting for you", "Done", "Not allowed")
 
-The approval card and the receipt render directly under the tool call they belong to.
+A waiting approval card takes its tool call's place, and folds into the row once answered. What opens from a row sits under it.
+
+### Approvals in chat, other looks
+
+A request in the web app's chat can be the card, a line, a reply, or take the message box's place. Settings has one
+choice for everyday requests (a line at first) and one for high risk and payments (the card at first). The choice is
+kept on the device. A request that okayed cut something from, or that's for more than one use, is always the card.
+
+In the smaller looks an everyday request is allowed with a tap, or a press that slides the way it points, as the
+passkey is the second step. High risk and money are still swiped.
+
+They're in `apps/web/src/components/approval-looks.tsx`, and not in the registry. `/design` shows each one live, and
+compares what's left in the chat afterwards.
+
+### Site header — `SiteHeader`, `Brand`
+
+Every page outside the app has the same header (`@okayed/design/site`): the logo, then Demo, Playground and Design in one
+order and size, with the page you're on in the foreground colour. The app uses `Brand` in its sidebar and its phone
+header. The logo always goes to the home page.
 
 ## Writing
 
@@ -296,7 +320,7 @@ npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swip
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |
 | `approval-card-swipe`, `approval-card-pay`, `approval-card-row`, `approval-card-hold` | Examples of each configuration, in `components/okayed/examples/`, to start from. |
 
-The playground's **Components** view shows every configuration live, with the calls each decision makes and the
+The web app's `/design` page shows every configuration live, with the calls each decision makes and the
 command that installs it.
 
 ## Adding a shadcn component

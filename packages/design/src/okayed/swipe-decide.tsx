@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { cn } from "../lib/utils";
 import { Spinner } from "../ui/spinner";
 import {
-  ARMED_MS, CHIP_H, DWELL_MS, HOLD_MS, KNOB, PAD, chipsOf, holdCommits, holdDwell, holdHome, holdMove, holdStart, knobAt, knobMax, letGo, swipeFrom, tapBack,
+  ARMED_MS, CHIP_H, DWELL_MS, HOLD_MS, KNOB, PAD, chipsOf, holdCommits, holdDwell, holdGrab, holdHome, holdMove, holdStart, knobAt, knobMax, letGo, pressTurns, swipeFrom, tapBack,
   type Hold, type Mode, type Rect,
 } from "./swipe-model";
 
@@ -80,13 +80,13 @@ const relTo = (root: HTMLElement, el: HTMLElement): Rect => {
  * - Hold Always: its spans pop up as chips between the pills and the track. Slide up onto one and rest there (passing
  *   over one picks nothing): it lights, and the track says what it will do ("Swipe to allow for 30 days"). Then on up
  *   into the track, anywhere, and swipe right. Lifted early anywhere: nothing.
- * - Hold Deny: the track turns red with its knob at the end; slide straight up into it, anywhere, and swipe left. With block
+ * - Swipe left straight from Deny: that denies. Or hold it: the track turns red with its knob at the end; slide up into it, anywhere, and swipe left. With block
  *   spans, rest on one on the way to block requests like this for that long.
  * - Tap Deny: the same red track, to swipe left; Deny reads Cancel while armed, and a few seconds
  *   with nothing done disarm it. Tap Always: its spans in the pills' place, to tap, then swipe.
  *
  * Without Always, the other answer is a button at the row's right end ("Not now"), and both answers are full-length
- * swipes: swipe the track and it grows over Not now; hold Not now and its bar takes the row, to slide left; tap it and
+ * swipes: swipe the track and it grows over Not now; press Not now and swipe left, and its bar takes the row; tap it and
  * the bar waits for a left swipe. With the keyboard: Enter on the track answers what it says; the pills are buttons.
  */
 export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, always, knob: glyph, disabled, busy, light, danger, onFeel, className }: SwipeDecideProps) {
@@ -287,17 +287,21 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
   const onPillMove = (e: PointerEvent<HTMLButtonElement>) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
-    if (!p.held) {
-      const [dx, dy] = [e.clientX - p.x0, e.clientY - p.y0];
-      if (Math.hypot(dx, dy) <= 10) return;
-      // Straight on up toward the track is the hold's own way, so it starts at once; off any other way is neither a
-      // hold nor a tap.
-      if (dy < 0 && -dy > Math.abs(dx)) p.start();
-      else p.gone = true;
-      if (!p.held) return;
-    }
     const track = relTo(root.current!, trackEl.current!);
     const [px, py] = point(e);
+    if (!p.held) {
+      // A thumb is often moving as it lands. Where it's going says what the press is, without waiting out the hold.
+      const turn = pressTurns(p.kind, e.clientX - p.x0, e.clientY - p.y0);
+      if (turn === "rest") return;
+      clearTimeout(p.timer);
+      p.gone = turn === "away";
+      if (p.gone) return;
+      p.start();
+      if (turn === "swipe") {
+        p.hold = holdGrab(p.hold!, px, track);
+        setDragging(true);
+      }
+    }
     const next = holdMove(p.hold!, px, py, track, p.chips ?? [], performance.now());
     if (next.over >= 0 && next.since !== p.hold!.since) {
       // A still finger sends no more moves: look again once it could have rested there.
@@ -341,27 +345,33 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
   };
 
   // ---------- a single row's Not now: hold to slide, or tap to arm ----------
-  const aside = useRef<{ id: number; x0: number; from: number; timer: number; held: boolean; gone: boolean } | null>(null);
+  const aside = useRef<{ id: number; x0: number; y0: number; from: number; timer: number; held: boolean; gone: boolean; start: () => void } | null>(null);
   const onAsideDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (!canBack || e.button !== 0 || max <= 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const a = { id: e.pointerId, x0: e.clientX, from: 0, timer: 0, held: false, gone: false };
-    a.timer = window.setTimeout(() => {
-      if (aside.current !== a || a.gone) return;
+    const a = { id: e.pointerId, x0: e.clientX, y0: e.clientY, from: 0, timer: 0, held: false, gone: false } as NonNullable<typeof aside.current>;
+    a.start = () => {
+      if (aside.current !== a || a.gone || a.held) return;
+      clearTimeout(a.timer);
       a.held = true;
       navigator.vibrate?.(8);
       setAsideHeld(true);
       setX(max);
-    }, HOLD_MS);
+    };
+    a.timer = window.setTimeout(a.start, HOLD_MS);
     aside.current = a;
   };
   const onAsideMove = (e: PointerEvent<HTMLButtonElement>) => {
     const a = aside.current;
     if (!a || a.id !== e.pointerId) return;
     if (!a.held) {
-      if (Math.abs(e.clientX - a.x0) > 10) a.gone = true;
-      return;
+      const turn = pressTurns("deny", e.clientX - a.x0, e.clientY - a.y0);
+      if (turn === "rest") return;
+      clearTimeout(a.timer);
+      a.gone = turn === "away";
+      if (a.gone) return;
+      a.start();
     }
     setDragging(true);
     const at = under(e.clientX);
@@ -379,7 +389,8 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
       return;
     }
     setAsideHeld(false);
-    const r = letGo(x, max, max, true, a.from);
+    // It refuses, so it's as forgiving as on a card; only allowing takes the full length.
+    const r = letGo(under(e.clientX), max, max, false, a.from);
     if (!cancelled && r.done) {
       setX(0);
       decide("deny", -1);
@@ -411,7 +422,8 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
         onPointerUp={onTrackUp}
         onPointerCancel={onTrackCancel}
         onKeyDown={onTrackKey}
-        className={cn("relative touch-pan-y rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", disabled && "opacity-45", canRight && "cursor-grab active:cursor-grabbing")}
+        // A press just off its edge is on it. Nothing scrolls from here: a thumb's swipe curves, and the browser would take it as one.
+        className={cn("relative touch-none rounded-full outline-none before:absolute before:-inset-x-2 before:-top-3 focus-visible:ring-[3px] focus-visible:ring-ring/50", always ? "before:-bottom-1" : "before:-bottom-3", disabled && "opacity-45", canRight && "cursor-grab active:cursor-grabbing")}
         style={{ height: TRACK_H }}
       >
         {back && (
@@ -456,7 +468,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
             onClick={(e) => e.detail === 0 && arm(tapBack(now.current.armed))}
             aria-label={back.word}
             className={cn(
-              "absolute inset-y-0 right-0 inline-flex touch-none items-center gap-1 rounded-full px-4 font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "absolute inset-y-0 right-0 inline-flex touch-none items-center gap-1 rounded-full px-4 after:absolute after:-inset-y-3 after:-right-2 after:-left-1 font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               light ? "bg-white/16 text-white" : "bg-muted text-foreground",
               (wide || mode === "deny") && "pointer-events-none opacity-0",
               ease,
@@ -500,14 +512,14 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
                 disabled={!enabled}
                 aria-pressed={on}
                 aria-label={word}
-                title={kind === "always" ? "Hold, rest on how long, then slide up and swipe. Or tap to choose." : "Hold, slide up and swipe left. Or tap, then swipe left."}
+                title={kind === "always" ? "Hold, rest on how long, then slide up and swipe. Or tap to choose." : "Swipe left from here. Or tap, then swipe left."}
                 onPointerDown={onPillDown(kind)}
                 onPointerMove={onPillMove}
                 onPointerUp={(e) => endPress(e, false)}
                 onPointerCancel={(e) => endPress(e, true)}
                 onClick={onPillClick(kind)}
                 className={cn(
-                  "inline-flex h-11 flex-1 touch-none items-center justify-center gap-2 rounded-full font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
+                  "relative inline-flex h-11 flex-1 touch-none items-center after:absolute after:-inset-x-1 after:-top-1 after:-bottom-3 justify-center gap-2 rounded-full font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
                   on ? (kind === "deny" ? (danger ? "bg-foreground text-background" : "bg-danger text-white") : "bg-primary text-primary-foreground") : "bg-muted text-foreground",
                   "motion-safe:transition-colors",
                 )}
