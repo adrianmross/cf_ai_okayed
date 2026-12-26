@@ -87,7 +87,7 @@ const relTo = (root: HTMLElement, el: HTMLElement): Rect => {
  *
  * Without Always, the other answer is a button at the row's right end ("Not now"), and both answers are full-length
  * swipes: swipe the track and it grows over Not now; press Not now and swipe left, and its bar takes the row; tap it and
- * the bar waits for a left swipe. With the keyboard: Enter on the track answers what it says; the pills are buttons.
+ * the bar waits for a left swipe. With the keyboard: Enter on the track answers what it says, and Enter on Not now is not now.
  */
 export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, always, knob: glyph, disabled, busy, light, danger, onFeel, className }: SwipeDecideProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -239,7 +239,7 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
     if (e.key === "Escape" && armed !== "allow") {
       e.preventDefault();
       arm("allow");
-    } else if ((e.key === "Enter" || e.key === " ") && canRight) {
+    } else if ((e.key === "Enter" || e.key === " ") && canRight && e.target === e.currentTarget) {
       // A key press is deliberate, unlike a stray touch: it answers what the track says.
       e.preventDefault();
       setX(fromEnd ? 0 : max);
@@ -466,6 +466,13 @@ export function SwipeDecide({ title = "Swipe to allow", label, onAllow, back, al
             onPointerUp={(e) => endAside(e, false)}
             onPointerCancel={(e) => endAside(e, true)}
             onClick={(e) => e.detail === 0 && arm(tapBack(now.current.armed))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              // It sits on the track, whose own key answers Allow. A key press here answers what this button says.
+              e.preventDefault();
+              e.stopPropagation();
+              if (canBack && !e.repeat) decide("deny", -1);
+            }}
             aria-label={back.word}
             className={cn(
               "absolute inset-y-0 right-0 inline-flex touch-none items-center gap-1 rounded-full px-4 after:absolute after:-inset-y-3 after:-right-2 after:-left-1 font-semibold text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
