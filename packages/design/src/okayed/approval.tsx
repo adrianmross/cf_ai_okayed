@@ -19,7 +19,7 @@ export type ApprovalState = "pending" | "approving" | "approved" | "denied" | "e
 /** An action in your own words, where the engine has none for it: "push to", "feature/search", in "adrianmross/okayed". */
 export interface ApprovalWords {
   verb: string;
-  target: string;
+  target?: string;
   in?: string;
 }
 
@@ -28,7 +28,8 @@ export interface ApprovalCardProps {
   act: string;
   res: string[];
   uses: number;
-  ttl: number;
+  /** How long the permission lasts, in seconds. Leave it out when an answer doesn't time out. */
+  ttl?: number;
   when: Condition[];
   risk: Risk;
   /** The agent's reason, in its words: shown as its claim, under the question. */
@@ -69,6 +70,12 @@ export interface ApprovalCardProps {
   /** A payment's purpose and how it would be paid, for the money card. */
   what?: ReactNode;
   method?: string;
+  /** Under a payment once it's made. By default it says the payment was simulated, as okayed's own are. */
+  paidNote?: string;
+  /** More to show in Details, such as the exact input of a tool. */
+  details?: ReactNode;
+  /** What allowing does, for the info button. By default: one exact, signed permission. */
+  about?: ReactNode;
   /** Show the scope and limits without a tap. */
   detailsOpen?: boolean;
   /** Replaces the decision area entirely, for implementations that build their own. */
@@ -103,7 +110,7 @@ export function ScopeChips({ res, uses, ttl, when }: Pick<ApprovalCardProps, "re
     if (x?.kind === "github.pr" && x.sha) chips.push(`Only commit ${x.sha.slice(0, 7)}`);
   }
   chips.push(uses === 1 ? "Once" : `Up to ${uses} times`);
-  chips.push(`For ${humanDuration(ttl)}`);
+  if (ttl !== undefined) chips.push(`For ${humanDuration(ttl)}`);
   if (when.some((c) => c.c === "checks.pass")) chips.push("Only if checks pass");
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -142,7 +149,7 @@ const where = "font-semibold underline decoration-dashed decoration-[1.5px] deco
 /** "Allow Assistant to merge PR #182 in adrianmross/okayed?": who in one tone, the verb in another, targets underlined. */
 export function ApprovalQuestion({ agent, act, res, words, danger }: { agent: string; act: string; res: string[]; words?: ApprovalWords; danger?: boolean }) {
   const meta = actionMeta(act);
-  const targets = words ? <> <span className={where}>{words.target}</span>{words.in && <> in <span className={where}>{words.in}</span></>}</> : res.map((r, i) => {
+  const targets = words ? <>{words.target && <> <span className={where}>{words.target}</span></>}{words.in && <> in <span className={where}>{words.in}</span></>}</> : res.map((r, i) => {
     const x = parseRes(r);
     const sep = i === 0 ? " " : " and ";
     if (x?.kind === "github.pr") return <span key={r}>{sep}<span className={where}>PR #{x.number}</span> in <span className={where}>{x.owner}/{x.repo}</span></span>;
@@ -213,7 +220,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           what={p.what || p.why || labelRes(p.res[0]!)}
           method={p.method}
           state={MONEY[p.state]}
-          note={p.state === "approved" ? `${p.approvedVia ?? "With a passkey"} · simulated, nothing was charged` : undefined}
+          note={p.state === "approved" ? (p.paidNote ?? `${p.approvedVia ?? "With a passkey"} · simulated, nothing was charged`) : undefined}
           onPay={p.onApprove}
           onDecline={p.onDeny}
         />
@@ -276,7 +283,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
             <div>
               <div className="font-medium">Your answer</div>
               <p className="text-muted-foreground">
-                {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Your passkey signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}, for {humanDuration(p.ttl)}.
+                {p.about ?? (
+                  <>
+                    {p.passkey === "unsupported" ? "Allowing issues one exact, signed permission." : "Your passkey signs this exact request, and the permission carries the proof."} It's for {p.uses === 1 ? "one use" : `${p.uses} uses`}{p.ttl !== undefined && `, for ${humanDuration(p.ttl)}`}.
+                  </>
+                )}
               </p>
             </div>
             {p.onAlwaysAllow && flow === "swipe" && (
@@ -305,6 +316,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           <CollapsibleContent className="mt-2 space-y-3 rounded-2xl bg-muted/60 p-3">
             {p.why && p.whySaid && <p className="text-sm">{p.why}</p>}
             <ScopeChips res={p.res} uses={p.uses} ttl={p.ttl} when={p.when} />
+            {p.details}
             {p.cuts && <Cuts cuts={p.cuts} />}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {p.onApprovePlain && p.passkey !== "unsupported" && flow === "swipe" && (

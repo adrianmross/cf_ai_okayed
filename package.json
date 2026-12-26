@@ -19,6 +19,7 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
+    "registry": "pnpm --filter @okayed/design registry",
     "build:site": "pnpm --filter @okayed/web build && pnpm --filter @okayed/playground exec vite build --outDir ../web/dist/playground --emptyOutDir",
     "dev:worker": "pnpm --filter @okayed/worker dev",
     "dev:local": "pnpm --filter @okayed/worker dev:local",

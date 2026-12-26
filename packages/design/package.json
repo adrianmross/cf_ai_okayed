@@ -16,7 +16,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "registry": "node scripts/build-registry.mjs",
+    "registry": "node scripts/build-registry.mjs --repo",
     "test": "vitest run"
   },
   "dependencies": {

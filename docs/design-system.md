@@ -290,27 +290,27 @@ header. The logo always goes to the home page.
 
 ## Install from the registry
 
-The web build runs `packages/design/scripts/build-registry.mjs`, which turns the theme, the engine and each okayed
-component into a shadcn registry item at `/r/`. Imports are rewritten to shadcn's aliases (`@/components/ui`,
-`@/lib/utils`), okayed's own pieces land in `components/okayed/`, and the engine they use lands in `lib/okayed/engine/`.
+With the [shadcn CLI](https://ui.shadcn.com/docs/registry/github), straight from this repository:
 
 ```bash
-npx shadcn add https://okayed.pages.dev/r/approval-card.json
+npx shadcn@latest add adrianmross/okayed/approval-card
+npx shadcn@latest list adrianmross/okayed
 ```
 
-Or add the namespace to `components.json` and install by name:
+It works in apps on Radix and on Base UI. okayed's own pieces land in `components/okayed/`, and the engine they use in
+`lib/okayed/engine/`. They keep your colours, fonts and radius. For okayed's look too, add `okayed-theme`; for
+everything, `okayed`.
 
-```json
-{ "registries": { "@okayed": "https://okayed.pages.dev/r/{name}.json" } }
-```
+The CLI reads `registry.json` and `registry/`, which are built from this package. After changing a component, the engine
+or the theme, run `pnpm registry` and commit what it writes; a test fails if you forget.
 
-```bash
-npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swipe to decide, money card, approval card, receipt, rules
-```
+Each deployment also serves the same items at `/r/`, for an app that installs from your own okayed:
+`npx shadcn add https://your-okayed.example/r/approval-card.json`.
 
 | Item | What |
 |---|---|
-| `okayed-theme` | The tokens, fonts, tile gradients and animations, merged into your CSS. |
+| `okayed-tokens` | The colours, tile gradients and animations okayed's components add to your CSS. |
+| `okayed-theme` | okayed's whole look: neutrals, accent, radius and fonts. It replaces your theme's. |
 | `okayed-engine` | The policy engine, pure TypeScript. |
 | `okayed-primitives` | Action tiles, avatars, tokens, the seal, verdict pills, steps. |
 | `swipe-decide` | Swipe to decide, and its gesture model. |
@@ -318,10 +318,47 @@ npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swip
 | `money-card`, `done-mark` | The payment card, and a small decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |
+| `confirmation` | The approval card for AI SDK tool approvals (below). |
 | `approval-card-swipe`, `approval-card-pay`, `approval-card-row`, `approval-card-hold` | Examples of each configuration, in `components/okayed/examples/`, to start from. |
 
 The playground's **Components** view shows every configuration live, with the calls each decision makes and the
 command that installs it.
+
+## With the AI SDK
+
+```bash
+npx shadcn@latest add adrianmross/okayed/confirmation
+```
+
+It lands on `components/ai-elements/confirmation.tsx`, with the exports and props of AI Elements' Confirmation. If you
+have that file, the CLI asks before replacing it, and the code that uses it stays as it is.
+
+It adds `ConfirmationCard`, which draws the whole card from a tool's message part:
+
+```tsx
+const { messages, addToolApprovalResponse } = useChat({
+  sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+});
+
+<ConfirmationCard part={part} onRespond={addToolApprovalResponse} />
+```
+
+That asks in the tool's name and shows its exact input. To ask in better words:
+
+```tsx
+<ConfirmationCard
+  part={part}
+  onRespond={addToolApprovalResponse}
+  words={{ verb: "delete", target: part.input.path }}
+  service="Files"
+  risk="high"
+/>
+```
+
+- The reason your server gives for asking is shown under the question.
+- Nothing is shown while your server's own policy is answering.
+- The card only asks. Your server decides what the answer allows, so check it there: the AI SDK can
+  [sign its approvals](https://ai-sdk.dev/docs/agents/tool-approvals), or the tool can ask okayed for a permission.
 
 ## Adding a shadcn component
 

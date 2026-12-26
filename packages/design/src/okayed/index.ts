@@ -10,6 +10,7 @@ export * from "./money";
 export * from "./approval-actions";
 export * from "./approval";
 export * from "./receipt";
+export * from "./tool-part";
 export * from "./rosette";
 export * from "./figure";
 export * from "./mark";

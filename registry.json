@@ -1,0 +1,836 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "okayed",
+  "homepage": "https://github.com/adrianmross/okayed",
+  "items": [
+    {
+      "name": "okayed-tokens",
+      "type": "registry:theme",
+      "title": "okayed tokens",
+      "description": "What okayed's components add to your theme: allow, ask and deny colours, action tiles, and the springs and animations everything moves with. Your own colours, fonts and radius stay as they are.",
+      "cssVars": {
+        "theme": {
+          "color-allow": "var(--allow)",
+          "color-ask": "var(--ask)",
+          "color-deny": "var(--deny)",
+          "color-danger": "var(--danger)",
+          "color-seal": "var(--seal)",
+          "shadow-danger": "0 1px 2px oklch(0.4 0.15 26 / 12%), 0 14px 36px -16px oklch(0.5 0.2 26 / 30%)",
+          "shadow-sheet": "0 1px 2px oklch(0.3 0.05 266 / 6%), 0 16px 40px -16px oklch(0.3 0.08 266 / 22%)",
+          "ease-smooth": "cubic-bezier(0.32, 0.72, 0, 1)",
+          "ease-spring": "cubic-bezier(0.3, 1.4, 0.5, 1)",
+          "animate-seal": "seal-in 520ms cubic-bezier(0.2, 0.9, 0.25, 1.25) both",
+          "animate-rise": "rise-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both",
+          "animate-view": "view-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both",
+          "animate-open": "open-down 320ms cubic-bezier(0.32, 0.72, 0, 1)",
+          "animate-shut": "shut-up 260ms cubic-bezier(0.32, 0.72, 0, 1)"
+        },
+        "light": {
+          "posture-near": "oklch(0.66 0.14 262)",
+          "posture-far": "oklch(0.55 0.23 295)",
+          "allow": "oklch(0.53 0.13 157)",
+          "ask": "oklch(0.7 0.15 72)",
+          "deny": "oklch(0.55 0.21 26)",
+          "danger": "oklch(0.55 0.21 26)",
+          "seal": "var(--primary)",
+          "tile-read-from": "oklch(0.62 0.055 258)",
+          "tile-read-to": "oklch(0.49 0.065 262)",
+          "tile-comment-from": "oklch(0.68 0.14 232)",
+          "tile-comment-to": "oklch(0.54 0.16 248)",
+          "tile-merge-from": "oklch(0.6 0.19 290)",
+          "tile-merge-to": "oklch(0.5 0.21 275)",
+          "tile-deploy-from": "oklch(0.68 0.125 180)",
+          "tile-deploy-to": "oklch(0.53 0.105 200)",
+          "tile-spend-from": "oklch(0.7 0.17 42)",
+          "tile-spend-to": "oklch(0.57 0.2 18)",
+          "tile-policy-from": "oklch(0.6 0.16 266)",
+          "tile-policy-to": "oklch(0.48 0.18 268)",
+          "tile-any-from": "oklch(0.6 0.02 262)",
+          "tile-any-to": "oklch(0.48 0.02 262)"
+        },
+        "dark": {
+          "posture-near": "oklch(0.56 0.14 262)",
+          "posture-far": "oklch(0.72 0.17 298)",
+          "allow": "oklch(0.72 0.14 158)",
+          "ask": "oklch(0.8 0.14 78)",
+          "deny": "oklch(0.7 0.18 24)"
+        }
+      },
+      "css": {
+        "@keyframes seal-in": {
+          "0%": {
+            "transform": "scale(1.6) rotate(-14deg)",
+            "opacity": "0"
+          },
+          "60%": {
+            "transform": "scale(0.94) rotate(3deg)",
+            "opacity": "1"
+          },
+          "100%": {
+            "transform": "scale(1) rotate(-4deg)",
+            "opacity": "1"
+          }
+        },
+        "@keyframes rise-in": {
+          "from": {
+            "transform": "translateY(6px)",
+            "opacity": "0"
+          },
+          "to": {
+            "transform": "translateY(0)",
+            "opacity": "1"
+          }
+        },
+        "@keyframes view-in": {
+          "from": {
+            "transform": "translateY(10px) scale(0.995)",
+            "opacity": "0"
+          },
+          "to": {
+            "transform": "none",
+            "opacity": "1"
+          }
+        },
+        "@keyframes open-down": {
+          "from": {
+            "height": "0",
+            "opacity": "0"
+          },
+          "to": {
+            "height": "var(--radix-collapsible-content-height)",
+            "opacity": "1"
+          }
+        },
+        "@keyframes shut-up": {
+          "from": {
+            "height": "var(--radix-collapsible-content-height)",
+            "opacity": "1"
+          },
+          "to": {
+            "height": "0",
+            "opacity": "0"
+          }
+        },
+        "@keyframes turn": {
+          "to": {
+            "transform": "rotate(30deg)"
+          }
+        },
+        "@keyframes tick-draw": {
+          "from": {
+            "stroke-dashoffset": "1"
+          },
+          "to": {
+            "stroke-dashoffset": "0"
+          }
+        },
+        "@keyframes speck-drift": {
+          "0%, 100%": {
+            "opacity": "0",
+            "translate": "0 0"
+          },
+          "25%": {
+            "opacity": "0.9"
+          },
+          "60%": {
+            "opacity": "0.45"
+          },
+          "100%": {
+            "translate": "22px -5px"
+          }
+        },
+        "@keyframes sheen-sweep": {
+          "from": {
+            "left": "-30%",
+            "opacity": "1"
+          },
+          "to": {
+            "left": "130%",
+            "opacity": "1"
+          }
+        },
+        "@layer base": {
+          ".tabular": {
+            "font-variant-numeric": "tabular-nums"
+          }
+        },
+        "@layer components": {
+          ".okayed-tile": {
+            "background-image": "linear-gradient(145deg, var(--tile-from), var(--tile-to))",
+            "color": "white"
+          },
+          ".okayed-tile[data-tone=\"read\"]": {
+            "--tile-from": "var(--tile-read-from)",
+            "--tile-to": "var(--tile-read-to)"
+          },
+          ".okayed-tile[data-tone=\"comment\"]": {
+            "--tile-from": "var(--tile-comment-from)",
+            "--tile-to": "var(--tile-comment-to)"
+          },
+          ".okayed-tile[data-tone=\"merge\"]": {
+            "--tile-from": "var(--tile-merge-from)",
+            "--tile-to": "var(--tile-merge-to)"
+          },
+          ".okayed-tile[data-tone=\"deploy\"]": {
+            "--tile-from": "var(--tile-deploy-from)",
+            "--tile-to": "var(--tile-deploy-to)"
+          },
+          ".okayed-tile[data-tone=\"spend\"]": {
+            "--tile-from": "var(--tile-spend-from)",
+            "--tile-to": "var(--tile-spend-to)"
+          },
+          ".okayed-tile[data-tone=\"policy\"]": {
+            "--tile-from": "var(--tile-policy-from)",
+            "--tile-to": "var(--tile-policy-to)"
+          },
+          ".okayed-tile[data-tone=\"any\"]": {
+            "--tile-from": "var(--tile-any-from)",
+            "--tile-to": "var(--tile-any-to)"
+          },
+          ".okayed-tick": {
+            "stroke-dasharray": "1",
+            "stroke-dashoffset": "0",
+            "animation": "tick-draw 280ms 90ms cubic-bezier(0.2, 0.8, 0.2, 1) both"
+          },
+          ".okayed-sheen": {
+            "left": "-30%",
+            "opacity": "0",
+            "animation": "sheen-sweep 900ms 250ms ease-in-out both"
+          },
+          ".okayed-display": {
+            "font-weight": "650",
+            "letter-spacing": "-0.035em",
+            "line-height": "1.08",
+            "text-wrap": "balance"
+          },
+          ".okayed-turn, .okayed-turn-back": {
+            "transform-origin": "200px 200px",
+            "animation": "turn 24s linear infinite"
+          },
+          ".okayed-turn-back": {
+            "animation-direction": "reverse",
+            "animation-duration": "32s"
+          },
+          ".okayed-speck": {
+            "opacity": "0.6"
+          },
+          "@media (prefers-reduced-motion: no-preference)": {
+            ".okayed-speck": {
+              "animation": "speck-drift 4.6s linear infinite"
+            }
+          },
+          ".okayed-press": {
+            "transition": "scale 380ms var(--ease-spring), box-shadow 200ms, background-color 200ms, border-color 200ms, color 200ms, opacity 200ms"
+          },
+          ".okayed-press:active": {
+            "scale": "0.965",
+            "transition-duration": "90ms, 200ms, 200ms, 200ms, 200ms, 200ms"
+          },
+          ".okayed-stagger > *": {
+            "animation": "rise-in 460ms var(--ease-smooth) both"
+          },
+          ".okayed-stagger > :nth-child(2)": {
+            "animation-delay": "35ms"
+          },
+          ".okayed-stagger > :nth-child(3)": {
+            "animation-delay": "70ms"
+          },
+          ".okayed-stagger > :nth-child(4)": {
+            "animation-delay": "105ms"
+          },
+          ".okayed-stagger > :nth-child(5)": {
+            "animation-delay": "140ms"
+          },
+          ".okayed-stagger > :nth-child(6)": {
+            "animation-delay": "175ms"
+          },
+          ".okayed-stagger > :nth-child(7)": {
+            "animation-delay": "210ms"
+          },
+          ".okayed-stagger > :nth-child(8)": {
+            "animation-delay": "245ms"
+          },
+          ".okayed-stagger > :nth-child(n + 9)": {
+            "animation-delay": "280ms"
+          }
+        },
+        "@supports (animation-timeline: view())": {
+          ".okayed-reveal": {
+            "animation": "rise-far linear both",
+            "animation-timeline": "view()",
+            "animation-range": "entry 0% entry 55%"
+          }
+        },
+        "@keyframes rise-far": {
+          "from": {
+            "transform": "translateY(44px)",
+            "opacity": "0.3"
+          },
+          "to": {
+            "transform": "none",
+            "opacity": "1"
+          }
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          ":root": {
+            "--animate-seal": "none",
+            "--animate-rise": "none",
+            "--animate-view": "none",
+            "--animate-open": "none",
+            "--animate-shut": "none"
+          },
+          ".okayed-tick, .okayed-sheen, .okayed-turn, .okayed-turn-back, .okayed-stagger > *, .okayed-reveal": {
+            "animation": "none"
+          },
+          ".okayed-sheen": {
+            "display": "none"
+          }
+        }
+      }
+    },
+    {
+      "name": "okayed-theme",
+      "type": "registry:theme",
+      "title": "okayed theme",
+      "description": "okayed's whole look: cool neutrals, one cobalt accent, its radius and fonts. It replaces your theme's.",
+      "dependencies": [
+        "@fontsource-variable/onest",
+        "@fontsource-variable/jetbrains-mono"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-tokens"
+      ],
+      "cssVars": {
+        "theme": {
+          "font-sans": "\"Onest Variable\", ui-sans-serif, system-ui, sans-serif",
+          "font-mono": "\"JetBrains Mono Variable\", ui-monospace, \"SF Mono\", monospace",
+          "radius-2xl": "calc(var(--radius) + 6px)"
+        },
+        "light": {
+          "radius": "0.875rem",
+          "background": "oklch(0.985 0.004 262)",
+          "foreground": "oklch(0.21 0.02 268)",
+          "card": "oklch(1 0 0)",
+          "card-foreground": "oklch(0.21 0.02 268)",
+          "popover": "oklch(1 0 0)",
+          "popover-foreground": "oklch(0.21 0.02 268)",
+          "primary": "oklch(0.52 0.19 266)",
+          "primary-foreground": "oklch(0.985 0.005 266)",
+          "secondary": "oklch(0.955 0.008 262)",
+          "secondary-foreground": "oklch(0.27 0.02 268)",
+          "muted": "oklch(0.955 0.008 262)",
+          "muted-foreground": "oklch(0.5 0.02 264)",
+          "accent": "oklch(0.945 0.018 266)",
+          "accent-foreground": "oklch(0.27 0.03 268)",
+          "destructive": "oklch(0.58 0.21 25)",
+          "border": "oklch(0.912 0.009 262)",
+          "input": "oklch(0.9 0.01 262)",
+          "ring": "oklch(0.6 0.16 266)",
+          "sidebar": "oklch(0.97 0.006 262)",
+          "sidebar-foreground": "oklch(0.27 0.02 268)",
+          "sidebar-primary": "var(--primary)",
+          "sidebar-primary-foreground": "var(--primary-foreground)",
+          "sidebar-accent": "oklch(0.93 0.014 264)",
+          "sidebar-accent-foreground": "oklch(0.21 0.02 268)",
+          "sidebar-border": "oklch(0.912 0.009 262)",
+          "sidebar-ring": "var(--ring)",
+          "chart-1": "var(--tile-merge-to)",
+          "chart-2": "var(--tile-deploy-to)",
+          "chart-3": "var(--tile-comment-to)",
+          "chart-4": "var(--tile-spend-to)",
+          "chart-5": "var(--tile-read-to)"
+        },
+        "dark": {
+          "background": "oklch(0.165 0.014 268)",
+          "foreground": "oklch(0.95 0.006 262)",
+          "card": "oklch(0.205 0.016 268)",
+          "card-foreground": "oklch(0.95 0.006 262)",
+          "popover": "oklch(0.22 0.016 268)",
+          "popover-foreground": "oklch(0.95 0.006 262)",
+          "primary": "oklch(0.68 0.16 266)",
+          "primary-foreground": "oklch(0.17 0.03 268)",
+          "secondary": "oklch(0.26 0.016 268)",
+          "secondary-foreground": "oklch(0.95 0.006 262)",
+          "muted": "oklch(0.26 0.016 268)",
+          "muted-foreground": "oklch(0.7 0.016 262)",
+          "accent": "oklch(0.28 0.03 268)",
+          "accent-foreground": "oklch(0.95 0.006 262)",
+          "destructive": "oklch(0.68 0.19 24)",
+          "border": "oklch(1 0 0 / 9%)",
+          "input": "oklch(1 0 0 / 13%)",
+          "ring": "oklch(0.62 0.14 266)",
+          "sidebar": "oklch(0.185 0.015 268)",
+          "sidebar-foreground": "oklch(0.92 0.006 262)",
+          "sidebar-accent": "oklch(0.26 0.02 268)",
+          "sidebar-accent-foreground": "oklch(0.96 0.006 262)",
+          "sidebar-border": "oklch(1 0 0 / 8%)"
+        }
+      },
+      "css": {
+        "@import \"@fontsource-variable/onest\"": {},
+        "@import \"@fontsource-variable/jetbrains-mono\"": {}
+      }
+    },
+    {
+      "name": "okayed-engine",
+      "type": "registry:lib",
+      "title": "okayed engine",
+      "description": "okayed's deterministic policy engine: rules, decisions, narrowing and plain-words explanations. Pure TypeScript, no dependencies.",
+      "files": [
+        {
+          "path": "registry/lib/okayed/engine/anchors.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/anchors.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/bind.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/bind.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/capabilities.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/capabilities.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/catalog.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/catalog.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/explain.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/explain.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/format.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/format.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/index.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/index.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/narrow.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/narrow.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/policy.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/policy.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/policyDraft.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/policyDraft.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/resource.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/resource.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/types.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/types.ts"
+        },
+        {
+          "path": "registry/lib/okayed/engine/use.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/engine/use.ts"
+        }
+      ]
+    },
+    {
+      "name": "okayed-primitives",
+      "type": "registry:component",
+      "title": "okayed primitives",
+      "description": "Action tiles, agent avatars, tokens, the seal, verdict pills and Shortcuts-style steps.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-tokens",
+        "adrianmross/okayed/okayed-engine"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/actions.ts",
+          "type": "registry:component",
+          "target": "components/okayed/actions.ts"
+        },
+        {
+          "path": "registry/components/okayed/primitives.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/primitives.tsx"
+        },
+        {
+          "path": "registry/components/okayed/rosette.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/rosette.tsx"
+        }
+      ]
+    },
+    {
+      "name": "slide-to-confirm",
+      "type": "registry:component",
+      "title": "Slide to confirm",
+      "description": "Drag the knob all the way across to confirm; let go early and it springs back. Enter or Space confirms from the keyboard.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "spinner",
+        "adrianmross/okayed/okayed-tokens"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/slide.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/slide.tsx"
+        }
+      ]
+    },
+    {
+      "name": "hold-slide",
+      "type": "registry:component",
+      "title": "Hold and slide",
+      "description": "Press and hold, slide up to pick how long (1 hour to always), then slide across to confirm. A tap is still a tap; arrows and Enter work from the keyboard.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-primitives"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/hold-slide.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/hold-slide.tsx"
+        }
+      ]
+    },
+    {
+      "name": "swipe-decide",
+      "type": "registry:component",
+      "title": "Swipe to decide",
+      "description": "Every approval's one gesture: swipe right for the answer it names. Always and Deny are pills to hold (rest on a chip for how long, then slide up and swipe) or tap; without Always, Not now sits at the row's end. The gesture's rules are a pure, tested model.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "spinner",
+        "adrianmross/okayed/okayed-tokens"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/swipe-model.ts",
+          "type": "registry:component",
+          "target": "components/okayed/swipe-model.ts"
+        },
+        {
+          "path": "registry/components/okayed/swipe-decide.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/swipe-decide.tsx"
+        }
+      ]
+    },
+    {
+      "name": "figure",
+      "type": "registry:component",
+      "title": "Living rosette",
+      "description": "The rosette behind a card, alive: it draws itself while something loads, turns red and thorned at high risk, follows a swipe, and becomes a check, a cross or an endless loop once answered. Plus the okayed mark.",
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-tokens",
+        "adrianmross/okayed/okayed-engine",
+        "adrianmross/okayed/okayed-primitives",
+        "adrianmross/okayed/swipe-decide"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/figure.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/figure.tsx"
+        },
+        {
+          "path": "registry/components/okayed/mark.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/mark.tsx"
+        }
+      ]
+    },
+    {
+      "name": "done-mark",
+      "type": "registry:component",
+      "title": "Done mark",
+      "description": "A decision settling in: a disc whose tick draws itself, or a quiet cross, with the words beside it.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-tokens"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/decided.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/decided.tsx"
+        }
+      ]
+    },
+    {
+      "name": "money-card",
+      "type": "registry:component",
+      "title": "Money card",
+      "description": "A payment as a wallet card: the amount big, what it's for, how it's paid, and Swipe to pay with Not now. Decided, it folds to a small receipt.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/swipe-decide",
+        "adrianmross/okayed/figure"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/money.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/money.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-actions",
+      "type": "registry:component",
+      "title": "Approval actions",
+      "description": "The decisions on an approval card, in a stack or a row, by tap, swipe or hold-and-slide: Allow once, Always allow…, Block… and Don't allow.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "spinner",
+        "adrianmross/okayed/slide-to-confirm",
+        "adrianmross/okayed/hold-slide"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/approval-actions.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/approval-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card",
+      "type": "registry:component",
+      "title": "Approval card",
+      "description": "Where it happens, the question in plain words (who, the verb, the exact targets), the agent's reason, details a tap away, and one decision: swipe to decide by default, or any layout and flow from approval-actions, or your own. High risk turns the card red, and `aura` puts the living rosette behind it. A payment is a money card.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "collapsible",
+        "popover",
+        "adrianmross/okayed/okayed-primitives",
+        "adrianmross/okayed/okayed-engine",
+        "adrianmross/okayed/approval-actions",
+        "adrianmross/okayed/swipe-decide",
+        "adrianmross/okayed/money-card",
+        "adrianmross/okayed/done-mark",
+        "adrianmross/okayed/figure"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/approval.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/approval.tsx"
+        },
+        {
+          "path": "registry/components/ui/smooth.tsx",
+          "type": "registry:component",
+          "target": "components/ui/smooth.tsx"
+        }
+      ]
+    },
+    {
+      "name": "confirmation",
+      "type": "registry:component",
+      "title": "Confirmation for the AI SDK",
+      "description": "okayed's approval card for AI SDK tool approvals. The same exports and props as AI Elements' Confirmation, in the same file, plus ConfirmationCard, which draws the whole card from a tool's message part.",
+      "dependencies": [
+        "ai"
+      ],
+      "registryDependencies": [
+        "button",
+        "adrianmross/okayed/approval-card"
+      ],
+      "files": [
+        {
+          "path": "registry/components/ai-elements/confirmation.tsx",
+          "type": "registry:component",
+          "target": "components/ai-elements/confirmation.tsx"
+        },
+        {
+          "path": "registry/components/okayed/tool-part.ts",
+          "type": "registry:component",
+          "target": "components/okayed/tool-part.ts"
+        }
+      ]
+    },
+    {
+      "name": "receipt-card",
+      "type": "registry:component",
+      "title": "Receipt card",
+      "description": "A signed permission as a ticket: what it allowed, who, how it was okayed, and whether it's still active. Plus a short version to open under a line that already says what was done.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "badge",
+        "button",
+        "adrianmross/okayed/okayed-primitives"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/receipt.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/receipt.tsx"
+        }
+      ]
+    },
+    {
+      "name": "rule-tile",
+      "type": "registry:component",
+      "title": "Rule tile",
+      "description": "A rule in a library grid, as Shortcuts shows a shortcut, plus the dashed New rule tile.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-primitives"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/rule.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/rule.tsx"
+        }
+      ]
+    },
+    {
+      "name": "rule-editor",
+      "type": "registry:component",
+      "title": "Rule editor",
+      "description": "A Shortcuts-style editor: steps that read as one sentence, every value a token, with a live answer from the engine.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "popover",
+        "sheet",
+        "spinner",
+        "switch",
+        "adrianmross/okayed/okayed-primitives",
+        "adrianmross/okayed/okayed-engine"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/editor.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/editor.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card-row",
+      "type": "registry:block",
+      "title": "Approval card: one row",
+      "description": "Every decision in one row: Don't allow · Always allow… · Allow once.",
+      "registryDependencies": [
+        "adrianmross/okayed/approval-card"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/examples/approval-card-row.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/examples/approval-card-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card-swipe",
+      "type": "registry:block",
+      "title": "Approval card: swipe, and hold for how long",
+      "description": "Swipe to allow. Hold Always, rest on 1d, 30d or ∞, then slide up and swipe to make a rule that long; hold Deny to block the same way.",
+      "registryDependencies": [
+        "adrianmross/okayed/approval-card"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/examples/approval-card-swipe.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/examples/approval-card-swipe.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card-hold",
+      "type": "registry:block",
+      "title": "Approval card: hold and slide",
+      "description": "Hold Always allow… or Block…, slide up to pick how long the rule lasts, then slide across to make it.",
+      "registryDependencies": [
+        "adrianmross/okayed/approval-card"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/examples/approval-card-hold.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/examples/approval-card-hold.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card-pay",
+      "type": "registry:block",
+      "title": "Approval card: a payment",
+      "description": "A purchase asks with a money card: the amount, what it's for, Swipe to pay, Not now.",
+      "registryDependencies": [
+        "adrianmross/okayed/approval-card"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/examples/approval-card-pay.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/examples/approval-card-pay.tsx"
+        }
+      ]
+    },
+    {
+      "name": "okayed",
+      "type": "registry:block",
+      "title": "Everything okayed",
+      "description": "The theme, the engine and every okayed component.",
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-theme",
+        "adrianmross/okayed/okayed-engine",
+        "adrianmross/okayed/okayed-primitives",
+        "adrianmross/okayed/slide-to-confirm",
+        "adrianmross/okayed/hold-slide",
+        "adrianmross/okayed/swipe-decide",
+        "adrianmross/okayed/figure",
+        "adrianmross/okayed/done-mark",
+        "adrianmross/okayed/money-card",
+        "adrianmross/okayed/approval-actions",
+        "adrianmross/okayed/approval-card",
+        "adrianmross/okayed/receipt-card",
+        "adrianmross/okayed/rule-tile",
+        "adrianmross/okayed/rule-editor"
+      ],
+      "files": []
+    }
+  ]
+}

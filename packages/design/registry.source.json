@@ -3,11 +3,27 @@
   "homepage": "https://github.com/adrianmross/okayed",
   "items": [
     {
+      "name": "okayed-tokens",
+      "type": "registry:theme",
+      "title": "okayed tokens",
+      "description": "What okayed's components add to your theme: allow, ask and deny colours, action tiles, and the springs and animations everything moves with. Your own colours, fonts and radius stay as they are.",
+      "css": "src/styles/okayed.css",
+      "part": "tokens"
+    },
+    {
       "name": "okayed-theme",
       "type": "registry:theme",
       "title": "okayed theme",
-      "description": "Cool neutrals, one cobalt accent, semantic allow/ask/deny colours, Shortcuts-style action tiles, and the springs and animations everything moves with.",
-      "css": "src/styles/okayed.css"
+      "description": "okayed's whole look: cool neutrals, one cobalt accent, its radius and fonts. It replaces your theme's.",
+      "dependencies": [
+        "@fontsource-variable/onest",
+        "@fontsource-variable/jetbrains-mono"
+      ],
+      "registryDependencies": [
+        "okayed-tokens"
+      ],
+      "css": "src/styles/okayed.css",
+      "part": "look"
     },
     {
       "name": "okayed-engine",
@@ -26,7 +42,7 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "okayed-theme",
+        "okayed-tokens",
         "okayed-engine"
       ],
       "files": [
@@ -45,7 +61,7 @@
       ],
       "registryDependencies": [
         "spinner",
-        "okayed-theme"
+        "okayed-tokens"
       ],
       "files": [
         "src/okayed/slide.tsx"
@@ -80,7 +96,7 @@
       ],
       "registryDependencies": [
         "spinner",
-        "okayed-theme"
+        "okayed-tokens"
       ]
     },
     {
@@ -89,7 +105,7 @@
       "title": "Living rosette",
       "description": "The rosette behind a card, alive: it draws itself while something loads, turns red and thorned at high risk, follows a swipe, and becomes a check, a cross or an endless loop once answered. Plus the okayed mark.",
       "registryDependencies": [
-        "okayed-theme",
+        "okayed-tokens",
         "okayed-engine",
         "okayed-primitives",
         "swipe-decide"
@@ -108,7 +124,7 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "okayed-theme"
+        "okayed-tokens"
       ],
       "files": [
         "src/okayed/decided.tsx"
@@ -170,6 +186,23 @@
       "files": [
         "src/okayed/approval.tsx",
         "src/ui/smooth.tsx"
+      ]
+    },
+    {
+      "name": "confirmation",
+      "type": "registry:component",
+      "title": "Confirmation for the AI SDK",
+      "description": "okayed's approval card for AI SDK tool approvals. The same exports and props as AI Elements' Confirmation, in the same file, plus ConfirmationCard, which draws the whole card from a tool's message part.",
+      "dependencies": [
+        "ai"
+      ],
+      "registryDependencies": [
+        "button",
+        "approval-card"
+      ],
+      "files": [
+        "src/ai/confirmation.tsx",
+        "src/okayed/tool-part.ts"
       ]
     },
     {
