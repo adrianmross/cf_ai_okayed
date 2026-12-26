@@ -45,6 +45,7 @@ try {
 
   await okayed.goto(`${BASE}/#settings`);
   await okayed.reload();
+  await okayed.getByText("Pair by key instead").click();
   await okayed.getByLabel("The app's public key").fill(key);
   await okayed.getByLabel("The app's name").fill("My phone");
   await okayed.getByRole("button", { name: "Pair", exact: true }).click();

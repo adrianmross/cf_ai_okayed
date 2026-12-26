@@ -31,8 +31,22 @@ only as a signing format. No relay is involved.
 3. The person gives the app their address, such as `https://okayed.example/api/u/<id>`.
 4. The app reads its inbox (below) to check that it worked. `403` means the key isn't paired.
 
-The address must be `https`, except for `localhost` during development. It isn't a secret: without a paired key it
-opens nothing.
+### By code
+
+Copying a key by hand is slow, so a service can let the app hand over its own key instead:
+
+1. The person asks the service for a code. In okayed that's **Pair a phone** in Settings, or
+   `POST <address>/approvers/invite` as the person, which answers `{ "code", "exp" }`.
+2. The service shows `<address>#pair=<code>`, usually as a QR code. The app scans it.
+3. The app sends `POST <address>/approvers/join` with `{ "code": "…", "name": "My iPhone" }`, signed with NIP-98 as in
+   section 3, plus a `["payload", "<sha256 of the body, hex>"]` tag. The key that signs is the key that's paired.
+4. `201` answers `{ "pubkey", "name" }`. `403` means the code was used, replaced or has expired.
+
+A code works once, for ten minutes, and only the newest one works. Whoever reads it first gets paired, so the service
+shows it only to the signed-in person, and lists each paired app where they can remove it.
+
+The address must be `https`, except for `localhost` during development. It isn't a secret on its own: without a paired key
+or a fresh code it opens nothing.
 
 Only requests made after pairing reach the app.
 
