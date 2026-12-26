@@ -242,10 +242,15 @@ A waiting approval card takes its tool call's place, and folds into the row once
 
 ### Approvals in chat, other looks
 
-The web app's `/design` page compares ways an approval can look in a chat, each one live: the card used now, a line, a
-reply, and one that takes the message box's place. It also compares what's left in the chat afterwards. They're
-drafts, in `apps/web/src/views/design.tsx`, and not in the registry. In the drafts a small everyday request is allowed
-with a tap, or a press that slides the way it points, as the passkey is the second step. High risk and money are still swiped.
+A request in the web app's chat can be the card, a line, a reply, or take the message box's place. Settings has one
+choice for everyday requests (a line at first) and one for high risk and payments (the card at first). The choice is
+kept on the device. A request that okayed cut something from, or that's for more than one use, is always the card.
+
+In the smaller looks an everyday request is allowed with a tap, or a press that slides the way it points, as the
+passkey is the second step. High risk and money are still swiped.
+
+They're in `apps/web/src/components/approval-looks.tsx`, and not in the registry. `/design` shows each one live, and
+compares what's left in the chat afterwards.
 
 ### Site header — `SiteHeader`, `Brand`
 

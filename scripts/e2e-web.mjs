@@ -136,7 +136,7 @@ try {
   await page.goto(`${WEB}/design`);
   const line = page.getByRole("log", { name: "Line, a chat to try" });
   await line.getByRole("button", { name: "Allow", exact: true }).click();
-  await line.getByRole("button", { name: /^Merge PR #182.*with a passkey/ }).click({ timeout: 10000 });
+  await line.getByRole("button", { name: /^Deploy example.com to staging.*with a passkey/ }).click({ timeout: 10000 });
   check(await line.getByText("used once").isVisible(), "the design page shows each look of an approval in a chat, to try");
   await page.getByRole("radio", { name: "High risk" }).click();
   await line.getByRole("button", { name: "Deny", exact: true }).scrollIntoViewIfNeeded();
@@ -175,6 +175,33 @@ try {
   await page.getByRole("button", { name: "Undo" }).first().click();
   await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length === n, all, { timeout: 10000 });
   check(true, "and Undo brings back the rules as they were");
+
+  // Everything asks now, so the chat shows an everyday request in each of the looks Settings offers.
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await page.waitForSelector("text=/Everything asks you\\./", { timeout: 10000 });
+  const question = "Comment on PR #182 in adrianmross/okayed?";
+  for (const look of ["Line", "Reply", "Message box"]) {
+    await page.goto(`${WEB}/settings`);
+    const choice = page.getByRole("radiogroup", { name: "Everyday" }).or(page.getByRole("group", { name: "Everyday" })).getByRole("radio", { name: look, exact: true });
+    await choice.waitFor({ timeout: 10000 });
+    if (look === "Line") check(await choice.getAttribute("aria-checked") === "true", "everyday requests start as a line");
+    await choice.click();
+    await page.goto(`${WEB}/chat`);
+    const replies = page.getByText(/^Commented on/);
+    await page.getByText("buzz.dev").first().waitFor({ timeout: 20000 });
+    const before = await replies.count();
+    await say("Comment on PR #182: ship it");
+    const asked = page.getByRole("group", { name: question });
+    await asked.waitFor({ timeout: 20000 });
+    if (process.env.E2E_LOOKS) await page.waitForTimeout(700).then(() => page.screenshot({ path: `${process.env.E2E_LOOKS}/${look[0]}.png` }));
+    const once = await asked.count() === 1 && await page.getByText("needs you").count() === 0;
+    const typing = await page.locator("textarea").isVisible();
+    await asked.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.waitForFunction((n) => [...document.querySelectorAll("p")].filter((p) => p.textContent.startsWith("Commented on")).length > n, before, { timeout: 20000 });
+    check(once && typing === (look !== "Message box") && await page.locator("textarea").isVisible(), `Settings can show an everyday request as: ${look}`);
+    if (process.env.E2E_LOOKS) await page.waitForTimeout(700).then(() => page.screenshot({ path: `${process.env.E2E_LOOKS}/${look[0]}2.png` }));
+  }
 } catch (e) {
   check(false, `the flow ran to the end (${e.stack.replace(/\n\s*/g, " | ").slice(0, 700)})`);
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });

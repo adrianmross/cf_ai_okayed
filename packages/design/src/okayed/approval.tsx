@@ -170,7 +170,7 @@ export function amountOf(res: string[]): string | null {
 }
 
 /** What a high-risk action means, said plainly. */
-function warningOf(act: string, res: string[]): string {
+export function warningOf(act: string, res: string[]): string {
   const site = res.map(parseRes).find((r) => r?.kind === "site");
   if (act === "site.deploy" && site?.kind === "site") return `This goes live to everyone who visits ${site.host}.`;
   return "Be sure. This may be hard to undo.";
