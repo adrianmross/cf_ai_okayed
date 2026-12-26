@@ -16,6 +16,7 @@ import {
   oidcBearer,
   personOf,
   staticCredential,
+  withDecisions,
   type Connector,
   type PersonIssuer,
 } from "@okayed/core";
@@ -75,7 +76,7 @@ export function okayedServer(o: NodeOptions): Server {
         store: new SqliteStore(db, userId),
         clock,
         signer: KeySigner.forUser(o.secret, userId),
-        drafter: o.model ? new FallbackDrafter(new OpenAICompatibleDrafter(o.model), heuristic) : heuristic,
+        drafter: withDecisions(o.model ? new FallbackDrafter(new OpenAICompatibleDrafter(o.model), heuristic) : heuristic, env),
         lifecycle,
         random: cryptoRandom,
       });
