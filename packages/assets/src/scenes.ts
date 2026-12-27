@@ -1,10 +1,10 @@
-import { advance, DARK_TONES, LIGHT_TONES, LOOKS, mix, poseOf, type FigureTone, type Mood, type Pose, type Tones } from "@okayed/design/figure";
+import { advance, DARK_TONES, LIGHT_TONES, LOOKS, mix, PETALS, poseOf, SWAY, type FigureTone, type Mood, type Pose, type Tones } from "@okayed/design/figure";
 
 /** Between the two themes' colours, to read on light and on dark, for a file that can't follow the theme. */
 export const BOTH_TONES = Object.fromEntries((Object.keys(LIGHT_TONES) as FigureTone[]).map((k) => [k, LIGHT_TONES[k].map((v, i) => mix(v, DARK_TONES[k][i]!, 0.35))])) as Tones;
 
 /** Moods that go round for as long as they're needed. */
-export const LOOPS = ["loading", "low", "medium", "high", "critical"] as const satisfies Mood[];
+export const LOOPS = ["loading", "thinking", "checking", "waiting", "signing", "working", "low", "medium", "high", "critical"] as const satisfies Mood[];
 export type Loop = (typeof LOOPS)[number];
 
 /** An answer arriving: what it was asking as, and what it became. */
@@ -23,8 +23,39 @@ export const repeat = (mood: Loop) => (LOOKS[mood].thorn > 0 ? 60 : 30);
 /** How long a loop takes to go round, at the mood's own speed. */
 export const period = (mood: Loop) => (repeat(mood) * Math.PI) / 180 / (LOOKS[mood].spin * 0.5);
 
-/** One in-and-out while it loads, in seconds. */
-export const BREATH = (Math.PI * 2) / 2.6;
+/** What else a loop does while it turns, and how long one round of it takes, in seconds. */
+export function movement(mood: Loop): { kind: "breath" | "wave" | "comb" | "flow"; seconds: number } | undefined {
+  const { breath, pace, wave, comb, flow } = LOOKS[mood];
+  if (breath && pace) return { kind: "breath", seconds: (Math.PI * 2) / pace };
+  const kind = wave ? "wave" : comb ? "comb" : flow ? "flow" : undefined;
+  return kind && { kind, seconds: (Math.PI * 2) / SWAY };
+}
+
+export interface Shift { scale: number; turn: number; alpha: number }
+
+/**
+ * One line of the first weave during its loop's movement, `u` from 0 to 1, against how it's drawn at rest: how much
+ * larger, how far turned (degrees) and how clear. A wave changes a line's shape instead, so it has its own poses.
+ */
+export function shiftOf(mood: Loop, share: number, u: number): Shift {
+  const look = LOOKS[mood];
+  const kind = movement(mood)?.kind;
+  const beat = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+  if (kind === "breath") return { scale: 1 - look.breath! * (1 - share) * beat, turn: 0, alpha: 1 };
+  // A petal's phase is the same as turning it, so combing the lines together is turning each back by its own.
+  if (kind === "comb") return { scale: 1, turn: (share * 180 * (1 - beat) ** 2) / PETALS, alpha: 1 };
+  if (kind === "flow") {
+    const on = (share + u) % 1;
+    return { scale: mix(0.4, 1.06, on) / mix(0.62, 1, share), turn: 0, alpha: Math.sin(Math.PI * on) ** 0.7 };
+  }
+  return { scale: 1, turn: 0, alpha: 1 };
+}
+
+/** The pose a loop's lines are drawn in, `u` of the way through its movement if that changes their shape. */
+export function loopPose(mood: Loop, u = 0, tones?: Tones): Pose {
+  const wave = movement(mood)?.kind === "wave";
+  return { ...poseOf(mood, tones), depth: 0, comb: 0, flow: 0, wave: wave ? LOOKS[mood].wave! : 0, sway: wave ? u * Math.PI * 2 : 0 };
+}
 
 export const HOLD = 0.35;
 /** From asking to a finished mark, with a moment of asking first. */

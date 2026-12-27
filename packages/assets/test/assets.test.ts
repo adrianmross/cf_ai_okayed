@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assets } from "../src/build.ts";
-import { sealLines, sealPath, sealShape } from "../src/seal.ts";
+import { sealArt, somePermissions } from "../src/seal.ts";
 import { ahap, CUE_NAMES, render, waveform } from "../src/sound.ts";
 
 const all = assets();
@@ -38,21 +38,34 @@ describe("the Lottie files", () => {
   });
 });
 
-describe("a permission's seal", () => {
-  it("is the same for the same id, and its own for each", () => {
-    expect(sealPath("grant_1")).toBe(sealPath("grant_1"));
-    const many = Array.from({ length: 5000 }, (_, i) => JSON.stringify(sealShape(`grant_${i}`)));
-    expect(new Set(many).size).toBe(many.length);
-  });
-
-  it("stays inside its circle and closes, for any id", () => {
-    for (const id of ["", "a", "🦊", "x".repeat(500), ...Array.from({ length: 60 }, (_, i) => `grant_${i}`)]) {
-      expect(sealShape(id).ripple % sealShape(id).petals).toBe(0);
-      for (const line of sealLines(id, 50)) {
-        for (const [x, y] of line) expect(Math.hypot(x, y)).toBeLessThanOrEqual(50.001);
-        expect(Math.hypot(line[0]![0] - line.at(-1)![0], line[0]![1] - line.at(-1)![1])).toBeLessThan(1e-6);
-      }
+describe("the loops", () => {
+  it("all end where they began", () => {
+    for (const [path, content] of all) {
+      if (!path.startsWith("lottie/") || path.includes("-to-")) continue;
+      const ends = [...(content as string).matchAll(/"k":(\[\{"t":.*?\}\])/g)].length;
+      expect(ends, path).toBeGreaterThan(0);
+      const walk = (v: unknown): void => {
+        if (Array.isArray(v)) return v.forEach(walk);
+        if (!v || typeof v !== "object") return;
+        const o = v as { a?: number; k?: { s: unknown }[]; nm?: string };
+        if (o.a === 1 && Array.isArray(o.k)) {
+          const [from, to] = [JSON.stringify(o.k[0]!.s), JSON.stringify(o.k.at(-1)!.s)];
+          // The whole weave turns on to where a petal takes the last one's place.
+          if (from !== to) expect(Math.abs((o.k.at(-1)!.s as number[])[0]!) % 30, path).toBe(0);
+        }
+        Object.values(v).forEach(walk);
+      };
+      walk(JSON.parse(content as string));
     }
+  });
+});
+
+describe("a permission's seal", () => {
+  it("is its own for each permission, and says what's left of it", () => {
+    const some = somePermissions(60);
+    expect(new Set(some.map((s) => sealArt(s))).size).toBe(some.length);
+    const five = { act: "github.pr.comment", res: ["pr:1"], uses: 5 };
+    expect(new Set([sealArt(five), sealArt({ ...five, used: 1 }), sealArt({ ...five, uses: null }), sealArt({ ...five, status: "used" }), sealArt({ ...five, status: "revoked" })]).size).toBe(5);
   });
 });
 
@@ -65,12 +78,22 @@ describe("sound and touch", () => {
     expect(Math.abs(s.at(-1)!)).toBeLessThan(0.001);
   });
 
+  it("always is a small swell, then a larger one, and then it's left ringing", () => {
+    const s = render("always", 8000);
+    const loud = (from: number, to: number) => Math.sqrt(s.slice(from * 8000, to * 8000).reduce((n, v) => n + v * v, 0) / ((to - from) * 8000));
+    const [small, dip, large, end, late] = [loud(0.3, 0.45), loud(0.58, 0.68), loud(1.05, 1.2), loud(1.5, 1.7), loud(2.4, 2.6)];
+    expect(small).toBeGreaterThan(dip * 1.1);
+    expect(large).toBeGreaterThan(small * 1.7);
+    expect(end).toBeGreaterThan(late);
+    expect(late).toBeGreaterThan(0.01);
+  });
+
   it.each(CUE_NAMES)("%s is a pattern phones accept", (cue) => {
     const { timings, amplitudes } = waveform(cue);
     expect(timings.length).toBe(amplitudes.length);
     expect(timings.slice(1).every((t) => Number.isInteger(t) && t > 0)).toBe(true);
     expect(amplitudes.every((a) => a >= 0 && a <= 255)).toBe(true);
-    const times = JSON.parse(ahap(cue)).Pattern.map((p: { Event: { Time: number } }) => p.Event.Time);
+    const times = JSON.parse(ahap(cue)).Pattern.filter((p: { Event?: object }) => p.Event).map((p: { Event: { Time: number } }) => p.Event.Time);
     expect(times).toEqual([...times].sort((a, b) => a - b));
   });
 });

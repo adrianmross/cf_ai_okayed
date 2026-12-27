@@ -15,6 +15,8 @@ export * from "./rosette";
 export * from "./figure";
 export * from "./figure-model";
 export * from "./mark";
+export * from "./seal";
+export * from "./seal-model";
 export * from "./posture-model";
 export * from "./posture";
 export * from "./rule";

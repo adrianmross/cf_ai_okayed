@@ -11,6 +11,8 @@
     "./ai/*": "./src/ai/*.tsx",
     "./okayed": "./src/okayed/index.ts",
     "./figure": "./src/okayed/figure-model.ts",
+    "./seal": "./src/okayed/seal-model.ts",
+    "./actions": "./src/okayed/actions.ts",
     "./site": "./src/site.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts"
