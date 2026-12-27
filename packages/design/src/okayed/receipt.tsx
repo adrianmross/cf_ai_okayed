@@ -1,14 +1,19 @@
 import { CheckIcon, FileJson2Icon, Undo2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { cn } from "../lib/utils";
-import { ActionTile, AgentAvatar, KeyChip, Seal, agentName } from "./primitives";
+import type { Risk } from "@okayed/engine";
+import { AgentAvatar, KeyChip, agentName } from "./primitives";
+import { PermissionSeal, Sealing } from "./seal";
 
 export type ReceiptStatus = "active" | "used" | "expired" | "revoked";
 
 export interface ReceiptCardProps {
   act: string;
+  /** Its exact targets and risk, as in the grant: with the action, they make its seal. */
+  res: readonly string[];
+  risk?: Risk;
   /** "Merged PR #182 in adrianmross/okayed" */
   title: ReactNode;
   agent: string;
@@ -20,7 +25,7 @@ export interface ReceiptCardProps {
   uses: number;
   status: ReceiptStatus;
   simulated?: boolean;
-  /** Press the okayed seal on it: the person approved this one themselves. */
+  /** The person approved this one themselves. Just now, their check is seen becoming its seal. */
   sealed?: boolean;
   compact?: boolean;
   onShowEvent?: () => void;
@@ -41,11 +46,13 @@ function when(t: number): string {
 
 /** A receipt for one permission: what it allowed, who, how it was okayed, and whether it's still active. */
 export function ReceiptCard(p: ReceiptCardProps) {
+  const [fresh] = useState(() => !!p.sealed && Math.abs(Date.now() / 1000 - p.at) < 15);
+  const seal = { act: p.act, res: p.res, risk: p.risk, used: p.used, uses: p.uses, status: p.status, className: p.compact ? "size-12" : "size-14" };
   return (
     <div className={cn("relative w-full overflow-hidden rounded-2xl border bg-card", p.compact ? "max-w-md" : "", p.className)}>
       <div className="border-b border-dashed px-4 py-3">
         <div className="flex items-start gap-3">
-          <ActionTile act={p.act} size={p.compact ? "sm" : "md"} />
+          {fresh ? <Sealing mood="allowed" from={p.risk ?? "low"} {...seal} /> : <PermissionSeal {...seal} />}
           <div className="min-w-0 flex-1">
             <div className="font-semibold leading-snug">{p.title}</div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-muted-foreground text-sm">
@@ -57,14 +64,11 @@ export function ReceiptCard(p: ReceiptCardProps) {
               <span className="tabular">{when(p.at)}</span>
             </div>
           </div>
-          <span className="flex flex-col items-end gap-2">
-            <Badge variant="secondary" className={cn("rounded-full", STATUS[p.status].cls)}>{STATUS[p.status].label}</Badge>
-            {p.sealed && <Seal className="size-10 [&_svg]:size-8" label="Okayed by you" />}
-          </span>
+          <Badge variant="secondary" className={cn("rounded-full", STATUS[p.status].cls)}>{STATUS[p.status].label}</Badge>
         </div>
       </div>
-      <div className="flex items-center gap-3 px-4 py-2.5 text-xs">
-        <span className="inline-flex items-center gap-1 text-muted-foreground"><CheckIcon className="size-3.5 text-allow" />{p.used} of {p.uses} {p.uses === 1 ? "use" : "uses"}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-xs">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground"><CheckIcon className="size-3.5 text-allow" />{p.used} of {p.uses} {p.uses === 1 ? "use" : "uses"}</span>
         <KeyChip value={p.grantId} className="bg-transparent px-0 text-muted-foreground" />
         {p.simulated && <span className="text-muted-foreground">· simulated</span>}
         <span className="ml-auto flex gap-1">

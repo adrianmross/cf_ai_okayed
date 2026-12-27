@@ -117,7 +117,7 @@ export function ChatView() {
             </BoxSlot>
             {thinking && (
               <Message from="assistant">
-                <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
+                <span className="flex items-center gap-2.5"><Figure mood="thinking" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
               </Message>
             )}
           </ConversationContent>
@@ -540,6 +540,8 @@ function ChatReceipt({ grantId, req, title, act }: { grantId: string; req?: Requ
     <ReceiptCard
       compact
       act={act}
+      res={g.grant.res}
+      risk={g.grant.risk}
       title={title.replace(/\.$/, "")}
       agent={g.grant.aud}
       how={via}

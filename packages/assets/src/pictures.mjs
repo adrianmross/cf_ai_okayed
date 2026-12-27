@@ -7,7 +7,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { CHECK, lines, solid } from "./print.ts";
-import { ribbonPath, sealPath } from "./seal.ts";
+import { sealArt, somePermissions } from "./seal.ts";
+import { polyline } from "./path.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -84,21 +85,28 @@ async function emoji(browser) {
 const weave = (mood, r, colour, { x, y, width = 1, opacity = 1, count = 14 }) =>
   `<svg style="left:${x - r * 1.3}px;top:${y - r * 1.3}px" width="${r * 2.6}" height="${r * 2.6}" viewBox="${-r * 1.3} ${-r * 1.3} ${r * 2.6} ${r * 2.6}"><path d="${lines(mood, r, count)}" fill="none" stroke="${colour}" stroke-width="${width}" opacity="${opacity}"/></svg>`;
 
-/** A wall of seals, each from its own number, as a page of permissions would be. */
-function wall(w, h, size, colours, width, skip = () => false) {
+/** A wall of seals, as a month of permissions would be. */
+function wall(w, h, size, skip = () => false) {
   let out = "";
   const cols = Math.ceil(w / size) + 1;
   const rows = Math.ceil(h / (size * 0.87)) + 1;
+  const some = somePermissions(cols * rows);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const cx = x * size + (y % 2 ? size / 2 : 0);
       const cy = y * size * 0.87;
       if (skip(cx, cy)) continue;
-      const id = `grant-${x}-${y}`;
-      out += `<path transform="translate(${cx} ${cy})" d="${sealPath(id, size * 0.44)}" stroke="${colours[(x * 7 + y * 13) % colours.length]}"/>`;
+      out += `<g transform="translate(${cx} ${cy}) scale(${(size * 0.44) / 100})">${sealArt({ ...some[y * cols + x], lines: 6 })}</g>`;
     }
   }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" stroke-width="${width}">${out}</svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">${out}</svg>`;
+}
+
+/** The figure's two weaves laid out straight, for a rule between two sections. */
+function ribbon(width, height, lines = 12) {
+  const waves = Math.round(width / (height * 1.3));
+  const steps = waves * 24;
+  return [1, -1].flatMap((way) => Array.from({ length: lines }, (_, i) => polyline(Array.from({ length: steps + 1 }, (_, k) => [(k / steps) * width, (height / 2) * (1 + 0.98 * Math.cos((k / steps) * waves * Math.PI * 2 + (way * i * Math.PI) / lines))])))).join("");
 }
 
 const brand = (size, colour) => `<div style="display:flex;align-items:center;gap:${size * 0.3}px;color:${colour};font-weight:650;font-size:${size * 0.72}px;letter-spacing:-.03em"><i style="width:${size}px;height:${size}px;display:block">${LOGO}</i>okayed</div>`;
@@ -106,10 +114,10 @@ const headline = "font-weight:650;letter-spacing:-.04em;line-height:1.02";
 
 const SOCIAL = {
   "link-preview": [1200, 630, `background:${BLUE}`, () => `${weave("medium", 400, "#fff", { x: 1130, y: 250, width: 1.1, opacity: 0.55, count: 18 })}<div style="left:72px;top:64px">${brand(56, "#fff")}</div><h1 style="left:68px;top:316px;color:#fff;font-size:96px;${headline}">Your okay,<br>made exact.</h1><p style="left:72px;top:538px;color:#dfe6ff;font-size:30px;font-weight:500">A new permission system for AI agents</p>`],
-  "x-header": [1500, 500, "background:#f8fafe", () => `${wall(1500, 500, 176, [BLUE, "#7c8fe6", "#355cd4", "#8b5cf0", "#12966c", BLUE], 0.55)}`],
+  "x-header": [1500, 500, "background:#f8fafe", () => `${wall(1500, 500, 176)}`],
   "square-high-risk": [1080, 1080, `background:${RED}`, () => `${weave("critical", 560, "#fff", { x: 540, y: 1105, width: 1.3, opacity: 0.6, count: 20 })}<h1 style="left:76px;top:76px;color:#fff;font-size:132px;${headline}">Your agent<br>asks first.</h1><div style="left:0;right:0;top:932px;display:grid;justify-items:center">${brand(76, "#fff")}</div>`],
-  "square-allowed": [1080, 1080, "background:#0f1530", () => `${wall(1080, 1080, 216, ["#6d8bff", "#8fa6ff", "#4c64d8", "#a78bfa"], 0.8, (x, y) => Math.hypot(x - 540, y - 540) < 235)}<svg style="left:340px;top:340px" width="400" height="400" viewBox="-22 -22 44 44"><path d="${CHECK}" fill="none" stroke="#45bf82" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`],
-  "divider": [1600, 120, "background:transparent", () => `<svg width="1600" height="120" viewBox="0 0 1600 120"><path d="${ribbonPath("okayed", 1600, 96)}" transform="translate(0 12)" fill="none" stroke="${BLUE}" stroke-width=".7"/></svg>`],
+  "square-allowed": [1080, 1080, "background:#0f1530", () => `${wall(1080, 1080, 216, (x, y) => Math.hypot(x - 540, y - 540) < 250)}<svg style="left:390px;top:390px" width="300" height="300" viewBox="-22 -22 44 44"><path d="${CHECK}" fill="none" stroke="#45bf82" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`],
+  "divider": [1600, 120, "background:transparent", () => `<svg width="1600" height="120" viewBox="0 0 1600 120"><path d="${ribbon(1600, 96)}" transform="translate(0 12)" fill="none" stroke="${BLUE}" stroke-width=".7"/></svg>`],
 };
 
 const WALLPAPERS = Object.fromEntries([["calm", BLUE, "#ffffff", "medium"], ["high-risk", RED, "#fff", "critical"], ["night", "#0b1024", "#7f9bff", "medium"], ["paper", "#f8fafe", BLUE, "low"]].flatMap(([name, ground, ink, mood]) => [

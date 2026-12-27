@@ -1,6 +1,6 @@
-import { LOOKS, poseOf, type Point, type Rgb, type Tones } from "@okayed/design/figure";
+import { LOOKS, type Point, type Rgb, type Tones } from "@okayed/design/figure";
 import { handles, strokesOf } from "./path.ts";
-import { ANSWER_SECONDS, BREATH, answerPoses, period, repeat, BOTH_TONES, type Answer, type Loop } from "./scenes.ts";
+import { ANSWER_SECONDS, answerPoses, BOTH_TONES, loopPose, movement, period, repeat, shiftOf, type Answer, type Loop } from "./scenes.ts";
 
 // Lottie plays the same file in iOS, Android, React Native, Flutter and the web. Its JSON has short names: `ks` holds
 // values, `a: 1` says they move, and each entry of `k` is a time `t` and a value `s`.
@@ -47,25 +47,31 @@ function file(name: string, frames: number, layers: Json[][]): string {
 /** A mood that goes round without a seam. */
 export function loopLottie(mood: Loop, tones: Tones = BOTH_TONES, lines = 12): string {
   const look = LOOKS[mood];
-  const breathes = mood === "loading";
-  // Loading has two things to bring round together: two breaths take as long as five of its turns, near enough.
-  const seconds = breathes ? BREATH * 2 : period(mood);
-  const turns = breathes ? Math.round(seconds / period(mood)) : 1;
+  const move = movement(mood);
+  // Two things to bring round together: it plays the movement as often as it takes to fit at least one turn.
+  const rounds = move ? Math.max(1, Math.round((period(mood) * Math.max(1, Math.round(5.2 / period(mood)))) / move.seconds)) : 1;
+  const seconds = move ? move.seconds * rounds : period(mood);
+  const turns = Math.max(1, Math.round(seconds / period(mood)));
   const frames = Math.round(seconds * FPS);
-  const all = strokesOf(poseOf(mood), { ...SPOT, lines, points: look.thorn ? 216 : 96 });
-  const beats = Array.from({ length: 17 }, (_, k) => (k / 16) * frames);
+  const points = look.thorn ? 216 : 96;
+  const all = strokesOf(loopPose(mood), { ...SPOT, lines, points });
+  const count = (move?.kind === "wave" ? 8 : 12) * rounds;
+  const beats = Array.from({ length: count + 1 }, (_, k) => k / count);
+  const times = beats.map((b) => b * frames);
+  const waves = move?.kind === "wave" ? beats.map((b) => strokesOf(loopPose(mood, (b * rounds) % 1), { ...SPOT, lines, points: 72 })) : [];
   const weave = (from: number, way: number): Json[] => [
     {
       ty: "gr", nm: "weave", it: [
-        ...all.slice(from, from + lines).map((s, i): Json => ({
-          ty: "gr", nm: "line", it: [
-            { ty: "sh", ks: { a: 0, k: smoothShape(s.runs[0]!) } },
-            place(undefined, breathes ? moving(beats, beats.map((_, k) => {
-              const size = round(100 * (1 - 0.16 * (1 - i / lines) * (0.5 - 0.5 * Math.cos((k / 16) * Math.PI * 4))));
-              return [size, size];
-            })) : undefined),
-          ],
-        })),
+        ...all.slice(from, from + lines).map((s, i): Json => {
+          const shifts = beats.map((b) => shiftOf(mood, i / lines, (b * rounds) % 1));
+          const line = place(moving(times, shifts.map((v) => [round(way * v.turn)])), moving(times, shifts.map((v) => [round(v.scale * 100), round(v.scale * 100)])));
+          return {
+            ty: "gr", nm: "line", it: [
+              { ty: "sh", ks: waves.length ? shapes(times, waves.map((w) => plainShape(w[from + i]!.runs[0]!, true))) : { a: 0, k: smoothShape(s.runs[0]!) } },
+              { ...line, o: moving(times, shifts.map((v) => [round(v.alpha * 100)])) },
+            ],
+          };
+        }),
         stroke(still(colour(tones[look.tone])), still(0.9), still(look.alpha * 100)),
         place(moving([0, frames], [[0], [way * turns * repeat(mood)]])),
       ],
@@ -73,6 +79,9 @@ export function loopLottie(mood: Loop, tones: Tones = BOTH_TONES, lines = 12): s
   ];
   return file(`okayed ${mood}`, frames, [weave(0, 1), weave(lines, -1)]);
 }
+
+/** A shape that changes in straight steps. */
+const shapes = (times: number[], all: Json[]): Json => ({ a: 1, k: all.map((s, i) => ({ t: round(times[i]!), s: [s], ...(i < all.length - 1 ? { i: { x: 1, y: 1 }, o: { x: 0, y: 0 } } : {}) })) });
 
 /** An answer arriving. It plays once and ends on the finished mark. */
 export function answerLottie(answer: Answer, tones: Tones = BOTH_TONES, lines = 9): string {

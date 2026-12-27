@@ -39,12 +39,20 @@ Shortcut: pick a coloured action, tap the words that matter, and read back a sen
 | Mood | What it does |
 |---|---|
 | `loading` | Draws itself, then breathes. `Loading` is this with a label, and `index.html` has a still simpler one for before the code arrives. |
+| `thinking` | A swell goes round it. |
+| `checking` | Its lines comb together and fan out again. |
+| `waiting` | One long, slow breath: it's waiting for you. |
+| `signing` | Small and quick. |
+| `working` | Its lines set off outward, one after another. |
+| `paused` | Grey, smooth and still. |
 | `low` | Blue, small soft petals, barely turning. |
 | `medium` | Blue, deeper petals. |
 | `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles a little. |
 | `allowed` | Its lines run together into a plain green check, faster as they close, and one clean stroke is left. |
 | `always` | The same, into an endless loop. |
 | `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
+
+Going from one answer to another, the finished mark first bursts back into its lines, and they run into the next one.
 
 As a loader it's `Loading` for a page, a small `Figure` beside "Thinking…" in the chat, and `Spinner`, a tiny drawing
 of it, inside buttons and on a swipe's knob.
@@ -60,6 +68,22 @@ words.
 hands its lines to a pen. The canvas, the files in [`packages/assets`](../packages/assets) (SVG, Lottie, emoji, sound,
 print) and [`packages/terminal`](../packages/terminal) all draw from it. Change it there, then run `pnpm registry` and
 `pnpm assets`.
+
+## A permission's seal — `PermissionSeal`, `Sealing`
+
+Every permission has a seal, and every part of it says something:
+
+| Part | Says |
+|---|---|
+| Colour and icon | The kind of action, as on its tile. |
+| Petals or thorns | Everyday or high risk. |
+| How many, and the engraving | Which exact action on which exact target. The same thing always has the same seal. |
+| The ring | Uses left, cut into pieces up to twelve. A rule's is a chain, because it doesn't run out. |
+| Filled, or only lines | Still good, or done with. Taken back, it has an X. |
+
+It stands in for the action's tile, never beside it. It helps someone recognize a permission and proves nothing; the signature
+does that. `Sealing` is the whole way there in one place: the question turns with the seal's own number of petals, its lines
+become the check, and the seal opens from the check. `seal-model.ts` has the shapes and draws nothing.
 
 ## Colour
 
@@ -208,12 +232,12 @@ their own too, and `actions` replaces the decision area entirely.
 
 A ticket with a dashed tear line:
 
-- the tile, what happened, and the agent
+- its seal, what happened, and the agent
 - how it was okayed: with a passkey, or by your rules
 - the time, uses spent, the grant id, and an Active, Used, Expired or Taken back badge, with **Take back** while
   it's active
 
-It carries the seal when you approved it yourself.
+If you approved it yourself a moment ago, your check is seen becoming the seal.
 
 Under a line that already names the action and how it was okayed, use `ReceiptMore` instead. It shows only what the line
 doesn't: the rule that allowed it, the time, the uses spent and the id. Opening something never repeats what's on screen.
@@ -320,6 +344,7 @@ Each deployment also serves the same items at `/r/`, for an app that installs fr
 | `okayed-primitives` | Action tiles, avatars, tokens, the seal, verdict pills, steps. |
 | `swipe-decide` | Swipe to decide, and its gesture model. |
 | `figure` | The living rosette, its loader and the okayed mark. |
+| `permission-seal` | A permission's own seal, and the figure becoming it. |
 | `money-card`, `done-mark` | The payment card, and a small decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |

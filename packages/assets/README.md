@@ -8,14 +8,16 @@ The star pattern from the web app, as files you can use anywhere. They're all dr
 | Folder | For |
 |---|---|
 | `files/svg` | READMEs, docs and web pages. They move inside an `<img>`. Loops follow light and dark. |
+| `files/svg/seal` | A permission's seal, one for each thing it can say. |
 | `files/lottie` | iOS, Android, React Native and Flutter. Loops have no seam, and answers play once. |
 | `files/emoji` | Slack and Discord, 128 px and under 128 KB. |
 | `files/social` | Link preview, X header, square posts and a divider. |
-| `files/sound`, `files/touch` | A WAV, an iOS haptic pattern (AHAP) and an Android waveform for each moment. |
+| `files/sound`, `files/touch` | A WAV, an iOS haptic pattern (AHAP) and an Android waveform for each moment. `always` swells twice and rings; `always-long` is the other version of it. |
+| `files/terminal` | Every state as braille frames, in the shape `cli-spinners` and `ora` read. |
 | `files/print` | Stickers with a `CutContour` layer, and single-line art for a two-pen plotter. |
 
-`src/seal.ts` draws a pattern from a permission's id. The same id always gives the same one. It helps someone recognize a
-permission and proves nothing about it; check the signature for that.
+`src/seal.ts` draws a permission's seal as SVG, the same one [receipts show](../../docs/design-system.md). It helps someone
+recognize a permission and proves nothing about it; check the signature for that.
 
 For a terminal, see [`packages/terminal`](../terminal).
 

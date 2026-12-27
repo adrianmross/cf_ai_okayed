@@ -1,6 +1,6 @@
-import { DARK_TONES, LIGHT_TONES, LOOKS, poseOf, type Mood, type Rgb } from "@okayed/design/figure";
+import { DARK_TONES, LIGHT_TONES, LOOKS, mix, poseOf, type Mood, type Rgb } from "@okayed/design/figure";
 import { curve, polyline, strokesOf } from "./path.ts";
-import { ANSWER_SECONDS, BOTH_TONES, BREATH, answerPoses, period, repeat, type Answer, type Loop } from "./scenes.ts";
+import { ANSWER_SECONDS, BOTH_TONES, answerPoses, loopPose, movement, period, repeat, shiftOf, type Answer, type Loop } from "./scenes.ts";
 
 /** Every file is drawn in a square this size, with room for the thorns. */
 export const BOX = 240;
@@ -14,25 +14,43 @@ const num = (v: number, places = 3) => String(Number(v.toFixed(places)));
 const open = (title: string, style: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-BOX / 2} ${-BOX / 2} ${BOX} ${BOX}" width="${BOX}" height="${BOX}" role="img" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>${title}</title><style>${style}</style>`;
 
-const TITLES: Record<Mood, string> = { loading: "Loading", low: "Asking, low risk", medium: "Asking, medium risk", high: "Asking, high risk", critical: "Asking, critical risk", allowed: "Allowed", always: "Always allowed", denied: "Not allowed", expired: "Expired" };
+const TITLES: Record<Mood, string> = { loading: "Loading", thinking: "Thinking", checking: "Checking", waiting: "Waiting for you", signing: "Signing", working: "Working", paused: "Paused", low: "Asking, low risk", medium: "Asking, medium risk", high: "Asking, high risk", critical: "Asking, critical risk", allowed: "Allowed", always: "Always allowed", denied: "Not allowed", expired: "Expired" };
 
 /** A mood that goes round until it's answered. Its colour follows the reader's light or dark theme. */
 export function loopSvg(mood: Loop, lines = 14): string {
   const tone = LOOKS[mood].tone;
   // At turn 0 the second weave is the first one's mirror image, so it's the same paths again.
-  const weave = strokesOf(poseOf(mood), { ...SPOT, lines, points: LOOKS[mood].thorn ? 216 : 96 }).slice(0, lines);
-  const breathes = mood === "loading";
+  const weave = strokesOf(loopPose(mood), { ...SPOT, lines, points: LOOKS[mood].thorn ? 216 : 96 }).slice(0, lines);
+  const move = movement(mood);
   const style = [
     `svg{stroke:${rgb(LIGHT_TONES[tone])};stroke-width:.8;opacity:${LOOKS[mood].alpha}}`,
     `@media(prefers-color-scheme:dark){svg{stroke:${rgb(DARK_TONES[tone])}}}`,
     `.a{animation:t ${num(period(mood))}s linear infinite}.b{animation:t ${num(period(mood))}s linear infinite reverse}`,
     `@keyframes t{to{transform:rotate(${repeat(mood)}deg)}}`,
-    breathes ? `path{animation:b ${num(BREATH / 2)}s ease-in-out infinite alternate}@keyframes b{to{transform:scale(var(--s))}}` : "",
+    move?.kind === "breath" ? `path{animation:b ${num(move.seconds / 2)}s ease-in-out infinite alternate}@keyframes b{to{transform:scale(var(--s))}}` : "",
+    move?.kind === "comb" ? `path{animation:c ${num(move.seconds)}s linear infinite}@keyframes c{${steps(12, (u) => `transform:rotate(calc(var(--s)*${num(shiftOf(mood, 1, u).turn / shiftOf(mood, 1, 0).turn, 2)}))`)}}` : "",
+    // Each line starts further along, by how far out it is.
+    move?.kind === "flow" ? `path{animation:f ${num(move.seconds)}s linear infinite}@keyframes f{${steps(12, (u) => `opacity:${num(shiftOf(mood, 0, Math.min(u, 0.9999)).alpha, 2)}`, `transform:scale(calc(.4*var(--s)))`, `transform:scale(calc(1.06*var(--s)))`)}}` : "",
     "@media(prefers-reduced-motion:reduce){.a,.b,path{animation:none}}",
   ].join("");
-  const paths = weave.map((s, i) => `<path d="${curve(s.runs[0]!)}"${breathes ? ` style="--s:${num(1 - 0.16 * (1 - i / lines))}"` : ""}/>`).join("");
+  const own = (share: number, i: number) => {
+    if (move?.kind === "breath") return ` style="--s:${num(shiftOf(mood, share, 0.5).scale)}"`;
+    if (move?.kind === "comb") return ` style="--s:${num(shiftOf(mood, share, 0).turn)}deg"`;
+    if (move?.kind === "flow") return ` style="--s:${num(1 / mix(0.62, 1, share))};animation-delay:-${num((move.seconds * i) / lines)}s"`;
+    return "";
+  };
+  // Only a wave changes the lines themselves. Straight steps between eight of them are as good as the curve.
+  const waves = move?.kind === "wave" ? Array.from({ length: 9 }, (_, k) => strokesOf(loopPose(mood, k / 8), { ...SPOT, lines, points: 72 }).slice(0, lines)) : [];
+  const paths = weave.map((s, i) => {
+    const d = waves.length ? waves.map((w) => polyline(w[i]!.runs[0]!, true)) : [curve(s.runs[0]!)];
+    return `<path d="${d[0]}"${own(i / lines, i)}${waves.length ? `><animate attributeName="d" dur="${num(move!.seconds, 2)}s" repeatCount="indefinite" values="${d.join(";")}"/></path>` : "/>"}`;
+  }).join("");
   return `${open(TITLES[mood], style)}<g class="a"><g id="w">${paths}</g></g><g class="b"><use href="#w" transform="scale(1 -1)"/></g></svg>\n`;
 }
+
+/** Keyframes at even steps, with something more at the first and the last. */
+const steps = (count: number, at: (u: number) => string, first = "", last = "") =>
+  Array.from({ length: count + 1 }, (_, k) => `${num((k / count) * 100, 1)}%{${at(k / count)}${k === 0 && first ? `;${first}` : k === count && last ? `;${last}` : ""}}`).join("");
 
 /** A mood or an answer, still, in one colour or the theme's. */
 export function stillSvg(mood: Mood, lines = 14, colour?: string): string {

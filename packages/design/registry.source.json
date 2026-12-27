@@ -117,6 +117,25 @@
       ]
     },
     {
+      "name": "permission-seal",
+      "type": "registry:component",
+      "title": "Permission seal",
+      "description": "A permission's own mark: its color and icon say what kind of action, thorns say high risk, the ring is the uses left, and the engraving belongs to that exact action on that exact target. Plus the figure becoming it as it's allowed.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "okayed-tokens",
+        "okayed-engine",
+        "okayed-primitives",
+        "figure"
+      ],
+      "files": [
+        "src/okayed/seal-model.ts",
+        "src/okayed/seal.tsx"
+      ]
+    },
+    {
       "name": "done-mark",
       "type": "registry:component",
       "title": "Done mark",
@@ -217,7 +236,8 @@
       "registryDependencies": [
         "badge",
         "button",
-        "okayed-primitives"
+        "okayed-primitives",
+        "permission-seal"
       ],
       "files": [
         "src/okayed/receipt.tsx"
@@ -324,6 +344,7 @@
         "money-card",
         "approval-actions",
         "approval-card",
+        "permission-seal",
         "receipt-card",
         "rule-tile",
         "rule-editor"

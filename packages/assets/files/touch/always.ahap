@@ -7,8 +7,9 @@
   "Pattern": [
     {
       "Event": {
-        "Time": 0,
-        "EventType": "HapticTransient",
+        "Time": 0.05,
+        "EventType": "HapticContinuous",
+        "EventDuration": 0.55,
         "EventParameters": [
           {
             "ParameterID": "HapticIntensity",
@@ -16,87 +17,96 @@
           },
           {
             "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.3
+            "ParameterValue": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "ParameterCurve": {
+        "ParameterID": "HapticIntensityControl",
+        "Time": 0.05,
+        "ParameterCurveControlPoints": [
+          {
+            "Time": 0,
+            "ParameterValue": 0
+          },
+          {
+            "Time": 0.138,
+            "ParameterValue": 0.71
+          },
+          {
+            "Time": 0.275,
+            "ParameterValue": 1
+          },
+          {
+            "Time": 0.413,
+            "ParameterValue": 0.71
+          },
+          {
+            "Time": 0.55,
+            "ParameterValue": 0
           }
         ]
       }
     },
     {
       "Event": {
-        "Time": 0.09,
+        "Time": 0.65,
+        "EventType": "HapticContinuous",
+        "EventDuration": 0.75,
+        "EventParameters": [
+          {
+            "ParameterID": "HapticIntensity",
+            "ParameterValue": 0.85
+          },
+          {
+            "ParameterID": "HapticSharpness",
+            "ParameterValue": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "ParameterCurve": {
+        "ParameterID": "HapticIntensityControl",
+        "Time": 0.65,
+        "ParameterCurveControlPoints": [
+          {
+            "Time": 0,
+            "ParameterValue": 0
+          },
+          {
+            "Time": 0.188,
+            "ParameterValue": 0.71
+          },
+          {
+            "Time": 0.375,
+            "ParameterValue": 1
+          },
+          {
+            "Time": 0.563,
+            "ParameterValue": 0.71
+          },
+          {
+            "Time": 0.75,
+            "ParameterValue": 0
+          }
+        ]
+      }
+    },
+    {
+      "Event": {
+        "Time": 1.42,
         "EventType": "HapticTransient",
         "EventParameters": [
           {
             "ParameterID": "HapticIntensity",
+            "ParameterValue": 1
+          },
+          {
+            "ParameterID": "HapticSharpness",
             "ParameterValue": 0.6
-          },
-          {
-            "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.5
-          }
-        ]
-      }
-    },
-    {
-      "Event": {
-        "Time": 0.18,
-        "EventType": "HapticTransient",
-        "EventParameters": [
-          {
-            "ParameterID": "HapticIntensity",
-            "ParameterValue": 0.9
-          },
-          {
-            "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.7
-          }
-        ]
-      }
-    },
-    {
-      "Event": {
-        "Time": 0.36,
-        "EventType": "HapticTransient",
-        "EventParameters": [
-          {
-            "ParameterID": "HapticIntensity",
-            "ParameterValue": 0.4
-          },
-          {
-            "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.3
-          }
-        ]
-      }
-    },
-    {
-      "Event": {
-        "Time": 0.44999999999999996,
-        "EventType": "HapticTransient",
-        "EventParameters": [
-          {
-            "ParameterID": "HapticIntensity",
-            "ParameterValue": 0.6
-          },
-          {
-            "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.5
-          }
-        ]
-      }
-    },
-    {
-      "Event": {
-        "Time": 0.54,
-        "EventType": "HapticTransient",
-        "EventParameters": [
-          {
-            "ParameterID": "HapticIntensity",
-            "ParameterValue": 0.9
-          },
-          {
-            "ParameterID": "HapticSharpness",
-            "ParameterValue": 0.7
           }
         ]
       }

@@ -6,7 +6,7 @@ export const RATE = 44100;
 const D = 293.66;
 const FIFTH = 18 / 12;
 
-export type Cue = "ask" | "ask-high" | "allowed" | "always" | "denied" | "tick";
+export type Cue = "ask" | "ask-high" | "allowed" | "always" | "always-long" | "denied" | "tick";
 
 interface Note {
   /** When it starts, its pitch, how long it rings (all seconds and hertz), and how loud. */
@@ -22,6 +22,8 @@ interface Note {
   to?: number;
   /** How much of the wood and metal above the note there is. */
   bright?: number;
+  /** It isn't struck but swells: up and down again over this many seconds. */
+  hump?: number;
 }
 
 const CUES: Record<Cue, { seconds: number; notes: Note[] }> = {
@@ -36,12 +38,29 @@ const CUES: Record<Cue, { seconds: number; notes: Note[] }> = {
   },
   allowed: { seconds: 1.2, notes: [{ at: 0, hz: D, ring: 0.35, gain: 0.4 }, { at: 0.08, hz: D * FIFTH, ring: 0.45, gain: 0.42 }, { at: 0.16, hz: D * 2, ring: 0.8, gain: 0.5 }] },
   always: {
-    seconds: 1.6,
-    notes: [0, 1].flatMap((lap) => [
-      { at: lap * 0.36, hz: D, ring: 0.3, gain: 0.34 },
-      { at: lap * 0.36 + 0.09, hz: D * FIFTH, ring: 0.35, gain: 0.36 },
-      { at: lap * 0.36 + 0.18, hz: D * 2, ring: lap ? 0.8 : 0.35, gain: 0.42 },
-    ]),
+    seconds: 3.2,
+    notes: [
+      // A small swell, a large one over its end, and the whole chord left ringing.
+      { at: 0, hz: D, ring: 0, hump: 0.75, gain: 0.2 },
+      { at: 0.05, hz: D * FIFTH, ring: 0, hump: 0.65, gain: 0.08 },
+      { at: 0.5, hz: D, ring: 0, hump: 1.25, gain: 0.34 },
+      { at: 0.55, hz: D * FIFTH, ring: 0, hump: 1.2, gain: 0.3 },
+      { at: 0.65, hz: D * 2, ring: 0, hump: 1.1, gain: 0.26 },
+      { at: 1.42, hz: D, ring: 1.7, gain: 0.2, attack: 0.03, bright: 0.6 },
+      { at: 1.42, hz: D * FIFTH, ring: 1.7, gain: 0.2, attack: 0.03, bright: 0.6 },
+      { at: 1.42, hz: D * 2, ring: 1.9, gain: 0.26, attack: 0.02, bright: 0.8 },
+      { at: 1.5, hz: D * 2 * FIFTH, ring: 1.6, gain: 0.1, attack: 0.03, bright: 0.4 },
+    ],
+  },
+  // The other way to say it: "allowed", stretched out and left ringing.
+  "always-long": {
+    seconds: 3.2,
+    notes: [
+      { at: 0, hz: D, ring: 1.6, gain: 0.36, attack: 0.02 },
+      { at: 0.28, hz: D * FIFTH, ring: 1.8, gain: 0.36, attack: 0.02 },
+      { at: 0.62, hz: D * 2, ring: 2.4, gain: 0.44, attack: 0.02 },
+      { at: 0.62, hz: D * 2 * FIFTH, ring: 2, gain: 0.1, attack: 0.05, bright: 0.4 },
+    ],
   },
   denied: { seconds: 0.8, notes: [{ at: 0, hz: D, ring: 0.16, gain: 0.5, bright: 0.4 }, { at: 0.12, hz: D / FIFTH, ring: 0.28, gain: 0.55, to: D / FIFTH / 1.06, bright: 0.4 }] },
   tick: { seconds: 0.08, notes: [{ at: 0, hz: D * 4, ring: 0.014, gain: 0.35, attack: 0.001 }] },
@@ -63,7 +82,9 @@ export function render(cue: Cue, rate = RATE): Float32Array {
         const hz = note.to ? note.to + (note.hz - note.to) * Math.exp(-t * 14) : note.hz;
         turn += (hz * times * Math.PI * 2) / rate;
         const shake = note.shake ? 0.62 + 0.38 * Math.cos(t * note.shake * Math.PI * 2) : 1;
-        out[i]! += Math.sin(turn) * note.gain * loud * shake * Math.min(1, t / attack) * Math.exp(-t / (note.ring * fade * 0.42));
+        if (note.hump && t >= note.hump) break;
+        const shape = note.hump ? Math.sin((Math.PI * t) / note.hump) ** 2 : Math.min(1, t / attack) * Math.exp(-t / (note.ring * fade * 0.42));
+        out[i]! += Math.sin(turn) * note.gain * loud * shake * shape;
       }
     }
   }
@@ -96,27 +117,37 @@ export function wav(samples: Float32Array, rate = RATE): Uint8Array {
 }
 
 /** Each cue's notes as touches: when, how strong and how sharp (0 to 1), and for how long if it's more than a tap. */
-export interface Touch { at: number; strength: number; sharp: number; lasts?: number }
+export interface Touch { at: number; strength: number; sharp: number; lasts?: number; /** It swells to that strength and back. */ swells?: boolean }
 
 export const TOUCHES: Record<Cue, Touch[]> = {
   ask: [{ at: 0, strength: 0.5, sharp: 0.4 }, { at: 0.13, strength: 0.7, sharp: 0.5 }],
   "ask-high": [{ at: 0, strength: 1, sharp: 0.9 }, { at: 0.05, strength: 0.6, sharp: 0.2, lasts: 0.35 }, { at: 0.5, strength: 1, sharp: 0.9 }],
   allowed: [{ at: 0, strength: 0.4, sharp: 0.3 }, { at: 0.08, strength: 0.6, sharp: 0.5 }, { at: 0.16, strength: 1, sharp: 0.7 }],
-  always: [0, 0.36].flatMap((t) => [{ at: t, strength: 0.4, sharp: 0.3 }, { at: t + 0.09, strength: 0.6, sharp: 0.5 }, { at: t + 0.18, strength: 0.9, sharp: 0.7 }]),
+  always: [{ at: 0.05, strength: 0.4, sharp: 0.1, lasts: 0.55, swells: true }, { at: 0.65, strength: 0.85, sharp: 0.2, lasts: 0.75, swells: true }, { at: 1.42, strength: 1, sharp: 0.6 }],
+  "always-long": [{ at: 0, strength: 0.4, sharp: 0.3 }, { at: 0.28, strength: 0.6, sharp: 0.5 }, { at: 0.62, strength: 1, sharp: 0.6 }],
   denied: [{ at: 0, strength: 0.7, sharp: 0.1 }, { at: 0.12, strength: 0.9, sharp: 0.05 }],
   tick: [{ at: 0, strength: 0.35, sharp: 1 }],
 };
 
+const STEPS = [0, 0.25, 0.5, 0.75, 1];
+
 /** For iOS: a Core Haptics pattern (AHAP). */
 export function ahap(cue: Cue): string {
-  const Pattern = TOUCHES[cue].map((t) => ({
+  const curve = (t: Touch) => ({
+    ParameterCurve: {
+      ParameterID: "HapticIntensityControl",
+      Time: t.at,
+      ParameterCurveControlPoints: STEPS.map((s) => ({ Time: Number((s * t.lasts!).toFixed(3)), ParameterValue: Number(Math.sin(Math.PI * s).toFixed(2)) })),
+    },
+  });
+  const Pattern = TOUCHES[cue].flatMap((t) => [{
     Event: {
       Time: t.at,
       EventType: t.lasts ? "HapticContinuous" : "HapticTransient",
       ...(t.lasts ? { EventDuration: t.lasts } : {}),
       EventParameters: [{ ParameterID: "HapticIntensity", ParameterValue: t.strength }, { ParameterID: "HapticSharpness", ParameterValue: t.sharp }],
     },
-  }));
+  }, ...(t.swells ? [curve(t)] : [])]);
   return `${JSON.stringify({ Version: 1, Metadata: { Project: "okayed", Description: cue }, Pattern }, null, 2)}\n`;
 }
 
@@ -125,11 +156,13 @@ export function waveform(cue: Cue): { timings: number[]; amplitudes: number[] } 
   const timings = [0];
   const amplitudes = [0];
   let at = 0;
-  for (const t of TOUCHES[cue]) {
+  // Android holds one strength at a time, so a swell is a few short steps.
+  const each = TOUCHES[cue].flatMap((t) => (t.swells ? [0.45, 0.8, 1, 0.8, 0.45].map((s, i) => ({ ...t, at: t.at + (i * t.lasts!) / 5, lasts: t.lasts! / 5, strength: t.strength * s })) : [t]));
+  for (const t of each) {
     const start = Math.round(t.at * 1000);
     const lasts = Math.round((t.lasts ?? 0.012 + 0.02 * t.strength) * 1000);
-    if (timings.length > 1) {
-      timings.push(Math.max(1, start - at));
+    if (timings.length > 1 && start > at) {
+      timings.push(start - at);
       amplitudes.push(0);
     }
     timings.push(lasts);

@@ -51,6 +51,8 @@ export interface FigureProps {
   ink?: Rgb;
   /** Lines in each of the two weaves. */
   lines?: number;
+  /** The number of petals and thorns, when it stands for one permission: `petals` from `sealShape`. */
+  petals?: number;
   /** Where it is on its canvas; the middle, filling it, by default. Read on every frame: it glides to wherever this says. */
   place?: (width: number, height: number) => Place | null;
   className?: string;
@@ -82,6 +84,7 @@ export function Figure({ className, ...props }: FigureProps) {
 
     const step = (dt: number, jump: boolean) => {
       const p = now.current;
+      at.petals = at.thorns = p.petals;
       advance(at, { ...p, feel: p.feel?.current, tones }, dt, jump);
       const near = (from: number, to: number) => (jump || !placed ? to : mix(from, to, 1 - Math.exp(-7.5 * dt)));
       const place = p.place?.(w, h) ?? { x: w / 2, y: h / 2, r: Math.min(w, h) / 2.76 };

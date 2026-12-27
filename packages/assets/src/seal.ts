@@ -1,92 +1,87 @@
+import { actionMeta, type Tone } from "@okayed/design/actions";
+import { pathOf, SEAL_MIDDLE, sealChain, sealEdge, sealRing, sealShape, sealWeave, type SealOf, type SealStatus } from "@okayed/design/seal";
 import type { Point } from "@okayed/design/figure";
-import { curve } from "./path.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
-// A pattern of its own for every permission, as every banknote has a number: the permission's id picks how many petals
-// the rosette has, how they fold and how tightly it's woven. The same id always draws the same seal. It helps a person
-// tell two permissions apart. It proves nothing: the signature does that.
+// A permission's seal without a page: the one receipts show (`PermissionSeal`), as SVG for a picture, a sticker or a film.
 
-const TAU = Math.PI * 2;
+/** The light theme's tile colours in okayed.css, from and to, as an image needs them. */
+export const SEAL_TONES: Record<Tone, [string, string]> = {
+  read: ["#7288a8", "#4c6186"],
+  comment: ["#00a6df", "#0072c6"],
+  merge: ["#8264e7", "#484ad7"],
+  deploy: ["#00b19b", "#007d84"],
+  spend: ["#f3743f", "#d32d48"],
+  policy: ["#5379df", "#3350c1"],
+  any: ["#7a818d", "#575e69"],
+};
 
-/** Even, repeatable numbers from 0 to 1, from any text (FNV-1a into mulberry32). */
-export function numbersFrom(text: string): () => number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return () => {
-    h = (h + 0x6d2b79f5) | 0;
-    let t = Math.imul(h ^ (h >>> 15), 1 | h);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
+export interface SealArt extends SealOf {
+  used?: number;
+  /** null for a rule, which doesn't run out. */
+  uses?: number | null;
+  status?: SealStatus;
+  lines?: number;
+  /** One colour for all its lines and nothing filled, for a pen or a foil. */
+  ink?: string;
 }
 
-export interface SealShape {
-  /** Petals, and the finer ripple across them, a whole number of times as many. */
-  petals: number;
-  ripple: number;
-  swell: number;
-  fold: number;
-  /** How far each line is turned from the one inside it. */
-  twist: number;
-  /** Where the hole in the middle ends, from 0 to 1. */
-  inner: number;
-  lines: number;
+const icons = new Map<string, string>();
+function icon(act: string): string {
+  if (!icons.has(act)) icons.set(act, renderToStaticMarkup(createElement(actionMeta(act).icon, { size: 1 })).replace(/^<svg[^>]*>|<\/svg>$/g, ""));
+  return icons.get(act)!;
+}
+const CROSS = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+
+/** An arc of a circle round (0, 0), from and to a share of the way round from the top. */
+function arc(r: number, from: number, to: number): string {
+  const at = (u: number) => `${(r * Math.sin(u * Math.PI * 2)).toFixed(2)} ${(-r * Math.cos(u * Math.PI * 2)).toFixed(2)}`;
+  const middle = (from + to) / 2;
+  return to <= from ? "" : `M${at(from)}A${r} ${r} 0 0 1 ${at(middle)}A${r} ${r} 0 0 1 ${at(Math.min(to, from + 0.9999))}`;
 }
 
-export function sealShape(id: string): SealShape {
-  const next = numbersFrom(id);
-  const pick = (from: number, to: number) => from + (to - from) * next();
-  const petals = 5 + Math.floor(next() * 12);
-  return {
-    petals,
-    ripple: petals * (2 + Math.floor(next() * 3)),
-    swell: pick(0.07, 0.2),
-    fold: pick(0.015, 0.075),
-    twist: [0.5, 1, 1.5, 2][Math.floor(next() * 4)]!,
-    inner: pick(0.22, 0.6),
-    lines: 11 + Math.floor(next() * 6),
-  };
-}
-
-/** The seal's lines, each a closed run of points round (0, 0), none further out than `r`. */
-export function sealLines(id: string, r = 100): Point[][] {
-  const s = sealShape(id);
-  const points = Math.max(180, s.ripple * 10);
-  const reach = 1 + s.swell + s.fold;
-  const out: Point[][] = [];
-  for (const way of [1, -1]) {
-    for (let i = 0; i < s.lines; i++) {
-      const share = i / (s.lines - 1);
-      const base = (r / reach) * (s.inner + (1 - s.inner) * share);
-      const phase = way * share * Math.PI * s.twist;
-      out.push(Array.from({ length: points + 1 }, (_, k): Point => {
-        const t = (k / points) * TAU;
-        const rad = base * (1 + s.swell * Math.cos(s.petals * t + phase) + s.fold * Math.cos(s.ripple * t - phase));
-        return [rad * Math.sin(t), -rad * Math.cos(t)];
-      }));
-    }
+/** A seal round (0, 0), 100 out, as the inside of an SVG. */
+export function sealArt({ used = 0, uses = 1, status = "active", lines = 6, ink, ...of }: SealArt): string {
+  const shape = sealShape(of);
+  const [from, to] = SEAL_TONES[actionMeta(of.act).tone];
+  const good = status === "active" && !ink;
+  const colour = ink ?? (status === "used" ? from : "#7b8291");
+  const edge = pathOf(sealEdge(shape));
+  const weave = sealWeave(shape, 100, lines).map((l: Point[]) => pathOf(l)).join("");
+  const r = 100 * SEAL_MIDDLE;
+  const id = `s-${from.slice(1)}`;
+  let ring = "";
+  if (good || ink) {
+    const { left, pieces } = sealRing({ used, uses });
+    const gap = pieces > 1 ? 0.22 : 0;
+    const cut = Array.from({ length: pieces }, (_, i) => {
+      const at = (i + gap / 2) / pieces;
+      const all = (1 - gap) / pieces;
+      return [arc(r - 3, at, at + all), arc(r - 3, at, at + all * (pieces > 1 ? Number(i >= used) : left))];
+    });
+    ring = uses === null
+      ? `<path d="${sealChain(r - 3).map((l: Point[]) => pathOf(l)).join("")}" stroke="${ink ?? "#fff"}" stroke-width="${ink ? 1.4 : 3.4}"/>`
+      : `<g stroke="${ink ?? "#fff"}" stroke-width="${ink ? 2 : 6.5}"><path d="${cut.map((c) => c[0]).join("")}" opacity=".28"/><path d="${cut.map((c) => c[1]).join("")}"/></g>`;
   }
-  return out;
+  const body = good
+    ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><path d="${edge}" fill="url(#${id})"/><path d="${weave}" stroke="#fff" stroke-width=".9" opacity=".5"/><circle r="${r + 4}" fill="${to}"/>`
+    : `<path d="${edge}" stroke="${colour}" stroke-width="${ink ? 1.2 : 3}"/><path d="${weave}" stroke="${colour}" stroke-width=".9" opacity="${ink ? 0.9 : 0.55}"/>`;
+  return `<g fill="none" stroke-linejoin="round" stroke-linecap="butt">${body}${ring}<g transform="translate(-27 -27) scale(2.25)" stroke="${good ? "#fff" : colour}" stroke-width="2.2" stroke-linecap="round">${status === "revoked" ? CROSS : icon(of.act)}</g></g>`;
 }
 
-/** The seal as one path, for a stroke of your choosing. */
-export const sealPath = (id: string, r = 100, places = 1): string => sealLines(id, r).map((line) => curve(line, places)).join("");
+/** A file of its own. */
+export const sealSvg = (seal: SealArt, title: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-102 -102 204 204" width="204" height="204" role="img"><title>${title}</title>${sealArt(seal)}</svg>\n`;
 
-/** The same lines laid out straight: a strip `width` long, for the edge of a receipt or a rule between two sections. */
-export function ribbonPath(id: string, width: number, height: number, places = 1): string {
-  const s = sealShape(id);
-  const waves = Math.max(2, Math.round(width / (height * (1.1 + s.swell * 4))));
-  const steps = Math.max(24, waves * 24);
-  let d = "";
-  for (const way of [1, -1]) {
-    for (let i = 0; i < s.lines; i++) {
-      const phase = way * (i / s.lines) * Math.PI;
-      for (let k = 0; k <= steps; k++) {
-        const u = k / steps;
-        const a = u * waves * TAU;
-        const y = (height / 2) * (0.78 * Math.cos(a + phase) + 0.22 * Math.cos((s.ripple / s.petals) * a - phase * s.twist));
-        d += `${k ? "L" : "M"}${(u * width).toFixed(places)} ${(height / 2 + y).toFixed(places)}`;
-      }
-    }
-  }
-  return d;
+/** Some permissions, as a page of them would be, for art and for tests. */
+export function somePermissions(count: number): SealArt[] {
+  const kinds: ((i: number) => SealArt)[] = [
+    (i) => ({ act: "github.pr.merge", res: [`repo:adrianmross/okayed`, `pr:${i + 100}`], risk: "medium" }),
+    (i) => ({ act: "github.pr.comment", res: [`pr:${i + 40}`], uses: i % 2 ? null : 5, used: i % 4 }),
+    (i) => ({ act: "github.read", res: [`repo:example/${i}`], uses: null }),
+    (i) => ({ act: "site.deploy", res: [`site:example.com/${i}`], risk: "high" }),
+    (i) => ({ act: "spend.money", res: [`usd:${i * 5 + 20}`], risk: i % 2 ? "high" : "medium" }),
+    (i) => ({ act: "github.pr.comment", res: [`pr:${i + 400}`], uses: 3, used: 1 }),
+  ];
+  return Array.from({ length: count }, (_, i) => kinds[(i * 5 + Math.floor(i / 6)) % kinds.length]!(i));
 }

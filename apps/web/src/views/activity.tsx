@@ -57,6 +57,8 @@ export function ActivityView() {
     <ReceiptCard
       key={g.grant.id}
       act={g.grant.act}
+      res={g.grant.res}
+      risk={g.grant.risk}
       title={grantTitle(g)}
       agent={g.grant.aud}
       how={grantVia(g)}
