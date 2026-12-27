@@ -1,10 +1,12 @@
 // The rosette without a page: how it looks in each mood, how it gets from one to the next, and the lines that makes.
 // Nothing here draws. A canvas, an SVG, a terminal and a film each bring a pen (`trace`) and get the same figure.
-import type { Risk } from "@/lib/okayed/engine";
+//
+// "worklet" lets React Native run a function on its UI thread (Reanimated); anywhere else it does nothing. There, a
+// function only sees what is above it in this file, and a pen's own functions need the same word.
 import type { Mode } from "@/components/okayed/swipe-model";
 
 /** What the figure is doing: loading, asking at a risk, or how it was answered. */
-export type Mood = "loading" | Risk | "allowed" | "always" | "denied" | "expired";
+export type Mood = "loading" | "low" | "medium" | "high" | "critical" | "allowed" | "always" | "denied" | "expired";
 
 /** A swipe under way: which answer it's going for, and how far along it is (0 to 1). */
 export interface Feel {
@@ -20,15 +22,23 @@ const TAU = Math.PI * 2;
 export const PETALS = 12;
 export const THORNS = 18;
 
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+export const mix = (a: number, b: number, t: number) => {
+  "worklet";
+  return a + (b - a) * t;
+};
+export const clamp = (v: number) => {
+  "worklet";
+  return Math.min(1, Math.max(0, v));
+};
 export const smooth = (v: number) => {
+  "worklet";
   const t = clamp(v);
   return t * t * (3 - 2 * t);
 };
 
 /** Along a stroke's points, by length: 0 is its start, 1 its end. */
 function along(points: Point[], u: number): Point {
+  "worklet";
   const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]));
   let left = u * lengths.reduce((a, b) => a + b, 0);
   for (let i = 0; i < lengths.length; i++) {
@@ -49,6 +59,7 @@ export const GLYPH = 2;
 
 /** Where the angle `t` of a closed line lands once the line has become a check, a cross or an endless loop. */
 export function glyphPoint(glyph: Glyph, t: number): Point {
+  "worklet";
   const turn = (((t / TAU) % 1) + 1) % 1;
   if (glyph === "check") {
     // Out along the check and back. It starts on the left, where a circle's own left side already is.
@@ -67,6 +78,7 @@ export function glyphPoint(glyph: Glyph, t: number): Point {
 
 /** The finished mark's own strokes. The lines that gather into it run over each other, so only this has a clean edge. */
 export function glyphStrokes(glyph: Glyph): Point[][] {
+  "worklet";
   if (glyph === "check") return [CHECK];
   if (glyph === "cross") return [[[-ARM, -ARM], [ARM, ARM]], [[ARM, -ARM], [-ARM, ARM]]];
   return [Array.from({ length: 121 }, (_, k) => glyphPoint(glyph, (k / 120) * TAU))];
@@ -74,6 +86,7 @@ export function glyphStrokes(glyph: Glyph): Point[][] {
 
 /** A line's radius at an angle: soft petals, or thorns as `thorn` goes to 1, with a tremble on top. */
 export function lineRadius(t: number, phase: number, swell: number, thorn: number, tremble: number, clock: number): number {
+  "worklet";
   const petal = Math.cos(PETALS * t + phase);
   const point = thorn > 0.001 ? 2 * ((1 + Math.cos(THORNS * t + phase)) / 2) ** 3 - 0.6 : 0;
   const shake = tremble > 0.001 ? tremble * (Math.sin(5 * t + clock * 9) * Math.sin(3 * t - clock * 13)) : 0;
@@ -139,12 +152,14 @@ export const DARK_TONES: Tones = { calm: [105, 147, 250], danger: [250, 104, 101
 
 /** A mood at rest, with nothing before it: for a still picture, or to start from. */
 export function poseOf(mood: Mood, tones: Tones = LIGHT_TONES): Pose {
+  "worklet";
   const look = LOOKS[mood];
   return { mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, rgb: [...tones[look.tone]], turn: 0, clock: 0, born: 9, breath: 0 };
 }
 
 /** A pose from which it arrives: smaller, unseen and about to draw itself. */
 export function arriving(mood: Mood, tones: Tones, { plain, ink }: { plain?: boolean; ink?: Rgb } = {}): Pose {
+  "worklet";
   const at = poseOf(mood, tones);
   return { ...at, size: at.size * 0.7, alpha: 0, form: plain ? 0 : at.form, rgb: [...(ink ?? at.rgb)], born: 0 };
 }
@@ -161,6 +176,7 @@ export interface Moving {
 
 /** Moves a pose on by `dt` seconds, toward its mood and whatever a swipe is doing. `jump` goes there at once. */
 export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
+  "worklet";
   // One that starts from another mood shows it for a moment first.
   const target = p.from && at.born < 0.22 && !jump ? p.from : p.mood;
   if (target !== at.mood) {
@@ -233,6 +249,7 @@ export interface TraceOptions {
 
 /** Draws a pose with a pen: its two weaves, then the answer's mark as they arrive in it. */
 export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
+  "worklet";
   const n = o.lines ?? 14;
   const points = o.points ?? (o.r > 160 ? 540 : o.r > 90 ? 360 : 192);
   const fade = o.fade ?? 1;

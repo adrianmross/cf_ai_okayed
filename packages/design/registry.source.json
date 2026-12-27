@@ -83,6 +83,27 @@
       ]
     },
     {
+      "name": "swipe-model",
+      "type": "registry:lib",
+      "title": "Swipe rules",
+      "description": "The rules of Swipe to decide without the control: where the knob goes, what a hold picks and when a swipe counts. No React, no page, no dependencies. Runs on React Native's UI thread, so you can draw your own control.",
+      "files": [
+        "src/okayed/swipe-model.ts"
+      ]
+    },
+    {
+      "name": "figure-model",
+      "type": "registry:lib",
+      "title": "Rosette rules",
+      "description": "The living rosette's shapes and motion without the drawing: bring a pen for a canvas, OpenGL, SVG or a terminal. No React, no page, no dependencies. Runs on React Native's UI thread.",
+      "registryDependencies": [
+        "swipe-model"
+      ],
+      "files": [
+        "src/okayed/figure-model.ts"
+      ]
+    },
+    {
       "name": "swipe-decide",
       "type": "registry:component",
       "title": "Swipe to decide",
@@ -91,10 +112,10 @@
         "lucide-react"
       ],
       "files": [
-        "src/okayed/swipe-model.ts",
         "src/okayed/swipe-decide.tsx"
       ],
       "registryDependencies": [
+        "swipe-model",
         "spinner",
         "okayed-tokens"
       ]
@@ -108,10 +129,9 @@
         "okayed-tokens",
         "okayed-engine",
         "okayed-primitives",
-        "swipe-decide"
+        "figure-model"
       ],
       "files": [
-        "src/okayed/figure-model.ts",
         "src/okayed/figure.tsx",
         "src/okayed/mark.tsx"
       ]

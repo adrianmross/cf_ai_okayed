@@ -183,7 +183,7 @@ seconds with nothing done. The track always says what a swipe will do: "Pause on
 then "Swipe to allow for 30 days". With the keyboard, Enter on the track answers what it says, and the pills and
 spans are buttons. `light` puts it on a dark card. `danger` makes the track that allows red, and Deny's dark. `onFeel` reports the swipe
 as it moves. The rules are a pure, tested model (`swipe-model.ts`: `letGo`,
-`chipsOf`, `holdMove`, `holdCommits`…) so other renderers can reuse them.
+`chipsOf`, `holdMove`, `holdCommits`…) so other renderers can reuse them, [React Native included](#in-react-native).
 
 | Callback | Means |
 |---|---|
@@ -318,7 +318,8 @@ Each deployment also serves the same items at `/r/`, for an app that installs fr
 | `okayed-theme` | okayed's whole look: neutrals, accent, radius and fonts. It replaces your theme's. |
 | `okayed-engine` | The policy engine, pure TypeScript. |
 | `okayed-primitives` | Action tiles, avatars, tokens, the seal, verdict pills, steps. |
-| `swipe-decide` | Swipe to decide, and its gesture model. |
+| `swipe-decide` | Swipe to decide. |
+| `swipe-model`, `figure-model` | The rules of the swipe and of the rosette, with nothing drawn: no React, no dependencies. |
 | `figure` | The living rosette, its loader and the okayed mark. |
 | `money-card`, `done-mark` | The payment card, and a small decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |
@@ -328,6 +329,22 @@ Each deployment also serves the same items at `/r/`, for an app that installs fr
 
 The web app's `/design` page shows every configuration live, with the calls each decision makes and the
 command that installs it.
+
+### In React Native
+
+The components are for the web. In a React Native app, install the rules and draw your own control:
+
+```bash
+npx shadcn@latest add adrianmross/okayed/swipe-model adrianmross/okayed/figure-model
+```
+
+Every function in them is a worklet, so with [Reanimated](https://docs.swmansion.com/react-native-reanimated/) a gesture can
+call `letGo` or `holdMove` on the UI thread. Your control keeps its own look and haptics. For the rosette, `trace` calls
+your pen for every point, up to a few thousand a frame, so draw with OpenGL or Skia, or pass fewer `lines` and `points`.
+Mark the pen's own functions `"worklet"` too if they run there.
+
+When you change either file, start each function with `"worklet"` and define it above the ones that use it: on the UI
+thread a function can't see what comes later. A test checks both.
 
 ## With the AI SDK
 
