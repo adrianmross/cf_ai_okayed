@@ -85,6 +85,34 @@ It stands in for the action's tile, never beside it. It helps someone recognize 
 does that. `Sealing` is the whole way there in one place: the question turns with the seal's own number of petals, its lines
 become the check, and the seal opens from the check. `seal-model.ts` has the shapes and draws nothing.
 
+### A pattern of your own
+
+An app can keep the motion and change the rest. `pattern` sets the lines and end icons, `colors` the colours:
+
+```tsx
+const heart = makeMark([points], { closed: true, fill: true, width: 0.05 });
+
+<Figure
+  mood={mood}
+  pattern={{ lines: 7, petals: 6, shape: "straight", stroke: "dash", speed: { high: 2 }, marks: { allowed: heart } }}
+  colors={{ calm: "var(--brand)", allow: "var(--brand)" }}
+/>
+```
+
+| Option | What |
+|---|---|
+| `lines`, `petals` | How many. |
+| `shape` | `petal`, `leaf`, `straight` (six petals make a hexagon) or `round`. |
+| `depth`, `twist`, `squash`, `weight` | How deep petals are, how far lines turn against each other, height for width, thickness. 1 is okayed's. |
+| `stroke` | `line`, `dash`, `dot` or `brush`. |
+| `speed` | How fast it moves in each mood. |
+| `marks` | An end icon for each mood. One for a risk shows while it asks. |
+
+`makeMark` takes an icon's strokes as points round 0, 0, within 0.5 of it. With `fill`, a stroke inside
+another is a hole. The lines share the strokes out, run into them, and burst out again before the next one. One solid
+shape reads best. Keep a `pattern` outside the component, so it isn't made again on each render.
+Outside a page, pass the same `pattern` to `poseOf`, `arriving`, `advance` and `trace`.
+
 ## Colour
 
 All colours are OKLCH tokens, redefined under `.dark`. Only the logo and the money card's green are fixed.
@@ -369,7 +397,7 @@ your pen for every point, up to a few thousand a frame, so draw with OpenGL or S
 Mark the pen's own functions `"worklet"` too if they run there.
 
 When you change either file, start each function with `"worklet"` and define it above the ones that use it: on the UI
-thread a function can't see what comes later. A test checks both.
+thread a function can't see what comes later, or anything from the file in a parameter's default. A test checks this.
 
 ## With the AI SDK
 

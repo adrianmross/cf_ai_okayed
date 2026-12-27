@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "../lib/utils";
-import { advance, arriving, mix, trace, type Feel, type Mood, type Pen, type Rgb, type FigureTone, type Tones } from "./figure-model";
+import { advance, arriving, mix, trace, type Feel, type Mood, type Pen, type Rgb, type FigureTone, type Pattern, type Tones } from "./figure-model";
 
 export type { Feel, Mood };
 
@@ -9,21 +9,30 @@ const density = (width: number) => Math.min(width <= 240 ? 3 : 2, devicePixelRat
 
 const TONES = { calm: "--seal", danger: "--deny", allow: "--allow", quiet: "--muted-foreground" } as const satisfies Record<FigureTone, string>;
 
+/** An app's own colours, as CSS: `var(--brand)`, `oklch(…)`. The theme's stand in for any left out. */
+export type Colors = Partial<Record<FigureTone, string>>;
+
 /** The theme's colours as RGB, whatever notation they're written in: painted on one pixel and read back. */
-function readTones(el: Element): Tones {
+function readTones(el: HTMLElement, own: Colors = {}): Tones {
   const c = document.createElement("canvas");
   c.width = c.height = 1;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   const style = getComputedStyle(el);
-  const read = (name: string): Rgb => {
+  const read = (tone: FigureTone): Rgb => {
     if (!ctx) return [90, 110, 220];
     ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = style.getPropertyValue(name).trim();
+    ctx.fillStyle = style.getPropertyValue(TONES[tone]).trim();
+    if (own[tone]) {
+      // Read back through the element, so a variable or light-dark() is what it is here.
+      el.style.color = own[tone];
+      ctx.fillStyle = style.color;
+      el.style.color = "";
+    }
     ctx.fillRect(0, 0, 1, 1);
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     return [r!, g!, b!];
   };
-  return { calm: read(TONES.calm), danger: read(TONES.danger), allow: read(TONES.allow), quiet: read(TONES.quiet) };
+  return { calm: read("calm"), danger: read("danger"), allow: read("allow"), quiet: read("quiet") };
 }
 
 export interface Place {
@@ -49,6 +58,9 @@ export interface FigureProps {
   ink?: Rgb;
   /** Lines in each of the two weaves. */
   lines?: number;
+  /** The app's own version of it: other lines, another shape, end icons of its own. */
+  pattern?: Pattern;
+  colors?: Colors;
   /** The number of petals and thorns, when it stands for one permission: `petals` from `sealShape`. */
   petals?: number;
   /** Where it is on its canvas; the middle, filling it, by default. Read on every frame: it glides to wherever this says. */
@@ -67,13 +79,14 @@ export function Figure({ className, ...props }: FigureProps) {
   const now = useRef(props);
   now.current = props;
   const redraw = useRef<() => void>(undefined);
+  const recolor = useRef<() => void>(undefined);
 
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");
     if (!el || !ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    let tones = readTones(el);
+    let tones = readTones(el, now.current.colors);
     let w = 0;
     let h = 0;
     const at = arriving(now.current.from ?? now.current.mood, tones, now.current);
@@ -94,7 +107,8 @@ export function Figure({ className, ...props }: FigureProps) {
     };
 
     const pen: Pen = {
-      begin(alpha, width) {
+      begin(alpha, width, dash) {
+        ctx.setLineDash(dash ?? []);
         ctx.globalAlpha = alpha;
         ctx.lineWidth = width;
         ctx.beginPath();
@@ -103,7 +117,10 @@ export function Figure({ className, ...props }: FigureProps) {
         if (lift) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       },
-      end: () => ctx.stroke(),
+      end(fill) {
+        if (fill) ctx.fill("evenodd");
+        ctx.stroke();
+      },
     };
 
     const draw = (fade: number) => {
@@ -112,9 +129,9 @@ export function Figure({ className, ...props }: FigureProps) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
       if (!w || !h || spot.r <= 0) return;
-      ctx.strokeStyle = `rgb(${at.rgb.join(" ")})`;
+      ctx.strokeStyle = ctx.fillStyle = `rgb(${at.rgb.join(" ")})`;
       ctx.lineCap = ctx.lineJoin = "round";
-      trace(at, { ...spot, lines: p.lines, fade, plain: p.plain, whole: still.matches }, pen);
+      trace(at, { ...spot, lines: p.lines, fade, plain: p.plain, whole: still.matches, pattern: p.pattern }, pen);
       ctx.globalAlpha = 1;
     };
 
@@ -153,10 +170,11 @@ export function Figure({ className, ...props }: FigureProps) {
       run();
     });
     view.observe(el);
-    const theme = new MutationObserver(() => {
-      tones = readTones(el);
+    recolor.current = () => {
+      tones = readTones(el, now.current.colors);
       redraw.current?.();
-    });
+    };
+    const theme = new MutationObserver(() => recolor.current?.());
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     still.addEventListener("change", run);
     measure();
@@ -173,12 +191,17 @@ export function Figure({ className, ...props }: FigureProps) {
   // Held still, it's drawn once for each change.
   useEffect(() => {
     redraw.current?.();
-  }, [props.mood, props.busy]);
+  }, [props.mood, props.busy, props.pattern]);
+
+  const { calm, danger, allow, quiet } = props.colors ?? {};
+  useEffect(() => {
+    recolor.current?.();
+  }, [calm, danger, allow, quiet]);
 
   return <canvas ref={canvas} aria-hidden="true" className={cn("pointer-events-none", className)} />;
 }
 
-export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | "ink"> {
+export interface AuraProps extends Pick<FigureProps, "mood" | "feel" | "busy" | "ink" | "pattern" | "colors"> {
   /** Whether the figure shows; without it, this is only the box. */
   on?: boolean;
   children: ReactNode;
@@ -200,7 +223,7 @@ export function Aura({ on = true, children, className, ...figure }: AuraProps) {
   }, []);
   return (
     <div ref={box} className={cn("relative isolate w-full", className)}>
-      {on && <Figure {...figure} plain lines={12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 max-sm:top-0 max-sm:w-full dark:opacity-45" />}
+      {on && <Figure {...figure} plain lines={figure.pattern?.lines ?? 12} place={place} className="-translate-x-1/2 -translate-y-1/2 -z-10 absolute top-1/2 left-1/2 aspect-square w-[178%] max-w-none opacity-40 max-sm:top-0 max-sm:w-full dark:opacity-45" />}
       {children}
     </div>
   );

@@ -22,6 +22,17 @@ describe.each(["swipe-model.ts", "figure-model.ts"])("%s runs on React Native's 
     expect(unmarked).toEqual([]);
   });
 
+  it("keeps the file's own names out of parameters' defaults, where they'd be undefined", () => {
+    const names = new Set(file.statements.flatMap((s) => (ts.isFunctionDeclaration(s) ? [s.name!.text] : ts.isVariableStatement(s) ? s.declarationList.declarations.map((d) => d.name.getText()) : [])));
+    const wrong: string[] = [];
+    const visit = (n: ts.Node): void => {
+      if (ts.isIdentifier(n) && names.has(n.text)) wrong.push(n.text);
+      ts.forEachChild(n, visit);
+    };
+    for (const s of file.statements) if (ts.isFunctionDeclaration(s)) for (const p of s.parameters) if (p.initializer) visit(p.initializer);
+    expect(wrong).toEqual([]);
+  });
+
   it("brings nothing in but types", () => {
     const values = file.statements.filter(ts.isImportDeclaration).filter((s) => !s.importClause?.isTypeOnly).map((s) => s.getText());
     expect(values).toEqual([]);

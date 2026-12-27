@@ -2,7 +2,8 @@
 // Nothing here draws. A canvas, an SVG, a terminal and a film each bring a pen (`trace`) and get the same figure.
 //
 // "worklet" lets React Native run a function on its UI thread (Reanimated); anywhere else it does nothing. There, a
-// function only sees what is above it in this file, and a pen's own functions need the same word.
+// function only sees what is above it in this file, and only in its body, not in its parameters' defaults. A pen's own
+// functions need the same word.
 import type { Mode } from "./swipe-model";
 
 /** Under way, each with a movement of its own, all as soft as low risk. */
@@ -89,11 +90,78 @@ export function glyphStrokes(glyph: Glyph): Point[][] {
   return [Array.from({ length: 121 }, (_, k) => glyphPoint(glyph, (k / 120) * TAU))];
 }
 
-/** A line's radius at an angle: soft petals, or thorns as `thorn` goes to 1, with a tremble on top. */
-export function lineRadius(t: number, phase: number, swell: number, thorn: number, tremble: number, clock: number, petals = PETALS, thorns = THORNS): number {
+/** An end icon of your own: what the lines run into in place of okayed's check, cross or loop. Make one with `makeMark`. */
+export interface EndMark {
+  strokes: Point[][];
+  /** How thick it's drawn; 0.2, as the check is, by default. */
+  width: number;
+  /** Its strokes close on themselves. */
+  closed: boolean;
+  /** Filled in as it lands. A stroke inside another is a hole. */
+  fill: boolean;
+  /** Each stroke again, in even steps for the lines to run along. */
+  even: Point[][];
+}
+
+const EVEN = 240;
+
+/** A mark from its strokes, on a circle of radius 1 with its middle at 0, 0. Keep them within 0.5 of the middle. */
+export function makeMark(strokes: Point[][], { width = 0.2, closed = false, fill = false }: { width?: number; closed?: boolean; fill?: boolean } = {}): EndMark {
   "worklet";
-  const petal = Math.cos(petals * t + phase);
-  const point = thorn > 0.001 ? 2 * ((1 + Math.cos(thorns * t + phase)) / 2) ** 3 - 0.6 : 0;
+  if (!strokes.length || strokes.some((s) => s.length < 2)) throw new Error("a mark needs a stroke, and a stroke two points");
+  const whole = strokes.map((s) => (closed ? [...s, s[0]!] : s));
+  return { strokes: whole, width, closed, fill, even: whole.map((s) => Array.from({ length: EVEN + 1 }, (_, k) => along(s, k / EVEN))) };
+}
+
+/** Where the angle `t` of line number `line` lands on a mark. The lines share its strokes out between them. */
+export function markPoint(mark: EndMark, line: number, t: number): Point {
+  "worklet";
+  const turn = (((t / TAU) % 1) + 1) % 1;
+  // Round a closed stroke once; out along an open one and back.
+  const u = mark.closed ? turn : 1 - Math.abs(((turn + 0.5) % 1) * 2 - 1);
+  return mark.even[line % mark.even.length]![Math.round(u * EVEN)]!;
+}
+
+/**
+ * An app's own version of the figure. Everything is optional, and what's left out is as okayed draws it. The moods, the
+ * swipe and the way lines gather and burst stay the same.
+ */
+export interface Pattern {
+  /** Lines in each of the two weaves. */
+  lines?: number;
+  /** How many petals; thorns follow, three for every two. */
+  petals?: number;
+  /** What a petal is: a soft wave, a leaf's tip, a straight side (with 6 petals, a hexagon) or nearly nothing. */
+  shape?: "petal" | "leaf" | "straight" | "round";
+  /** How deep petals are, how far the lines turn against each other, and its height for its width: 1 each. */
+  depth?: number;
+  twist?: number;
+  squash?: number;
+  /** How heavy the lines are, 1 as they are, and what they're drawn with. A brush is heavier toward the edge. */
+  weight?: number;
+  stroke?: "line" | "dash" | "dot" | "brush";
+  /** How fast it moves in each mood, 1 as it does. How fast it answers stays the same. */
+  speed?: Partial<Record<Mood, number>>;
+  /** End icons by mood. One for a risk shows while it asks. */
+  marks?: Partial<Record<Mood, EndMark>>;
+}
+
+/** A line's radius at an angle: soft petals, or thorns as `thorn` goes to 1, with a tremble on top. */
+export function lineRadius(t: number, phase: number, swell: number, thorn: number, tremble: number, clock: number, petals?: number, thorns?: number, shape: Pattern["shape"] = "petal"): number {
+  "worklet";
+  const count = petals ?? PETALS;
+  const turn = count * t + phase;
+  let petal = Math.cos(turn);
+  if (shape === "leaf") petal = 1 - 2 * Math.abs(Math.sin(turn / 2));
+  else if (shape === "round") petal *= 0.25;
+  else if (shape === "straight") {
+    // How far out a polygon's side is, from -1 in its middle to 1 at its corners.
+    const side = TAU / count;
+    const middle = Math.cos(side / 2);
+    const a = (((turn / count) % side) + side) % side - side / 2;
+    petal = (2 * middle / Math.cos(a) - 1 - middle) / (1 - middle);
+  }
+  const point = thorn > 0.001 ? 2 * ((1 + Math.cos((thorns ?? THORNS) * t + phase)) / 2) ** 3 - 0.6 : 0;
   const shake = tremble > 0.001 ? tremble * (Math.sin(5 * t + clock * 9) * Math.sin(3 * t - clock * 13)) : 0;
   return 1 + swell * mix(petal, point, thorn) + shake;
 }
@@ -152,6 +220,8 @@ export interface Pose {
   /** How far its lines have run into the answer's mark, and which mark. */
   form: number;
   glyph: Glyph;
+  /** The app's own mark, in place of that one. */
+  mark?: EndMark;
   /** The small kick as an answer lands. */
   pulse: number;
   /** Its mark is coming apart into lines again. */
@@ -183,16 +253,17 @@ export const LIGHT_TONES: Tones = { calm: [53, 92, 212], danger: [208, 28, 37], 
 export const DARK_TONES: Tones = { calm: [105, 147, 250], danger: [250, 104, 101], allow: [69, 191, 130], quiet: [153, 159, 169] };
 
 /** A mood at rest, with nothing before it: for a still picture, or to start from. */
-export function poseOf(mood: Mood, tones: Tones = LIGHT_TONES): Pose {
+export function poseOf(mood: Mood, tones?: Tones, pattern?: Pattern): Pose {
   "worklet";
   const look = LOOKS[mood];
-  return { mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, burst: false, rgb: [...tones[look.tone]], turn: 0, clock: 0, born: 9, breath: 0, depth: look.breath ?? 0, wave: look.wave ?? 0, comb: look.comb ?? 0, flow: look.flow ?? 0, beat: 0, sway: 0 };
+  const mark = pattern?.marks?.[mood];
+  return { ...(mark ? { mark } : {}), mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph || mark ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, burst: false, rgb: [...(tones ?? LIGHT_TONES)[look.tone]], turn: 0, clock: 0, born: 9, breath: 0, depth: look.breath ?? 0, wave: look.wave ?? 0, comb: look.comb ?? 0, flow: look.flow ?? 0, beat: 0, sway: 0 };
 }
 
 /** A pose from which it arrives: smaller, unseen and about to draw itself. */
-export function arriving(mood: Mood, tones: Tones, { plain, ink }: { plain?: boolean; ink?: Rgb } = {}): Pose {
+export function arriving(mood: Mood, tones: Tones, { plain, ink, pattern }: { plain?: boolean; ink?: Rgb; pattern?: Pattern } = {}): Pose {
   "worklet";
-  const at = poseOf(mood, tones);
+  const at = poseOf(mood, tones, pattern);
   return { ...at, size: at.size * 0.7, alpha: 0, form: plain ? 0 : at.form, rgb: [...(ink ?? at.rgb)], born: 0 };
 }
 
@@ -204,6 +275,7 @@ export interface Moving {
   plain?: boolean;
   ink?: Rgb;
   tones: Tones;
+  pattern?: Pattern;
 }
 
 /** Moves a pose on by `dt` seconds, toward its mood and whatever a swipe is doing. `jump` goes there at once. */
@@ -214,8 +286,9 @@ export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
   if (target !== at.mood) {
     at.mood = target;
     // A finished mark that's on its way to something else bursts back into its lines first.
-    at.burst = at.form > 0.3 && LOOKS[target].glyph !== at.glyph;
-    if (LOOKS[target].glyph || at.burst) at.pulse = at.burst ? 2.6 : 1;
+    const next = p.pattern?.marks?.[target];
+    at.burst = at.form > 0.3 && (next || at.mark ? next !== at.mark : LOOKS[target].glyph !== at.glyph);
+    if (LOOKS[target].glyph || next || at.burst) at.pulse = at.burst ? 2.6 : 1;
   }
   at.born += dt;
   const mood = at.mood;
@@ -238,7 +311,8 @@ export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
   at.alpha = near(at.alpha, gone ? 0 : look.alpha, gone ? 3.2 : 5);
   at.pulse = near(at.pulse, 0, 3.4);
 
-  const answered = !!look.glyph && !p.plain;
+  const mark = p.pattern?.marks?.[mood];
+  const answered = (!!look.glyph || !!mark) && !p.plain;
   // Answered, it runs to its shape in half a second, faster as it closes; a swipe only pulls at it.
   const goal = answered ? 1 : p.plain ? 0 : yes * yes * 0.3;
   if (jump) at.burst = false;
@@ -247,8 +321,13 @@ export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
     at.form = Math.max(0, at.form - dt * (0.7 + 3.4 * at.form));
     if (at.form < 0.02) at.burst = false;
   } else {
-    if (answered) at.glyph = look.glyph!;
-    else if (yes > 0 && at.form < 0.2) at.glyph = feel!.mode === "always" ? "forever" : "check";
+    if (answered) {
+      at.glyph = look.glyph ?? at.glyph;
+      at.mark = mark;
+    } else if (yes > 0 && at.form < 0.2) {
+      at.glyph = feel!.mode === "always" ? "forever" : "check";
+      at.mark = p.pattern?.marks?.[feel!.mode === "always" ? "always" : "allowed"];
+    }
     at.form = jump ? goal : answered ? Math.min(1, at.form + dt * (0.9 + 2.6 * at.form)) : near(at.form, goal, 10);
   }
 
@@ -257,23 +336,26 @@ export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
   const toward = p.ink ?? p.tones[yes > 0 ? "allow" : "quiet"];
   for (let i = 0; i < 3; i++) at.rgb[i] = near(at.rgb[i]!, mix(tone[i]!, toward[i]!, Math.min(1, pull * 1.6)), 8);
 
-  at.turn += at.spin * dt;
-  at.clock += dt;
+  const run = dt * (p.pattern?.speed?.[mood] ?? 1);
+  at.turn += at.spin * run;
+  at.clock += run;
   at.depth = near(at.depth, look.breath ?? 0, 6);
   at.wave = near(at.wave, look.wave ?? 0, 5);
   at.comb = near(at.comb, look.comb ?? 0, 5);
   at.flow = near(at.flow, look.flow ?? 0, 5);
-  at.beat += (look.pace ?? 0) * dt;
-  at.sway += SWAY * dt;
+  at.beat += (look.pace ?? 0) * run;
+  at.sway += SWAY * run;
   at.breath = 0.5 + 0.5 * Math.sin(at.beat);
 }
 
 /** What draws: one call to `begin` and one to `end` for each line, with its points between. */
 export interface Pen {
-  begin(alpha: number, width: number): void;
+  /** `dash` is on and off, as a canvas takes it: only from a pattern with dashes or dots. A pen may ignore it. */
+  begin(alpha: number, width: number, dash?: number[]): void;
   /** `lift` goes there without drawing: the start of a line, or of a cross's second stroke. */
   to(x: number, y: number, lift: boolean): void;
-  end(): void;
+  /** `fill` for a mark that's filled in, by the even-odd rule: a stroke inside another is a hole. */
+  end(fill?: boolean): void;
 }
 
 export interface TraceOptions {
@@ -292,12 +374,17 @@ export interface TraceOptions {
   whole?: boolean;
   /** Give the pen every line, the ones that can't be seen too, so each keeps its number from one frame to the next. */
   every?: boolean;
+  pattern?: Pattern;
 }
 
 /** Draws a pose with a pen: its two weaves, then the answer's mark as they arrive in it. */
 export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
   "worklet";
-  const n = o.lines ?? 14;
+  const own = o.pattern;
+  const n = o.lines ?? own?.lines ?? 14;
+  const petals = at.petals ?? own?.petals;
+  const thorns = at.thorns ?? (own?.petals ? Math.round(own.petals * 1.5) : undefined);
+  const { depth = 1, twist = 1, squash = 1, weight = 1, stroke: kind = "line" } = own ?? {};
   const points = o.points ?? (o.r > 160 ? 540 : o.r > 90 ? 360 : 192);
   const fade = o.fade ?? 1;
   const r = o.r * at.size * (1 + at.pulse * 0.1);
@@ -312,7 +399,7 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
       const on = (share + at.sway / TAU) % 1;
       const base = mix(mix(0.62, 1, share) * (1 - at.breath * at.depth * (1 - share)), mix(0.4, 1.06, on), at.flow) * r;
       const fades = mix(1, Math.sin(Math.PI * on) ** 0.7, at.flow);
-      const phase = weave * share * Math.PI * combed;
+      const phase = weave * share * Math.PI * combed * twist;
       const spun = weave * at.turn * 0.5;
       // One weave becomes the answer, line after line; the other goes.
       const f = weave > 0 ? clamp(at.form * 1.5 - share * 0.5) ** 1.5 : 0;
@@ -323,18 +410,21 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
       const ringed = weave < 0 && !o.plain ? 1 - smooth(at.form * 1.3) : 1;
       const alpha = clamp(at.alpha * fade * ringed * fades * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f) * (1 - smooth((f - 0.7) / 0.3)));
       if (!o.every && (alpha < 0.01 || reveal <= 0)) continue;
-      pen.begin(alpha, o.r > 90 ? 0.7 : 0.9);
+      const width = (o.r > 90 ? 0.7 : 0.9) * weight * (kind === "brush" ? mix(0.4, 2.6, share) : kind === "dot" ? 1.7 : 1);
+      // The lines are whole again by the time they land.
+      if (f > 0.35 || kind === "line" || kind === "brush") pen.begin(alpha, width);
+      else pen.begin(alpha, width, kind === "dot" ? [0.01, width * 2.2] : [width * 3.2, width * 2.8]);
       const last = Math.round(points * reveal);
       for (let k = 0; k <= last; k++) {
         const t = (k / points) * TAU;
         // The wave lifts the petals on one side and lets them lie on the other.
         const lift = at.wave > 0.001 ? 1 + at.wave * 1.15 * Math.cos(t - weave * at.sway) : 1;
-        const rad = base * lineRadius(t, phase, swell * lift, at.thorn, at.tremble, at.clock, at.petals, at.thorns);
+        const rad = base * lineRadius(t, phase, swell * lift * depth, at.thorn, at.tremble, at.clock, petals, thorns, own?.shape);
         const a = t + spun * (1 - f);
         let x = rad * Math.cos(a);
-        let y = rad * Math.sin(a);
+        let y = rad * Math.sin(a) * squash;
         if (f > 0) {
-          const [gx, gy] = glyphPoint(at.glyph, t);
+          const [gx, gy] = at.mark ? markPoint(at.mark, i, t) : glyphPoint(at.glyph, t);
           x = mix(x, gx * r * GLYPH, f);
           y = mix(y, gy * r * GLYPH, f);
         }
@@ -346,7 +436,9 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
   // The mark itself, as the lines arrive: it fills out to its full weight, and is all that's left.
   const solid = o.plain ? 0 : clamp((at.form - 0.5) / 0.5);
   if (solid <= 0 && !o.every) return;
-  pen.begin(clamp(at.alpha * 1.2) * fade * smooth(solid * 2), r * GLYPH * 0.2 * solid ** 1.5);
-  for (const stroke of glyphStrokes(at.glyph)) stroke.forEach(([x, y], k) => pen.to(o.x + x * r * GLYPH, o.y + y * r * GLYPH, k === 0));
-  pen.end();
+  pen.begin(clamp(at.alpha * 1.2) * fade * smooth(solid * 2), r * GLYPH * (at.mark?.width ?? 0.2) * solid ** 1.5);
+  for (const stroke of at.mark?.strokes ?? glyphStrokes(at.glyph)) stroke.forEach(([x, y], k) => pen.to(o.x + x * r * GLYPH, o.y + y * r * GLYPH, k === 0));
+  // Filled only once its outline is nearly there.
+  if (at.mark?.fill && solid > 0.8) pen.end(true);
+  else pen.end();
 }
