@@ -252,6 +252,31 @@ passkey is the second step. High risk and money are still swiped.
 They're in `apps/web/src/components/approval-looks.tsx`, and not in the registry. `/design` shows each one live, and
 compares what's left in the chat afterwards.
 
+### Approvals elsewhere — `@okayed/messages`
+
+`packages/messages` writes one request for the places a person might be: `apns` (iPhone and watch), `notification`
+(desktop), `slack`, `discord`, `teams`, `github`, `email`, `text`, `terminal` and `speech`. Each returns what that place
+takes, and sends nothing. It has no React, and needs only the engine.
+
+```ts
+import { askFrom, several, slack } from "@okayed/messages";
+
+const ask = askFrom({ id, agent, act, res, uses, ttl, risk, why, url });
+await post("chat.postMessage", { channel, ...slack(ask) });
+await post("chat.update", { channel, ts, ...slack(ask, { outcome: "denied" }) });
+```
+
+- An `Ask` is only words and a link, so any app can write its own: "Unlock the front door for 10 minutes?"
+- **Allowing never happens in the message.** "Review" opens okayed, where the passkey is. "Don't allow" can come straight
+  back with the request's id; check who pressed it. An email and a text have only the link, as scanners open those.
+- `detail` is `full`, `short`, or `private`, which says only that something waits: for a lock screen, or a shared room.
+- `outcome` is the message once it's answered. Send it in the first one's place, so no old button is left.
+- `several` puts everything that waits in one message.
+- `terminal(ask, { line: true, mark })` is one line to redraw in place, with `mark` as the spinner's frame.
+- What an agent writes is shown as plain text, in quotes, without control or reordering characters.
+
+`/design` shows each one, drawn from the message itself, with a button that copies it.
+
 ### Site header — `SiteHeader`, `Brand`
 
 Every page outside the app has the same header (`@okayed/design/site`): the logo, then Demo, Playground and Design in one

@@ -1,9 +1,8 @@
-import { ALWAYS_SPANS, ActionTile, BLOCK_SPANS, SwipeDecide, actionMeta, amountOf, type Span } from "@okayed/design/okayed";
+import { ALWAYS_SPANS, ActionTile, BLOCK_SPANS, SwipeDecide, type Span } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popover";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { labelRes, parseRes } from "@okayed/engine";
 import { CheckIcon, EllipsisIcon, PencilIcon, UserRoundKeyIcon } from "lucide-react";
 import { useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 
@@ -35,20 +34,6 @@ export interface Ask {
   always: (span: Span) => void;
   block?: (span: Span) => void;
   deny: () => void;
-}
-
-/** The question in a few words, from exactly what would be allowed: "Merge PR #182 in adrianmross/okayed?" A payment says what it's `buying`. */
-export function questionOf(act: string, res: string[], buying?: string): string {
-  const amount = amountOf(res);
-  if (amount) return `Pay ${amount}${buying ? ` for ${buying}` : ""}?`;
-  const { verb } = actionMeta(act);
-  const targets = res.map((r) => {
-    const x = parseRes(r);
-    if (x?.kind === "github.pr") return `PR #${x.number} in ${x.owner}/${x.repo}`;
-    if (x?.kind === "site") return `${x.host} to ${x.env}`;
-    return labelRes(r);
-  });
-  return `${verb[0]!.toUpperCase()}${verb.slice(1)} ${targets.join(" and ")}?`;
 }
 
 const Spans = ({ title, spans, onPick }: { title: string; spans: Span[]; onPick: (s: Span) => void }) => (

@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { APPROVAL_LOOKS, BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, type ApprovalLook, type Ask } from "../components/approval-looks";
 import { useApprovalStyle } from "../lib/style";
 import { Components } from "./components";
+import { Elsewhere } from "./elsewhere";
 
 /** One thing the assistant did, and how it was okayed. */
 interface Done {
@@ -354,7 +355,7 @@ function Tabs<T extends string>({ label, value, onChange, items }: { label: stri
   );
 }
 
-const PARTS = [["chat", "In a chat"], ["answered", "Answered"], ["card", "Card"], ["pieces", "Pieces"]] as const;
+const PARTS = [["chat", "In a chat"], ["answered", "Answered"], ["elsewhere", "Elsewhere"], ["card", "Card"], ["pieces", "Pieces"]] as const;
 
 /**
  * How okayed looks: an approval in a chat, to try side by side, then the card and its pieces, with the command that
@@ -410,6 +411,7 @@ export function DesignView() {
           </div>
         </section>
 
+        <Elsewhere />
         <Components />
       </main>
     </div>

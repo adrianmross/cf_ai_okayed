@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@okayed/design/ui/popov
 import { Smooth } from "@okayed/design/ui/smooth";
 import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
+import { questionOf } from "@okayed/messages";
 import { describeRule, riskAtLeast, riskOf } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { useAgent } from "agents/react";
@@ -19,7 +20,7 @@ import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, Squar
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, questionOf, type Ask } from "../components/approval-looks";
+import { BoxAsk, LineAsk, MarkButton, ReplyAnswer, ReplyAnswers, ReplyQuestion, type Ask } from "../components/approval-looks";
 import { useRuleFromCard } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";

@@ -147,6 +147,9 @@ try {
   await page.mouse.move(deny.x - 320, deny.y + 6, { steps: 8 });
   await page.mouse.up();
   check(await line.getByText("Okay, production stays on #179.").waitFor({ timeout: 5000 }).then(() => true, () => false), "pressing Deny and swiping left in one movement denies, with no wait for a hold");
+  const elsewhere = page.locator("#elsewhere");
+  await elsewhere.locator('[data-place="slack"]').getByRole("button", { name: "Don't allow" }).click();
+  check(await elsewhere.getByRole("button", { name: "Don't allow" }).count() === 0 && await elsewhere.locator('[data-place="text"]').getByText("Not allowed:").isVisible(), "the same request shows as a message elsewhere, and answered in one place it's answered in all");
   await page.goto(`${WEB}/playground/#components`);
   await page.waitForURL("**/design#card", { timeout: 10000 });
   await page.locator("#card").getByRole("button", { name: "Tap", exact: true }).or(page.locator("#card").getByRole("radio", { name: "Tap", exact: true })).click();

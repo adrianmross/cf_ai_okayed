@@ -145,6 +145,7 @@ packages/interop     other permission systems: an organization's policy by group
 packages/design      okayed's design system: tokens, the latest shadcn components, AI Elements for chat, and
                      okayed's approval card, receipts, rule tiles and Shortcuts-style editor, also served as a
                      shadcn registry (docs/design-system.md)
+packages/messages    a request written for a phone, Slack, Teams, Discord, email, a terminal and more; sends nothing
 packages/client      a dependency-free client for agents: ask, wait, merge
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
