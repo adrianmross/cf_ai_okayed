@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { openGrantEvent, publicKeyOf, signEvent, verifyEvent } from "@okayed/grant";
+import { checkApproval } from "@okayed/approver";
+import { openGrantEvent, publicKeyOf, sha256Hex, signEvent, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -62,6 +63,26 @@ describe("approver apps: approvals pushed to another device", () => {
     expect(item.sentence).toMatch(/^Lets assistant merge PR #182/);
   });
 
+  it("sends the whole draft, which the app words the same way okayed does", async () => {
+    const { r, item } = await pending();
+    const check = checkApproval(item, NOW);
+    if (!check.ok) throw new Error(check.reason);
+    expect(check).toMatchObject({ card: r.cardId, sentence: item.sentence, why: "reviewed and green", also: [], risk: "high" });
+    expect(check.okayedSays).toBeUndefined();
+    expect(check.what.kind).toBe("grant");
+  });
+
+  it("sends new rules whole too, and adds them once the app allows it", async () => {
+    await t.svc.chat("always allow merges in adrianmross/okayed when checks pass for 2 weeks");
+    const [item] = await t.svc.inbox(signedGet(PHONE), INBOX);
+    const check = checkApproval(item, NOW);
+    if (!check.ok) throw new Error(check.reason);
+    expect(check.what.kind).toBe("rules");
+    expect(check.okayedSays).toBeUndefined();
+    await t.svc.answer(answer(item!, "allow"));
+    expect((await t.svc.snapshot()).policy.layers.at(-1)!.rules).toHaveLength(1);
+  });
+
   it("issues the grant when the app allows it, with its signed answer as the proof", async () => {
     const { r, item } = await pending();
     const e = answer(item, "allow");
@@ -104,6 +125,38 @@ describe("approver apps: approvals pushed to another device", () => {
     await expect(t.svc.inbox(signedGet(STRANGER), INBOX)).rejects.toThrow(/isn't paired/);
     await expect(t.svc.inbox(signedGet(PHONE, "https://evil.example/inbox"), INBOX)).rejects.toThrow(/another URL/);
     await expect(t.svc.inbox(signedGet(PHONE, INBOX, NOW - 600), INBOX)).rejects.toThrow(/too old/);
+  });
+
+  describe("pairing by code", () => {
+    const JOIN = "https://okayed.example/api/u/u1/approvers/join";
+    const join = (code: string, key = STRANGER, sent?: string) => {
+      const body = JSON.stringify({ code, name: "My iPhone" });
+      const e = signEvent({ kind: 27235, created_at: t.clock.now(), tags: [["u", JOIN], ["method", "POST"], ["payload", sha256Hex(body)]], content: "" }, key);
+      return t.svc.joinApprover(`Nostr ${btoa(JSON.stringify(e))}`, JOIN, sent ?? body);
+    };
+
+    it("pairs the key that signed, once", async () => {
+      const { code } = await t.svc.inviteApprover();
+      expect(await join(code)).toEqual({ pubkey: publicKeyOf(STRANGER), name: "My iPhone" });
+      expect((await t.svc.snapshot()).approvers.map((a) => a.name)).toEqual(["Phone", "My iPhone"]);
+      await expect(join(code, new Uint8Array(32).fill(5))).rejects.toThrow(/was used or has expired/);
+    });
+
+    it("refuses a wrong, replaced or expired code", async () => {
+      const old = await t.svc.inviteApprover();
+      const { code } = await t.svc.inviteApprover();
+      await expect(join("0".repeat(32))).rejects.toThrow(/was used or has expired/);
+      await expect(join(old.code)).rejects.toThrow(/was used or has expired/);
+      t.clock.advance(601);
+      await expect(join(code)).rejects.toThrow(/was used or has expired/);
+      expect((await t.svc.snapshot()).approvers).toHaveLength(1);
+    });
+
+    it("refuses a body the signature doesn't cover, and keeps the code", async () => {
+      const { code } = await t.svc.inviteApprover();
+      await expect(join(code, STRANGER, JSON.stringify({ code, name: "Someone else" }))).rejects.toThrow(/another body/);
+      expect((await join(code)).name).toBe("My iPhone");
+    });
   });
 
   it("stops pushing once the app is unpaired", async () => {
