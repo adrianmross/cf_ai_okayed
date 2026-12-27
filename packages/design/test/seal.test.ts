@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, LIGHT_TONES, poseOf, trace, type Mood } from "../src/okayed/figure-model";
+import { advance, LIGHT_TONES, poseOf, trace, type Mood, type Point } from "../src/okayed/figure-model";
 import { SEAL_MIDDLE, sealEdge, sealRing, sealShape, sealWeave } from "../src/okayed/seal-model";
 
 const merge = (pr: number) => ({ act: "github.pr.merge", res: ["repo:adrianmross/okayed", `pr:${pr}`] });
@@ -22,16 +22,19 @@ describe("a permission's seal", () => {
     }
   });
 
+  /** How far out each point of a line is. */
+  const out = (line: Point[]) => line.map(([x, y]) => Math.hypot(x, y));
+
   it("closes, stays inside its circle, and leaves its middle clear, for any words", () => {
     for (const res of [[], [""], ["🦊"], ["x".repeat(500)], ...Array.from({ length: 40 }, (_, i) => [`pr:${i}`])]) {
       for (const risk of ["low", "high"] as const) {
         const shape = sealShape({ act: "a", res, risk });
         const weave = sealWeave(shape, 50);
         for (const line of [sealEdge(shape, 50), ...weave]) {
-          for (const [x, y] of line) expect(Math.hypot(x, y)).toBeLessThanOrEqual(50.001);
+          expect(Math.max(...out(line))).toBeLessThanOrEqual(50.001);
           expect(Math.hypot(line[0]![0] - line.at(-1)![0], line[0]![1] - line.at(-1)![1])).toBeLessThan(1e-6);
         }
-        for (const line of weave) for (const [x, y] of line) expect(Math.hypot(x, y)).toBeGreaterThan(50 * SEAL_MIDDLE);
+        for (const line of weave) expect(Math.min(...out(line))).toBeGreaterThan(50 * SEAL_MIDDLE);
       }
     }
   });
