@@ -33,7 +33,7 @@ export const ANSWER_SECONDS = 1.35;
 /** An answer arriving, as poses at the given times. It's played at 120 steps a second, whatever is asked for. */
 export function answerPoses({ from, to }: Pick<Answer, "from" | "to">, times: number[], tones: Tones): Pose[] {
   // It's the answer's mark from the first frame, unseen, so the mark has the same points all the way.
-  const at = { ...poseOf(from, tones), glyph: LOOKS[to].glyph };
+  const at = { ...poseOf(from, tones), glyph: poseOf(to).glyph };
   const out: Pose[] = [];
   const dt = 1 / 120;
   let t = 0;
