@@ -1,0 +1,25 @@
+{
+  "Version": 1,
+  "Metadata": {
+    "Project": "okayed",
+    "Description": "tick"
+  },
+  "Pattern": [
+    {
+      "Event": {
+        "Time": 0,
+        "EventType": "HapticTransient",
+        "EventParameters": [
+          {
+            "ParameterID": "HapticIntensity",
+            "ParameterValue": 0.35
+          },
+          {
+            "ParameterID": "HapticSharpness",
+            "ParameterValue": 1
+          }
+        ]
+      }
+    }
+  ]
+}

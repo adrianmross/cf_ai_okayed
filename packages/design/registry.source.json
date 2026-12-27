@@ -111,6 +111,7 @@
         "swipe-decide"
       ],
       "files": [
+        "src/okayed/figure-model.ts",
         "src/okayed/figure.tsx",
         "src/okayed/mark.tsx"
       ]

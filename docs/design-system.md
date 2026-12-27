@@ -56,6 +56,11 @@ green as you swipe to allow, and it shrinks as you swipe to deny. Once answered 
 while a small figure beside "Allowed" becomes the check. The figure is decorative: the same thing is always said in
 words.
 
+`figure-model.ts` has the figure's shapes and motion and draws nothing itself: `advance` moves a pose on, and `trace`
+hands its lines to a pen. The canvas, the files in [`packages/assets`](../packages/assets) (SVG, Lottie, emoji, sound,
+print) and [`packages/terminal`](../packages/terminal) all draw from it. Change it there, then run `pnpm registry` and
+`pnpm assets`.
+
 ## Colour
 
 All colours are OKLCH tokens, redefined under `.dark`. Only the logo and the money card's green are fixed.

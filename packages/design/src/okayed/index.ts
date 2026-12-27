@@ -13,6 +13,7 @@ export * from "./receipt";
 export * from "./tool-part";
 export * from "./rosette";
 export * from "./figure";
+export * from "./figure-model";
 export * from "./mark";
 export * from "./posture-model";
 export * from "./posture";

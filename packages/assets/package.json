@@ -1,0 +1,26 @@
+{
+  "name": "@okayed/assets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "okayed's figure outside the web app: animated SVG and Lottie, chat emoji, social art, sound, touch and print, all made from the same model.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./seal": "./src/seal.ts",
+    "./sound": "./src/sound.ts",
+    "./files/*": "./files/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "assets": "node src/build.ts"
+  },
+  "dependencies": {
+    "@okayed/design": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

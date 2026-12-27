@@ -1,0 +1,282 @@
+// The rosette without a page: how it looks in each mood, how it gets from one to the next, and the lines that makes.
+// Nothing here draws. A canvas, an SVG, a terminal and a film each bring a pen (`trace`) and get the same figure.
+import type { Risk } from "@/lib/okayed/engine";
+import type { Mode } from "@/components/okayed/swipe-model";
+
+/** What the figure is doing: loading, asking at a risk, or how it was answered. */
+export type Mood = "loading" | Risk | "allowed" | "always" | "denied" | "expired";
+
+/** A swipe under way: which answer it's going for, and how far along it is (0 to 1). */
+export interface Feel {
+  mode: Mode;
+  progress: number;
+}
+
+export type Rgb = [number, number, number];
+export type Point = [number, number];
+export type Glyph = "check" | "cross" | "forever";
+
+const TAU = Math.PI * 2;
+export const PETALS = 12;
+export const THORNS = 18;
+
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+export const smooth = (v: number) => {
+  const t = clamp(v);
+  return t * t * (3 - 2 * t);
+};
+
+/** Along a stroke's points, by length: 0 is its start, 1 its end. */
+function along(points: Point[], u: number): Point {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]));
+  let left = u * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i]! || i === lengths.length - 1) {
+      const t = clamp(left / lengths[i]!);
+      return [mix(points[i]![0], points[i + 1]![0], t), mix(points[i]![1], points[i + 1]![1], t)];
+    }
+    left -= lengths[i]!;
+  }
+  return points[0]!;
+}
+
+// A check, on a circle of radius 1.
+const CHECK: Point[] = [[-0.42, 0.04], [-0.124, 0.336], [0.44, -0.296]];
+const ARM = 0.33;
+/** How much larger than its place in the logo a mark is drawn, on its own. */
+export const GLYPH = 2;
+
+/** Where the angle `t` of a closed line lands once the line has become a check, a cross or an endless loop. */
+export function glyphPoint(glyph: Glyph, t: number): Point {
+  const turn = (((t / TAU) % 1) + 1) % 1;
+  if (glyph === "check") {
+    // Out along the check and back. It starts on the left, where a circle's own left side already is.
+    const from = (turn + 0.5) % 1;
+    return along(CHECK, 1 - Math.abs(from * 2 - 1));
+  }
+  if (glyph === "cross") {
+    // Out to each corner and back through the middle.
+    const reach = Math.abs(Math.cos(2 * (t - Math.PI / 4))) ** 1.5;
+    const quarter = Math.PI / 4 + Math.floor((turn * TAU) / (Math.PI / 2)) * (Math.PI / 2);
+    return [Math.cos(quarter) * reach * ARM * Math.SQRT2, Math.sin(quarter) * reach * ARM * Math.SQRT2];
+  }
+  const d = 1 + Math.sin(t) ** 2;
+  return [(0.56 * Math.cos(t)) / d, (0.86 * Math.sin(t) * Math.cos(t)) / d];
+}
+
+/** The finished mark's own strokes. The lines that gather into it run over each other, so only this has a clean edge. */
+export function glyphStrokes(glyph: Glyph): Point[][] {
+  if (glyph === "check") return [CHECK];
+  if (glyph === "cross") return [[[-ARM, -ARM], [ARM, ARM]], [[ARM, -ARM], [-ARM, ARM]]];
+  return [Array.from({ length: 121 }, (_, k) => glyphPoint(glyph, (k / 120) * TAU))];
+}
+
+/** A line's radius at an angle: soft petals, or thorns as `thorn` goes to 1, with a tremble on top. */
+export function lineRadius(t: number, phase: number, swell: number, thorn: number, tremble: number, clock: number): number {
+  const petal = Math.cos(PETALS * t + phase);
+  const point = thorn > 0.001 ? 2 * ((1 + Math.cos(THORNS * t + phase)) / 2) ** 3 - 0.6 : 0;
+  const shake = tremble > 0.001 ? tremble * (Math.sin(5 * t + clock * 9) * Math.sin(3 * t - clock * 13)) : 0;
+  return 1 + swell * mix(petal, point, thorn) + shake;
+}
+
+/** Which of the theme's colours it takes. */
+export type FigureTone = "calm" | "danger" | "allow" | "quiet";
+
+export interface Look {
+  /** How far petals swell, how pointed they are, how much they shake, how fast the weaves turn. */
+  swell: number;
+  thorn: number;
+  tremble: number;
+  spin: number;
+  size: number;
+  alpha: number;
+  tone: FigureTone;
+  glyph?: Glyph;
+}
+
+export const LOOKS: Record<Mood, Look> = {
+  loading: { swell: 0.16, thorn: 0, tremble: 0, spin: 1.1, size: 0.9, alpha: 1, tone: "calm" },
+  low: { swell: 0.07, thorn: 0, tremble: 0, spin: 0.1, size: 0.96, alpha: 0.8, tone: "calm" },
+  medium: { swell: 0.11, thorn: 0, tremble: 0.003, spin: 0.18, size: 0.98, alpha: 0.85, tone: "calm" },
+  high: { swell: 0.15, thorn: 0.8, tremble: 0.008, spin: 0.32, size: 0.98, alpha: 0.85, tone: "danger" },
+  critical: { swell: 0.19, thorn: 1, tremble: 0.013, spin: 0.45, size: 1, alpha: 0.9, tone: "danger" },
+  allowed: { swell: 0.1, thorn: 0, tremble: 0, spin: 0.06, size: 0.92, alpha: 1, tone: "allow", glyph: "check" },
+  always: { swell: 0.1, thorn: 0, tremble: 0, spin: 0.06, size: 0.92, alpha: 1, tone: "allow", glyph: "forever" },
+  denied: { swell: 0.02, thorn: 0, tremble: 0, spin: 0, size: 0.84, alpha: 0.9, tone: "quiet", glyph: "cross" },
+  expired: { swell: 0.02, thorn: 0, tremble: 0, spin: 0, size: 0.8, alpha: 0.45, tone: "quiet" },
+};
+
+/** Everything about the figure at one instant. */
+export interface Pose {
+  mood: Mood;
+  swell: number;
+  thorn: number;
+  tremble: number;
+  spin: number;
+  size: number;
+  alpha: number;
+  /** How far its lines have run into the answer's mark, and which mark. */
+  form: number;
+  glyph: Glyph;
+  /** The small kick as an answer lands. */
+  pulse: number;
+  rgb: Rgb;
+  /** How far the weaves have turned, the time for its tremble, and how long it's been there. */
+  turn: number;
+  clock: number;
+  born: number;
+  /** 0 to 1, in and out, while it loads. */
+  breath: number;
+}
+
+export type Tones = Record<FigureTone, Rgb>;
+
+/** The light theme's colours, for where there's no page to read them from. */
+export const LIGHT_TONES: Tones = { calm: [53, 92, 212], danger: [208, 28, 37], allow: [0, 129, 76], quiet: [93, 99, 111] };
+/** The dark theme's. */
+export const DARK_TONES: Tones = { calm: [105, 147, 250], danger: [250, 104, 101], allow: [69, 191, 130], quiet: [153, 159, 169] };
+
+/** A mood at rest, with nothing before it: for a still picture, or to start from. */
+export function poseOf(mood: Mood, tones: Tones = LIGHT_TONES): Pose {
+  const look = LOOKS[mood];
+  return { mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, rgb: [...tones[look.tone]], turn: 0, clock: 0, born: 9, breath: 0 };
+}
+
+/** A pose from which it arrives: smaller, unseen and about to draw itself. */
+export function arriving(mood: Mood, tones: Tones, { plain, ink }: { plain?: boolean; ink?: Rgb } = {}): Pose {
+  const at = poseOf(mood, tones);
+  return { ...at, size: at.size * 0.7, alpha: 0, form: plain ? 0 : at.form, rgb: [...(ink ?? at.rgb)], born: 0 };
+}
+
+export interface Moving {
+  mood: Mood;
+  from?: Mood;
+  feel?: Feel | null;
+  busy?: boolean;
+  plain?: boolean;
+  ink?: Rgb;
+  tones: Tones;
+}
+
+/** Moves a pose on by `dt` seconds, toward its mood and whatever a swipe is doing. `jump` goes there at once. */
+export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
+  // One that starts from another mood shows it for a moment first.
+  const target = p.from && at.born < 0.22 && !jump ? p.from : p.mood;
+  if (target !== at.mood) {
+    at.mood = target;
+    if (LOOKS[target].glyph) at.pulse = 1;
+  }
+  at.born += dt;
+  const mood = at.mood;
+  const look = LOOKS[mood];
+  const near = (from: number, to: number, rate: number) => (jump ? to : mix(from, to, 1 - Math.exp(-rate * dt)));
+  const asking = !look.glyph && mood !== "expired" && mood !== "loading";
+  const feel = asking ? p.feel : null;
+  const go = feel ? smooth(feel.progress) : 0;
+  const yes = feel && feel.mode !== "deny" ? go : 0;
+  const no = feel && feel.mode === "deny" ? go : 0;
+  const hold = feel && feel.mode === "deny" ? 0.35 : 0;
+
+  at.swell = near(at.swell, look.swell * (1 - 0.45 * yes - 0.8 * no), 9);
+  at.thorn = near(at.thorn, look.thorn * (1 - yes) * (1 - no), 9);
+  at.tremble = near(at.tremble, look.tremble * (1 - yes) * (1 - no), 9);
+  at.spin = near(at.spin, look.spin * (1 - no) + yes * 0.9 + (p.busy ? 1.6 : 0), 5);
+  // A ground that's been answered draws in and goes, as the mark it becomes arrives.
+  const gone = !!p.plain && !asking && mood !== "loading";
+  at.size = near(at.size, look.size * (1 - 0.18 * no + 0.03 * yes) * (gone ? 0.55 : 1), gone ? 2.6 : 7);
+  at.alpha = near(at.alpha, gone ? 0 : look.alpha, gone ? 3.2 : 5);
+  at.pulse = near(at.pulse, 0, 3.4);
+
+  const answered = !!look.glyph && !p.plain;
+  if (answered) at.glyph = look.glyph!;
+  else if (yes > 0 && at.form < 0.2) at.glyph = feel!.mode === "always" ? "forever" : "check";
+  // Answered, it runs to its shape in half a second, faster as it closes; a swipe only pulls at it.
+  const goal = answered ? 1 : p.plain ? 0 : yes * yes * 0.3;
+  at.form = jump ? goal : answered ? Math.min(1, at.form + dt * (0.9 + 2.6 * at.form)) : near(at.form, goal, 10);
+
+  const tone = p.ink ?? p.tones[look.tone];
+  const pull = Math.max(yes, no, hold);
+  const toward = p.ink ?? p.tones[yes > 0 ? "allow" : "quiet"];
+  for (let i = 0; i < 3; i++) at.rgb[i] = near(at.rgb[i]!, mix(tone[i]!, toward[i]!, Math.min(1, pull * 1.6)), 8);
+
+  at.turn += at.spin * dt;
+  at.clock += dt;
+  at.breath = mood === "loading" ? 0.5 + 0.5 * Math.sin(at.clock * 2.6) : 0;
+}
+
+/** What draws: one call to `begin` and one to `end` for each line, with its points between. */
+export interface Pen {
+  begin(alpha: number, width: number): void;
+  /** `lift` goes there without drawing: the start of a line, or of a cross's second stroke. */
+  to(x: number, y: number, lift: boolean): void;
+  end(): void;
+}
+
+export interface TraceOptions {
+  /** Its centre and radius. */
+  x: number;
+  y: number;
+  r: number;
+  /** Lines in each of the two weaves. */
+  lines?: number;
+  /** Points in each line; by default, enough for its size. */
+  points?: number;
+  fade?: number;
+  /** Leave the answer to a mark elsewhere. */
+  plain?: boolean;
+  /** Without drawing itself in. */
+  whole?: boolean;
+  /** Give the pen every line, the ones that can't be seen too, so each keeps its number from one frame to the next. */
+  every?: boolean;
+}
+
+/** Draws a pose with a pen: its two weaves, then the answer's mark as they arrive in it. */
+export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
+  const n = o.lines ?? 14;
+  const points = o.points ?? (o.r > 160 ? 540 : o.r > 90 ? 360 : 192);
+  const fade = o.fade ?? 1;
+  const r = o.r * at.size * (1 + at.pulse * 0.1);
+  // At a small size, fewer lines keep the weave open.
+  const crowd = smooth((o.r - 34) / 60);
+  for (const weave of [1, -1]) {
+    for (let i = 0; i < n; i++) {
+      const spare = i % 3 !== 0;
+      const share = i / n;
+      const base = mix(0.62, 1, share) * (1 - at.breath * 0.16 * (1 - share)) * r;
+      const phase = weave * share * Math.PI;
+      const spun = weave * at.turn * 0.5;
+      // One weave becomes the answer, line after line; the other goes.
+      const f = weave > 0 ? clamp(at.form * 1.5 - share * 0.5) ** 1.5 : 0;
+      const swell = weave < 0 ? mix(at.swell, 0.1, at.form) : at.swell;
+      // Drawn in as it arrives, and quicker when it's small.
+      const age = o.r < 40 ? at.born * 4 : at.born;
+      const reveal = age < 1.3 && !o.whole ? smooth((age * 1.5 - share * 0.6) / 0.9) : 1;
+      const ringed = weave < 0 && !o.plain ? 1 - smooth(at.form * 1.3) : 1;
+      const alpha = clamp(at.alpha * fade * ringed * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f) * (1 - smooth((f - 0.7) / 0.3)));
+      if (!o.every && (alpha < 0.01 || reveal <= 0)) continue;
+      pen.begin(alpha, o.r > 90 ? 0.7 : 0.9);
+      const last = Math.round(points * reveal);
+      for (let k = 0; k <= last; k++) {
+        const t = (k / points) * TAU;
+        const rad = base * lineRadius(t, phase, swell, at.thorn, at.tremble, at.clock);
+        const a = t + spun * (1 - f);
+        let x = rad * Math.cos(a);
+        let y = rad * Math.sin(a);
+        if (f > 0) {
+          const [gx, gy] = glyphPoint(at.glyph, t);
+          x = mix(x, gx * r * GLYPH, f);
+          y = mix(y, gy * r * GLYPH, f);
+        }
+        pen.to(o.x + x, o.y + y, k === 0);
+      }
+      pen.end();
+    }
+  }
+  // The mark itself, as the lines arrive: it fills out to its full weight, and is all that's left.
+  const solid = o.plain ? 0 : clamp((at.form - 0.5) / 0.5);
+  if (solid <= 0 && !o.every) return;
+  pen.begin(clamp(at.alpha * 1.2) * fade * smooth(solid * 2), r * GLYPH * 0.2 * solid ** 1.5);
+  for (const stroke of glyphStrokes(at.glyph)) stroke.forEach(([x, y], k) => pen.to(o.x + x * r * GLYPH, o.y + y * r * GLYPH, k === 0));
+  pen.end();
+}

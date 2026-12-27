@@ -551,6 +551,11 @@
       ],
       "files": [
         {
+          "path": "registry/components/okayed/figure-model.ts",
+          "type": "registry:component",
+          "target": "components/okayed/figure-model.ts"
+        },
+        {
           "path": "registry/components/okayed/figure.tsx",
           "type": "registry:component",
           "target": "components/okayed/figure.tsx"

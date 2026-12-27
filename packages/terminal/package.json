@@ -1,0 +1,22 @@
+{
+  "name": "@okayed/terminal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "okayed's figure in a terminal: it turns while an agent waits for a person, and becomes the answer.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "demo": "node src/demo.ts"
+  },
+  "dependencies": {
+    "@okayed/design": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}
