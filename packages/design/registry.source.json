@@ -156,6 +156,35 @@
       ]
     },
     {
+      "name": "okayed-weave",
+      "type": "registry:lib",
+      "title": "okayed weave",
+      "description": "okayed's own code for a camera, drawn in a seal's lines: where the lines run, the bytes they carry, and the reader. Pure TypeScript, no dependencies.",
+      "dir": "../weave/src",
+      "target": "lib/okayed/weave"
+    },
+    {
+      "name": "proof-seal",
+      "type": "registry:component",
+      "title": "Proof seal",
+      "description": "A permission's seal whose lines are a proof a camera reads: its id, its issuer's fresh signature, or the whole signed grant in a seal that moves. Plus the figure's lines settling into it, and the camera that reads it.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "okayed-tokens",
+        "okayed-engine",
+        "okayed-weave",
+        "okayed-primitives",
+        "figure",
+        "permission-seal"
+      ],
+      "files": [
+        "src/okayed/proof-model.ts",
+        "src/okayed/proof-seal.tsx"
+      ]
+    },
+    {
       "name": "done-mark",
       "type": "registry:component",
       "title": "Done mark",

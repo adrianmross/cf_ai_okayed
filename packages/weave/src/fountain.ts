@@ -1,5 +1,5 @@
-import { check16, roomOf, type Frame } from "./frame.ts";
-import type { Layout } from "./layout.ts";
+import { check16, frameBits, roomOf, type Frame } from "./frame.ts";
+import { signsOf, type Layout, type Signs } from "./layout.ts";
 
 // A message longer than one weave holds goes out as an endless run of weaves. The first few are its pieces in order;
 // every one after is several pieces mixed together (XOR). A reader keeps whatever it catches, in any order, and has
@@ -57,6 +57,11 @@ export function streamOf(layout: Layout, message: Uint8Array): Stream {
       return { kind: "part", check, of, mix, body };
     },
   };
+}
+
+/** Weave number `n` of a stream as the leans to draw. */
+export function signsAt(layout: Layout, stream: Stream, n: number): Signs {
+  return signsOf(layout, frameBits(layout, stream.frame(n)));
 }
 
 /** Gathers weaves as they're read, in any order, until the message is whole. */

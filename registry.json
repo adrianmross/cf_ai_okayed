@@ -634,6 +634,78 @@
       ]
     },
     {
+      "name": "okayed-weave",
+      "type": "registry:lib",
+      "title": "okayed weave",
+      "description": "okayed's own code for a camera, drawn in a seal's lines: where the lines run, the bytes they carry, and the reader. Pure TypeScript, no dependencies.",
+      "files": [
+        {
+          "path": "registry/lib/okayed/weave/fountain.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/fountain.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/frame.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/frame.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/gf.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/gf.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/index.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/index.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/layout.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/layout.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/read.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/read.ts"
+        },
+        {
+          "path": "registry/lib/okayed/weave/scan.ts",
+          "type": "registry:lib",
+          "target": "lib/okayed/weave/scan.ts"
+        }
+      ]
+    },
+    {
+      "name": "proof-seal",
+      "type": "registry:component",
+      "title": "Proof seal",
+      "description": "A permission's seal whose lines are a proof a camera reads: its id, its issuer's fresh signature, or the whole signed grant in a seal that moves. Plus the figure's lines settling into it, and the camera that reads it.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "adrianmross/okayed/okayed-tokens",
+        "adrianmross/okayed/okayed-engine",
+        "adrianmross/okayed/okayed-weave",
+        "adrianmross/okayed/okayed-primitives",
+        "adrianmross/okayed/figure",
+        "adrianmross/okayed/permission-seal"
+      ],
+      "files": [
+        {
+          "path": "registry/components/okayed/proof-model.ts",
+          "type": "registry:component",
+          "target": "components/okayed/proof-model.ts"
+        },
+        {
+          "path": "registry/components/okayed/proof-seal.tsx",
+          "type": "registry:component",
+          "target": "components/okayed/proof-seal.tsx"
+        }
+      ]
+    },
+    {
       "name": "done-mark",
       "type": "registry:component",
       "title": "Done mark",

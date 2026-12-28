@@ -4,7 +4,7 @@
 //   node packages/design/scripts/build-registry.mjs <out-dir> [base-url]  one JSON file per item, to serve from a site
 //
 // Reads registry.source.json. Components are written in this package with imports relative to it; the registry rewrites
-// them to shadcn's aliases (@/components/ui, @/lib/utils, @/components/okayed, @/lib/okayed/engine), and the theme is
+// them to shadcn's aliases (@/components/ui, @/lib/utils, @/components/okayed, @/lib/okayed/engine and weave), and the theme is
 // read from okayed.css. The first form is committed, so people can install straight from GitHub:
 //   npx shadcn add adrianmross/okayed/approval-card
 // The second is part of the web build: npx shadcn add <base-url>/approval-card.json
@@ -26,13 +26,15 @@ const target = (file) => `components/${relative(SRC, file).replace(/^ai\//, "ai-
 function componentImports(code, file) {
   return code
     .replace(/from "(\.\.?\/[\w./-]+)"/g, (whole, spec) => {
-      const to = relative(SRC, resolve(dirname(file), spec));
+      // A model another model uses is named with its extension, so Node can run it as it is. Apps do without.
+      const to = relative(SRC, resolve(dirname(file), spec)).replace(/\.ts$/, "");
       if (to === "lib/utils") return 'from "@/lib/utils"';
       if (to.startsWith("ai/")) return `from "@/components/ai-elements/${to.slice(3)}"`;
       if (to.startsWith("ui/") || to.startsWith("okayed/")) return `from "@/components/${to}"`;
       return whole;
     })
-    .replace(/from "@okayed\/engine"/g, 'from "@/lib/okayed/engine"');
+    .replace(/from "@okayed\/engine"/g, 'from "@/lib/okayed/engine"')
+    .replace(/from "@okayed\/weave"/g, 'from "@/lib/okayed/weave"');
 }
 
 /** The engine imports its own files with a .ts extension; most apps don't allow that. */

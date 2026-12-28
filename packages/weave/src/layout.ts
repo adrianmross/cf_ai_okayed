@@ -39,8 +39,8 @@ export const CUTS: readonly Cut[] = [
 
 /** The middle's edge, and where the lines begin and end, with the whole seal 1 out. */
 export const HUB = 0.4;
-const INNER = 0.44;
-const OUTER = 0.935;
+export const INNER = 0.44;
+export const OUTER = 0.935;
 /**
  * How far a line leans for a bit, as a share of the gap to the next line. Neighbours' cells are half a cell apart, so
  * where one leans most the other doesn't lean, and they stay clear of each other. More reads better and looks worse:
@@ -151,6 +151,18 @@ export function signsOf(layout: Layout, bits: ArrayLike<number>): Signs {
     signs.push(out);
   }
   return signs;
+}
+
+/** Part of the way from one weave to the next, for a seal that moves: 0 is `from` and 1 is `to`. */
+export function between(from: ArrayLike<number>[], to: ArrayLike<number>[], amount: number): Float32Array[] {
+  "worklet";
+  const out: Float32Array[] = [];
+  for (let j = 0; j < from.length; j++) {
+    const line = new Float32Array(from[j]!.length);
+    for (let k = 0; k < line.length; k++) line[k] = from[j]![k]! + (to[j]![k]! - from[j]![k]!) * amount;
+    out.push(line);
+  }
+  return out;
 }
 
 /**

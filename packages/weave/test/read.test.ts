@@ -3,6 +3,7 @@ import { Gather, streamOf } from "../src/fountain.ts";
 import { frameBits, type Frame } from "../src/frame.ts";
 import { CUTS, layoutOf, PROFILES, signsOf, type Layout } from "../src/layout.ts";
 import { readWeave, type Reading } from "../src/read.ts";
+import { Scanner } from "../src/scan.ts";
 import { LOOKS, photograph, type Look, type Shot } from "./camera.ts";
 import { bytes, numbers } from "./numbers.ts";
 
@@ -81,12 +82,14 @@ describe("reading a weave from a photograph", () => {
   });
 
   it("reads in poor light when the middle has a ring drawn round it", () => {
-    const layout = layoutOf(open, cut("flower"));
-    const frame = streamOf(layout, message).frame(0);
-    const dim = shot({ blur: 1.2, noise: 30, tilt: 0.25, toward: 2, turn: 1 });
-    // The edge of a filled middle is the faintest thing in a seal, and the first thing grain hides.
-    expect(readWeave(seal(layout, frame, "night", dim))?.frame).toBeUndefined();
-    expect(whole(readWeave(seal(layout, frame, { ...LOOKS.night!, ring: true }, dim)))).toEqual(message);
+    // The edge of a filled middle is the faintest thing in a seal, and the first thing grain hides. A ring in the
+    // lines' own colour is as plain as they are: with it, this much grain reads; without it, mostly it doesn't.
+    const frameOf = (layout: Layout) => streamOf(layout, message).frame(0);
+    for (const [k, name] of ["rings", "lattice", "flower"].entries()) {
+      const layout = layoutOf(open, cut(name));
+      const dim = shot({ blur: 1.2, noise: 30, tilt: 0.25, toward: 2 * k, turn: k, seed: 40 + k });
+      expect(whole(readWeave(seal(layout, frameOf(layout), { ...LOOKS.seal!, ring: true }, dim)))).toEqual(message);
+    }
   });
 
   it("finds nothing where there's no weave", () => {
@@ -147,6 +150,37 @@ describe("a moving weave", () => {
     const following = performance.now() - at;
     expect(followed?.frame).toEqual(stream.frame(1));
     expect(following).toBeLessThan(finding / 2);
+  });
+});
+
+describe("a scanner", () => {
+  it("has a still seal's message from one picture and a moving seal's from a few", () => {
+    const layout = layoutOf(open, cut("rings"));
+    const short = bytes(numbers(41), 33);
+    const scanner = new Scanner();
+    expect(scanner.see(seal(layout, streamOf(layout, short).frame(0), "seal", shot())).message).toEqual(short);
+    scanner.reset();
+    const long = bytes(numbers(42), 140);
+    const stream = streamOf(layout, long);
+    let seen = scanner.see(seal(layout, stream.frame(7), "seal", shot()));
+    expect(seen.message).toBeUndefined();
+    expect(seen.progress).toBeCloseTo(1 / stream.pieces);
+    for (let k = 8; !seen.message && k < 20; k++) seen = scanner.see(seal(layout, stream.frame(k), "seal", shot({ x: 222 + k - 7, seed: k })));
+    expect(seen.message).toEqual(long);
+  });
+
+  it("starts over when it's shown another seal", () => {
+    const layout = layoutOf(open, cut("flower"));
+    const one = streamOf(layout, bytes(numbers(43), 100));
+    const other = bytes(numbers(44), 100);
+    const two = streamOf(layout, other);
+    const scanner = new Scanner();
+    scanner.see(seal(layout, one.frame(0), "ember", shot()));
+    scanner.see(seal(layout, one.frame(1), "ember", shot()));
+    let seen = scanner.see(seal(layout, two.frame(0), "ember", shot()));
+    expect(seen.progress).toBeCloseTo(1 / two.pieces);
+    for (let k = 1; !seen.message && k < 12; k++) seen = scanner.see(seal(layout, two.frame(k), "ember", shot()));
+    expect(seen.message).toEqual(other);
   });
 });
 

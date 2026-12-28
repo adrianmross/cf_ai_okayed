@@ -25,6 +25,8 @@ export interface Reading {
   mirrored: boolean;
   /** Lines darker than what's under them. */
   dark: boolean;
+  /** Which of the picture's colours the lines were read in: 0 for all together, then red, green and blue. */
+  colour: number;
   /** How well the bearing line matched, from 0 to 1. Above about 0.5 there's a weave here, read or not. */
   match: number;
   /** For each bit, how sure: above 0 the line leans out. Add these up over several pictures of a still weave. */
@@ -55,11 +57,43 @@ interface Plane {
   h: number;
 }
 
-function grey(p: Picture): Plane {
+/**
+ * A picture's brightness: all its colours together (0), or its red, green or blue alone (1 to 3). White lines on
+ * yellow hardly differ in brightness and differ a great deal in blue.
+ */
+function plane(p: Picture, colour: number): Plane {
   const v = new Float32Array(p.width * p.height);
   const d = p.data;
-  for (let i = 0, j = 0; i < v.length; i++, j += 4) v[i] = 0.299 * d[j]! + 0.587 * d[j + 1]! + 0.114 * d[j + 2]!;
+  if (colour) for (let i = 0, j = colour - 1; i < v.length; i++, j += 4) v[i] = d[j]!;
+  else for (let i = 0, j = 0; i < v.length; i++, j += 4) v[i] = 0.299 * d[j]! + 0.587 * d[j + 1]! + 0.114 * d[j + 2]!;
   return { v, w: p.width, h: p.height };
+}
+
+/** The same four, each pixel the average of `by` by `by` of the picture's. */
+function small(p: Picture, by: number): Plane[] {
+  const w = Math.floor(p.width / by);
+  const h = Math.floor(p.height / by);
+  const out = [0, 1, 2, 3].map((): Plane => ({ v: new Float32Array(w * h), w, h }));
+  const d = p.data;
+  const each = 1 / (by * by);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < by; j++) {
+        for (let i = 0, at = ((y * by + j) * p.width + x * by) * 4; i < by; i++, at += 4) {
+          r += d[at]!;
+          g += d[at + 1]!;
+          b += d[at + 2]!;
+        }
+      }
+      const k = y * w + x;
+      out[0]!.v[k] = (0.299 * r + 0.587 * g + 0.114 * b) * each;
+      out[1]!.v[k] = r * each;
+      out[2]!.v[k] = g * each;
+      out[3]!.v[k] = b * each;
+    }
+  }
+  return out;
 }
 
 /** Smaller by a whole number, each pixel the average of those it covers. */
@@ -134,27 +168,39 @@ interface Guess {
   c: number;
   d: number;
   weight: number;
+  /** Which of the picture's colours its lines show best in: 0 for all together. */
+  colour: number;
 }
 
 /**
  * Places that are busy with fine detail in the shape of a ring. A weave's lines fill a band evenly, so the band's
  * middle and its spread in each direction say where the seal is and how it's tipped, whatever else it's drawn with.
  */
-function guesses(g: Plane, near?: ReadOptions["near"]): Guess[] {
-  const by = Math.max(1, Math.round(Math.max(g.w, g.h) / 240));
-  const s = shrunk(g, by);
-  const { w, h } = s;
-  // How busy: the difference from a slightly softer picture, squared and spread.
-  const smooth = soften(s, 2, 2);
-  const busy: Plane = { v: new Float32Array(w * h), w, h };
-  for (let i = 0; i < busy.v.length; i++) busy.v[i] = (s.v[i]! - smooth.v[i]!) ** 2;
-  const spread = soften(busy, Math.max(2, Math.round(Math.min(w, h) / 60)), 2).v;
+function guesses(p: Picture, near?: ReadOptions["near"]): Guess[] {
+  const by = Math.max(1, Math.round(Math.max(p.width, p.height) / 240));
+  const all = small(p, by);
+  const { w, h } = all[0]!;
+  // How busy, in each colour: the difference from a slightly softer picture, squared and spread.
+  const reach = Math.max(2, Math.round(Math.min(w, h) / 60));
+  const busy = all.map((s) => {
+    const smooth = soften(s, 2, 2);
+    const fine: Plane = { v: new Float32Array(w * h), w, h };
+    for (let i = 0; i < fine.v.length; i++) fine.v[i] = (s.v[i]! - smooth.v[i]!) ** 2;
+    return soften(fine, reach, 2).v;
+  });
+  // A place is as busy as its busiest colour.
+  const spread = new Float32Array(w * h);
   let top = 0;
-  for (const v of spread) if (v > top) top = v;
+  for (let i = 0; i < spread.length; i++) {
+    const v = Math.max(busy[0]![i]!, busy[1]![i]!, busy[2]![i]!, busy[3]![i]!);
+    spread[i] = v;
+    if (v > top) top = v;
+  }
   const out: Guess[] = [];
   const seen = new Uint8Array(w * h);
   const stack: number[] = [];
-  for (const share of [0.3, 0.15]) {
+  // Print beside a seal can be far busier than the seal, so the bar is lowered step by step.
+  for (const share of [0.3, 0.15, 0.07, 0.03]) {
     seen.fill(0);
     for (let start = 0; start < spread.length; start++) {
       if (seen[start] || spread[start]! < top * share) continue;
@@ -190,7 +236,7 @@ function guesses(g: Plane, near?: ReadOptions["near"]): Guess[] {
       const a = ((vxx + det) / k) * by;
       const b = (vxy / k) * by;
       const d = ((vyy + det) / k) * by;
-      // A ring covers this much of the disc it spans; a solid patch or a streak doesn't.
+      // A ring covers this much of the disc it spans; a streak or a scatter doesn't.
       const area = n * by * by;
       const ring = Math.PI * (a * d - b * b) * (0.96 ** 2 - 0.41 ** 2);
       const fit = area / ring;
@@ -200,11 +246,25 @@ function guesses(g: Plane, near?: ReadOptions["near"]): Guess[] {
       const r = Math.sqrt(a * d - b * b);
       const close = near ? Math.exp(-((x - near.x) ** 2 + (y - near.y) ** 2) / (2 * (near.r * 0.5) ** 2)) : 1;
       if (out.some((o) => Math.hypot(o.x - x, o.y - y) < r * 0.1 && Math.abs(Math.sqrt(o.a * o.d - o.b * o.b) / r - 1) < 0.08)) continue;
-      out.push({ x, y, a, b, c: b, d, weight: n * close * (1 - Math.abs(Math.log(fit))) });
+      // Which colour its lines show best in, going by the band the lines are in: the seal's edge against the page
+      // is busy too, and says nothing about them. All colours together unless one alone is much better, since one
+      // colour's grain is rougher.
+      const each = [0, 0, 0, 0];
+      const inv = (by * by) / (a * d - b * b);
+      const out0 = Math.ceil((Math.max(a, d) / by) * 0.75);
+      for (let j = Math.max(0, Math.floor(my - out0)); j <= Math.min(h - 1, my + out0); j++) {
+        for (let i = Math.max(0, Math.floor(mx - out0)); i <= Math.min(w - 1, mx + out0); i++) {
+          const at = Math.hypot(((d / by) * (i - mx) - (b / by) * (j - my)) * inv, ((a / by) * (j - my) - (b / by) * (i - mx)) * inv);
+          if (at > 0.42 && at < 0.66) for (let c = 0; c < 4; c++) each[c]! += busy[c]![j * w + i]!;
+        }
+      }
+      let colour = 0;
+      for (let c = 1; c < 4; c++) if (each[c]! > each[colour]! * (colour ? 1 : 1.6)) colour = c;
+      out.push({ x, y, a, b, c: b, d, weight: n * close * (1 - Math.abs(Math.log(fit))), colour });
     }
   }
-  if (near) out.push({ x: near.x, y: near.y, a: near.r, b: 0, c: 0, d: near.r, weight: 0 });
-  return out.sort((p, q) => q.weight - p.weight).slice(0, 4);
+  if (near) out.push({ x: near.x, y: near.y, a: near.r, b: 0, c: 0, d: near.r, weight: 0, colour: 0 });
+  return out.sort((p, q) => q.weight - p.weight).slice(0, 6);
 }
 
 // ---------- how a weave's cells lie ----------
@@ -333,17 +393,21 @@ function hubs(g: Plane, guess: Guess): Pose[] {
   }
   // Roughly first, from a middle that may be well off; then again from the middle of what that found, where a circle
   // round it is the same distance out all the way and can be followed closely.
-  const rough = rings(edge, by, guess, 0.2, 0.62, 0.02, 0.45);
+  // Both ways: heading-led for a middle that's well off, and plainly for a grainy picture, where an edge wanders
+  // from ray to ray and has no heading worth following.
+  const rough = [...rings(edge, by, guess, 0.1, 0.62, 0.014, 0.45), ...rings(edge, by, guess, 0.2, 0.62, 0.02, 0.45, false)];
+  // The smoothest first: grain and icons make tracks too, and rougher ones.
+  rough.sort((p, q) => p.rough - q.rough);
   const out: Pose[] = [];
   const centres: Guess[] = [];
   for (const e of rough) {
     if (centres.some((c) => Math.hypot(c.x - e.x, c.y - e.y) < r * 0.012)) continue;
     // The same middle and tip, at the guess's size.
     const grow = r / Math.sqrt(e.a * e.d - e.b * e.b);
-    centres.push({ x: e.x, y: e.y, a: e.a * grow, b: e.b * grow, c: e.b * grow, d: e.d * grow, weight: 0 });
+    centres.push({ x: e.x, y: e.y, a: e.a * grow, b: e.b * grow, c: e.b * grow, d: e.d * grow, weight: 0, colour: guess.colour });
   }
-  for (const centre of centres.slice(0, 3)) {
-    for (const e of rings(edge, by, centre, 0.2, 0.62, 0.006, 0.7)) {
+  for (const centre of centres.slice(0, 4)) {
+    for (const e of rings(edge, by, centre, 0.2, 0.62, 0.006, 0.7, false)) {
       if (e.rough > 0.012) continue;
       // The ellipse is the circle 0.4 out; the whole seal is that much larger.
       const pose: Pose = [e.a / HUB, e.b / HUB, e.x, e.b / HUB, e.d / HUB, e.y, 0, 0];
@@ -355,16 +419,18 @@ function hubs(g: Plane, guess: Guess): Pose[] {
   // The middle's edge is inside everything else that goes round; a line of the weave that passed for an edge isn't.
   const size = (p: Pose) => Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3]));
   out.sort((p, q) => size(p) - size(q));
-  // A middle drawn as a ring has two edges, one each side of the line, a few pixels apart. The circle is the line's
-  // own middle, so that goes in ahead of the pair. The first line of the weave is further out than that, however
-  // small the seal.
+  // A middle drawn as a ring has two edges, one each side of the line, a few pixels apart and round the same point.
+  // The circle is the line's own middle, so that goes in ahead of the pair. The first line of the weave is further
+  // out than that, however small the seal.
   const found: Pose[] = [];
+  const paired = new Set<Pose>();
   for (let i = 0; i < out.length; i++) {
     const p = out[i]!;
-    const q = out[i + 1];
-    if (q && (size(q) - size(p)) * HUB <= Math.max(5.3 * by, 0.026 * size(p)) && Math.hypot(q[2] - p[2], q[5] - p[5]) <= size(p) * HUB * 0.03) {
+    if (paired.has(p)) continue;
+    const q = out.slice(i + 1).find((o) => !paired.has(o) && (size(o) - size(p)) * HUB <= Math.max(5.3 * by, 0.026 * size(p)) && Math.hypot(o[2] - p[2], o[5] - p[5]) <= Math.max(0.6 * by, size(p) * HUB * 0.008));
+    if (q) {
+      paired.add(q);
       found.push(p.map((v, k) => (v + q[k]!) / 2) as Pose, p, q);
-      i++;
     } else found.push(p);
   }
   return found.slice(0, 5);
@@ -380,7 +446,7 @@ interface Ellipse {
 }
 
 /** Edges that go all the way round a guess's middle, each as the ellipse nearest it. */
-function rings(edge: Plane, by: number, guess: Guess, from: number, to: number, near: number, share: number): Ellipse[] {
+function rings(edge: Plane, by: number, guess: Guess, from: number, to: number, near: number, share: number, steer = true): Ellipse[] {
   const r = Math.sqrt(Math.abs(guess.a * guess.d - guess.b * guess.c));
   const rays = 120;
   const step = 0.5 / (r / by);
@@ -416,31 +482,56 @@ function rings(edge: Plane, by: number, guess: Guess, from: number, to: number, 
       const track = [first];
       let last = first.at;
       let missed = 0;
+      // Seen from a middle that's off, a circle comes nearer and goes further as the rays go round, steadily: it's
+      // looked for where it was heading, so the edge beside it isn't taken for it where they run close.
+      let heading = 0;
       // An edge is about as strong all the way round, which a stray mark beside it isn't.
       let usual = first.strength;
       for (let n = 1; n < rays; n++) {
+        const due = last + heading * (1 + missed);
         let next: (typeof track)[number] | undefined;
         for (const p of peaks[(begin + n) % rays]!) {
-          if (p.strength < usual * 0.4 || p.strength > usual * 2.5 || Math.abs(p.at - last) >= near * (1 + missed)) continue;
-          if (!next || Math.abs(p.at - last) < Math.abs(next.at - last)) next = p;
+          if (p.strength < usual * 0.4 || p.strength > usual * 2.5 || Math.abs(p.at - due) >= near * (1 + 0.5 * missed)) continue;
+          if (!next || Math.abs(p.at - due) < Math.abs(next.at - due)) next = p;
         }
         if (!next) {
           if (++missed > 8) break;
           continue;
         }
+        // Believed a little at a time: grain moves an edge about from one ray to the next.
+        if (steer) heading += ((next.at - last) / (1 + missed) - heading) * 0.3;
         missed = 0;
         last = next.at;
         usual += (next.strength - usual) * 0.2;
         track.push(next);
       }
       if (track.length < rays * share) continue;
-      const fit = ellipse(track, guess.x, guess.y, r);
+      const fit = most(track, guess.x, guess.y, r, rays * share);
       if (!fit || fit.rough > 0.03) continue;
       track.forEach((p) => used.add(p));
       out.push(fit);
     }
   }
   return out;
+}
+
+/**
+ * The ellipse through most of a track. A track can stray onto the edge beside it for a stretch, so it's fitted, and
+ * fitted again without the points that lie furthest off. At least `least` points have to be left.
+ */
+function most(points: { x: number; y: number }[], x0: number, y0: number, size: number, least: number): Ellipse | undefined {
+  const fit = ellipse(points, x0, y0, size);
+  if (!fit) return undefined;
+  const inv = 1 / (fit.a * fit.d - fit.b * fit.b);
+  const off = points.map((p) => {
+    const x = p.x - fit.x;
+    const y = p.y - fit.y;
+    return Math.abs(Math.hypot((fit.d * x - fit.b * y) * inv, (fit.a * y - fit.b * x) * inv) - 1);
+  });
+  const usual = off.slice().sort((p, q) => p - q)[off.length >> 1]!;
+  const kept = points.filter((_, i) => off[i]! <= Math.max(0.003, usual * 2.5));
+  if (kept.length === points.length) return fit;
+  return kept.length >= least ? ellipse(kept, x0, y0, size) : undefined;
 }
 
 /** The ellipse nearest some points, as its middle and the matrix that takes a unit circle to it, and how rough the fit. */
@@ -817,7 +908,7 @@ function finish(m: Model, ground: Ground, ridge: Plane, fit: Pose, opts: ReadOpt
   for (let i = cells; i < lean.length; i++) typical += Math.abs(lean[i]!);
   typical = typical / (lean.length - cells) || 1;
   for (let i = 0; i < layout.bits; i++) soft[i] = lean[cells + i]! / typical + (opts.with?.[i] ?? 0);
-  const reading: Reading = { profile: layout.profile, cut: layout.cut, pose: within(pose, ground, true), mirrored, dark: found.inverse !== (ridge === ground.other), match: total ? Math.max(0, again / total) : 0, soft };
+  const reading: Reading = { profile: layout.profile, cut: layout.cut, pose: within(pose, ground, true), mirrored, dark: found.inverse !== (ridge === ground.other), colour: 0, match: total ? Math.max(0, again / total) : 0, soft };
   const got = reading.match > 0.35 ? readFrame(layout, soft) : undefined;
   if (got) {
     reading.frame = got.frame;
@@ -831,10 +922,13 @@ function finish(m: Model, ground: Ground, ridge: Plane, fit: Pose, opts: ReadOpt
  * one, or nothing if no place looked like a weave at all.
  */
 export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | undefined {
-  const g = grey(picture);
-  const kept = new Map<string, Ground>();
+  // The picture in each colour it's needed in, and the grounds cut from each, made once.
+  const planes: (Plane | undefined)[] = [];
+  const kept = [0, 1, 2, 3].map(() => new Map<string, Ground>());
+  const seenIn = (colour: number) => (planes[colour] ??= plane(picture, colour));
   let best: Try | undefined;
-  const take = (t: Try) => {
+  const take = (t: Try, colour: number) => {
+    t.reading.colour = colour;
     if (!best || t.score > best.score) best = t;
     return !!t.reading.frame;
   };
@@ -842,21 +936,27 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
   if (opts.last) {
     const last = opts.last;
     const m = modelOf(last.profile, last.cut);
-    const ground = groundOf(g, last.pose, m.layout, kept);
+    const ground = groundOf(seenIn(last.colour), last.pose, m.layout, kept[last.colour]!);
     if (ground) {
       const ridge = last.dark ? ground.other : ground.ridge;
       // A mirror's picture was read with its seal turned over; turned back, it's a pose like any other.
       const p = last.pose;
       const pose = within(last.mirrored ? [-p[0], p[1], p[2], -p[3], p[4], p[5], -p[6], p[7]] : p, ground);
-      if (take(finish(m, ground, ridge, chase(m, ground, ridge, pose), opts))) return best!.reading;
+      if (take(finish(m, ground, ridge, chase(m, ground, ridge, pose), opts), last.colour)) return best!.reading;
     }
   }
   let tries = 0;
-  for (const guess of guesses(g, opts.near)) {
-    for (const hub of hubs(g, guess)) {
+  for (const guess of guesses(picture, opts.near)) {
+    const g = seenIn(guess.colour);
+    const grounds = kept[guess.colour]!;
+    // The middle's edge is looked for in all colours together first: a middle may differ from the body in brightness
+    // and not at all in the one colour the lines show best in.
+    let middles = hubs(seenIn(0), guess);
+    if (!middles.length && guess.colour) middles = hubs(g, guess);
+    for (const hub of middles) {
       // Which way it's laid out, and light or dark: the inner lines say well enough to try the likeliest first.
       const likely: Start[] = [];
-      for (const profile of opts.profiles ?? PROFILES) for (const cut of opts.cuts ?? CUTS) likely.push(...begin(g, hub, profile, cut, kept, NEAR));
+      for (const profile of opts.profiles ?? PROFILES) for (const cut of opts.cuts ?? CUTS) likely.push(...begin(g, hub, profile, cut, grounds, NEAR));
       likely.sort((p, q) => q.quality - p.quality);
       const seen = new Set<string>();
       for (const one of likely) {
@@ -864,8 +964,8 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
         if (seen.has(key)) continue;
         seen.add(key);
         if (seen.size > 3) break;
-        for (const start of begin(g, hub, one.m.layout.profile, one.m.layout.cut, kept, WIDE, one.ridge === one.ground.other).slice(0, 2)) {
-          if (take(finish(start.m, start.ground, start.ridge, follow(start), opts))) return best!.reading;
+        for (const start of begin(g, hub, one.m.layout.profile, one.m.layout.cut, grounds, WIDE, one.ridge === one.ground.other).slice(0, 2)) {
+          if (take(finish(start.m, start.ground, start.ridge, follow(start), opts), guess.colour)) return best!.reading;
           if (++tries >= (opts.tries ?? 8)) return best?.reading;
         }
       }

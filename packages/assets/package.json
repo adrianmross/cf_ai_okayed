@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     "./seal": "./src/seal.ts",
+    "./proof": "./src/proof.ts",
     "./sound": "./src/sound.ts",
     "./files/*": "./files/*"
   },

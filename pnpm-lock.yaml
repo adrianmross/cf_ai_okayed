@@ -343,6 +343,9 @@ importers:
       '@okayed/engine':
         specifier: workspace:*
         version: link:../engine
+      '@okayed/weave':
+        specifier: workspace:*
+        version: link:../weave
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
