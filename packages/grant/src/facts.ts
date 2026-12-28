@@ -6,19 +6,21 @@ import { jcs } from "./jcs.ts";
 import { eventId, verifyEvent, type NostrEvent } from "./nostr.ts";
 import { FRESH, statusTemplate, type GrantStatus } from "./pack.ts";
 
-// Experimental, and not in the app. One fact of a permission, shown without the rest of it.
+// Experimental. One fact of a permission, shown without the rest of it.
 //
-// The issuer hashes each field of the grant with a salt of its own and signs the list of hashes inside an ordinary
-// status. The holder shows that status and, for each field it chooses to show, the salt and the value. A reader
-// hashes those and finds them in the list. A field that isn't shown stays a hash of something salted, which says
-// nothing about it. This is how SD-JWT does it (RFC 9901), with okayed's status event in place of a JWT.
+// The issuer hashes each field of the grant with a salt of its own, builds a hash tree over the hashes, and signs the
+// tree's root inside an ordinary status. The holder shows that status and, for each field it chooses to show, the
+// salt, the value, and the hashes beside its way up the tree. A reader hashes its way up and has to arrive at the root
+// that was signed. A field that isn't shown stays inside a hash of something salted, which says nothing about it.
+// The salted hashes are SD-JWT's (RFC 9901); the tree in place of its list is what keeps a seal short, since one fact
+// then costs three hashes and not all eight.
 //
 // What it doesn't hide: the grant's id, so two seals of one permission can be matched; how many fields there are;
 // and how many uses are spent, which every status says.
 //
-// A hash is cut to 16 bytes, so that eight of them fit a seal that moves for a second or two. That leaves 128 bits
-// against someone finding another value for a hash that's signed, which is what a holder would need. It leaves 64
-// against an issuer making two values with one hash, and an issuer that wanted to lie could sign the lie outright.
+// A hash is cut to 16 bytes. That leaves 128 bits against someone finding another value for a hash that's signed,
+// which is what a holder would need. It leaves 64 against an issuer making two values with one hash, and an issuer
+// that wanted to lie could sign the lie outright.
 
 /** The fields that can be shown one at a time. */
 export const FACTS = ["aud", "act", "res", "when", "nbf", "exp", "uses", "risk"] as const;
@@ -32,22 +34,58 @@ export interface Salted {
   value: unknown;
 }
 
+/** A field to show: where its hash sits among the others, and the hashes beside its way up to the root. */
+export interface Shown extends Salted {
+  at: number;
+  path: string[];
+}
+
+/** What a status says about a grant's fields: how many there are, and the root of the tree over their hashes. */
+interface Vouched {
+  of: number;
+  root: string;
+}
+
 const KIND_FACTS = 6;
 const SALT = 16;
-const LEAF = 16;
+const HASH = 16;
 const STATES = ["active", "used", "expired", "revoked"] as const;
 const MOST_USES = 2 ** 14 - 1;
-/** Kind, the grant's id, the state and uses spent, when, the signature, and how many hashes follow. */
-const HEAD = 1 + 32 + 2 + 4 + 64 + 1;
+const MOST_FACTS = 64;
+/** Kind, the grant's id, the state and uses spent, when, the signature, how many fields there are and how many are shown. */
+const HEAD = 1 + 32 + 2 + 4 + 64 + 2;
 
-/** What the issuer signs in place of a field. */
+const cut = (bytes: Uint8Array) => bytesToHex(sha256(bytes).subarray(0, HASH));
+/** A leaf and a node are hashed differently, so neither can be passed off as the other. */
+const node = (left: string, right: string) => cut(concatBytes(Uint8Array.of(1), hexToBytes(left), hexToBytes(right)));
+/** What fills a tree out to a power of two. Nothing hashes to it. */
+const EMPTY = cut(utf8ToBytes("okayed/facts/empty"));
+const depthOf = (count: number) => Math.ceil(Math.log2(Math.max(1, count)));
+
+/** What stands for a field in the tree. */
 export function leafOf({ salt, name, value }: Salted): string {
-  return bytesToHex(sha256(utf8ToBytes(jcs([salt, name, value]))).subarray(0, LEAF));
+  return cut(concatBytes(Uint8Array.of(0), utf8ToBytes(jcs([salt, name, value]))));
+}
+
+/** Every level of the tree, leaves first. They're sorted, so where one sits says nothing about which field it is. */
+function treeOf(salted: Salted[]): string[][] {
+  if (salted.length < 1 || salted.length > MOST_FACTS) throw new RangeError(`a tree is over 1 to ${MOST_FACTS} fields`);
+  const leaves = salted.map(leafOf).sort();
+  if (new Set(leaves).size !== leaves.length) throw new Error("two fields have the same hash: use a new salt for each");
+  let level = [...leaves, ...Array<string>((1 << depthOf(leaves.length)) - leaves.length).fill(EMPTY)];
+  const levels = [level];
+  while (level.length > 1) levels.push((level = level.flatMap((left, i) => (i % 2 ? [] : [node(left, level[i + 1]!)]))));
+  return levels;
+}
+
+/** The root a fact's hash comes to, up the hashes beside it. */
+function rootFrom(leaf: string, at: number, path: string[]): string {
+  return path.reduce((hash, beside, level) => ((at >> level) & 1 ? node(beside, hash) : node(hash, beside)), leaf);
 }
 
 /**
  * Every field of a grant with a salt of its own. The issuer keeps these with the grant, or makes the salts again
- * from a secret, and hands them to nobody but the holder.
+ * from a secret, and hands out only the ones that are to be shown.
  */
 export function saltFacts(g: Grant, salt: (name: FactName) => Uint8Array = () => crypto.getRandomValues(new Uint8Array(SALT))): Salted[] {
   return FACTS.map((name) => {
@@ -57,12 +95,20 @@ export function saltFacts(g: Grant, salt: (name: FactName) => Uint8Array = () =>
   });
 }
 
-/**
- * A status that also vouches for a grant's fields, to sign as any other: `statusEvent(factStatus(status, salted), key)`.
- * The hashes are sorted, so their order says nothing about which field is which.
- */
+/** A status that also vouches for a grant's fields, to sign as any other: `statusEvent(factStatus(status, salted), key)`. */
 export function factStatus(status: GrantStatus, salted: Salted[]): GrantStatus {
-  return { ...status, facts: salted.map(leafOf).sort() } as GrantStatus;
+  return { ...status, facts: { of: salted.length, root: treeOf(salted).at(-1)![0]! } satisfies Vouched } as GrantStatus;
+}
+
+/** The fields to show, each with its way up the tree. The holder needs these and none of the other salts. */
+export function showFacts(salted: Salted[], names: readonly FactName[]): Shown[] {
+  const levels = treeOf(salted);
+  return names.map((name) => {
+    const fact = salted.find((f) => f.name === name);
+    if (!fact) throw new Error(`there's no ${name} to show`);
+    const at = levels[0]!.indexOf(leafOf(fact));
+    return { ...fact, at, path: levels.slice(0, -1).map((level, i) => level[(at >> i) ^ 1]!) };
+  });
 }
 
 const whole = (s: GrantStatus, pubkey: string, sig: string): NostrEvent => {
@@ -71,11 +117,13 @@ const whole = (s: GrantStatus, pubkey: string, sig: string): NostrEvent => {
 };
 
 /** A signed status and the facts to show with it, as a seal's bytes. Throws if the status doesn't vouch for them. */
-export function factsOf(status: NostrEvent, shown: Salted[]): Uint8Array {
-  const s = JSON.parse(status.content) as GrantStatus & { facts?: string[] };
+export function factsOf(status: NostrEvent, shown: Shown[]): Uint8Array {
+  const s = JSON.parse(status.content) as GrantStatus & { facts?: Vouched };
   const state = STATES.indexOf(s.status);
-  if (!Array.isArray(s.facts) || s.facts.length > 255) throw new Error("this status doesn't vouch for any facts");
+  const vouched = s.facts;
+  if (!vouched || !Number.isInteger(vouched.of) || vouched.of < 1 || vouched.of > MOST_FACTS || typeof vouched.root !== "string") throw new Error("this status doesn't vouch for any facts");
   if (state < 0 || !Number.isInteger(s.used) || s.used < 0 || s.used > MOST_USES || !Number.isInteger(s.at) || s.at < 0 || s.at >= 2 ** 32) throw new RangeError("this status doesn't fit a seal");
+  if (shown.length > vouched.of) throw new RangeError("more facts than the grant has");
   const head = new Uint8Array(HEAD);
   const view = new DataView(head.buffer);
   head[0] = KIND_FACTS;
@@ -83,49 +131,60 @@ export function factsOf(status: NostrEvent, shown: Salted[]): Uint8Array {
   view.setUint16(33, (state << 14) | s.used);
   view.setUint32(35, s.at);
   head.set(hexToBytes(status.sig), 39);
-  head[HEAD - 1] = s.facts.length;
+  head[103] = vouched.of;
+  head[104] = shown.length;
   // Put back together it has to be the same event, or its signature is for something else.
-  const again = { v: 0, grant: s.grant, status: s.status, used: s.used, at: s.at, facts: s.facts } as GrantStatus;
+  const again = { v: 0, grant: s.grant, status: s.status, used: s.used, at: s.at, facts: { of: vouched.of, root: vouched.root } } as GrantStatus;
   if (whole(again, status.pubkey, status.sig).id !== status.id) throw new Error("this status can't be shown without changing it");
   const parts = shown.map((f) => {
-    if (!s.facts!.includes(leafOf(f))) throw new Error(`the status doesn't vouch for this ${f.name}`);
+    if (f.path.length !== depthOf(vouched.of) || rootFrom(leafOf(f), f.at, f.path) !== vouched.root) throw new Error(`the status doesn't vouch for this ${f.name}`);
     const said = utf8ToBytes(jcs([f.name, f.value]));
     if (said.length >= 2 ** 16) throw new RangeError("a fact this long doesn't fit a seal");
-    return concatBytes(hexToBytes(f.salt), Uint8Array.of(said.length >> 8, said.length & 255), said);
+    return concatBytes(Uint8Array.of(f.at), hexToBytes(f.salt), Uint8Array.of(said.length >> 8, said.length & 255), said, ...f.path.map((h) => hexToBytes(h)));
   });
-  return concatBytes(head, ...s.facts.map((leaf) => hexToBytes(leaf)), ...parts);
+  // With nothing shown there's no way up the tree to take, so the root goes in as it is.
+  return concatBytes(head, ...(shown.length ? parts : [hexToBytes(vouched.root)]));
 }
 
 interface Read {
-  status: GrantStatus & { facts: string[] };
+  status: GrantStatus;
+  of: number;
   sig: string;
-  shown: Salted[];
+  /** With nothing shown, the root as the seal gives it. */
+  root?: string;
+  shown: Shown[];
 }
 
 function readFacts(bytes: Uint8Array): Read {
   if (bytes[0] !== KIND_FACTS || bytes.length < HEAD) throw new Error("too short");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const packed = view.getUint16(33);
-  const count = bytes[HEAD - 1]!;
-  let at = HEAD + count * LEAF;
-  if (bytes.length < at) throw new Error("cut short");
-  const facts = Array.from({ length: count }, (_, i) => bytesToHex(bytes.subarray(HEAD + i * LEAF, HEAD + (i + 1) * LEAF)));
-  const shown: Salted[] = [];
-  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
-  while (at < bytes.length) {
-    if (bytes.length < at + SALT + 2) throw new Error("cut short");
-    const salt = bytesToHex(bytes.subarray(at, at + SALT));
-    const length = view.getUint16(at + SALT);
-    at += SALT + 2;
+  const of = bytes[103]!;
+  const count = bytes[104]!;
+  if (of < 1 || of > MOST_FACTS || count > of) throw new Error("not a count of facts");
+  const depth = depthOf(of);
+  let at = HEAD;
+  const take = (length: number) => {
     if (bytes.length < at + length) throw new Error("cut short");
-    const said: unknown = JSON.parse(text.decode(bytes.subarray(at, at + length)));
-    at += length;
+    return bytes.subarray(at, (at += length));
+  };
+  const shown: Shown[] = [];
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
+  const root = count ? undefined : bytesToHex(take(HASH));
+  for (let i = 0; i < count; i++) {
+    const where = take(1)[0]!;
+    const salt = bytesToHex(take(SALT));
+    const length = (take(1)[0]! << 8) | take(1)[0]!;
+    const said: unknown = JSON.parse(text.decode(take(length)));
     if (!Array.isArray(said) || said.length !== 2 || !FACTS.includes(said[0])) throw new Error("not a fact");
-    shown.push({ salt, name: said[0] as FactName, value: said[1] });
+    shown.push({ salt, name: said[0] as FactName, value: said[1], at: where, path: Array.from({ length: depth }, () => bytesToHex(take(HASH))) });
   }
+  if (at !== bytes.length) throw new Error("more than it should hold");
   return {
-    status: { v: 0, grant: bytesToHex(bytes.subarray(1, 33)), status: STATES[packed >> 14]!, used: packed & MOST_USES, at: view.getUint32(35), facts },
+    status: { v: 0, grant: bytesToHex(bytes.subarray(1, 33)), status: STATES[packed >> 14]!, used: packed & MOST_USES, at: view.getUint32(35) },
+    of,
     sig: bytesToHex(bytes.subarray(39, 103)),
+    ...(root ? { root } : {}),
     shown,
   };
 }
@@ -157,17 +216,20 @@ export function checkFacts(bytes: Uint8Array, { now, trusted }: { now: number; t
   } catch (e) {
     return { ok: false, reason: `not a seal of facts (${e instanceof Error ? e.message : "unreadable"})` };
   }
-  const { status, sig, shown } = read;
-  if (new Set(status.facts).size !== status.facts.length) return { ok: false, reason: "a hash is listed twice" };
-  const issuer = [...trusted].find((key) => verifyEvent(whole(status, key, sig)));
-  if (!issuer) return { ok: false, reason: "it isn't signed by an issuer this reader knows" };
+  const { status, of, sig, shown } = read;
   const facts: Partial<Record<FactName, unknown>> = {};
+  let root = read.root;
   for (const f of shown) {
     if (f.name in facts) return { ok: false, reason: `it shows two values for ${f.name}` };
-    if (!status.facts.includes(leafOf(f))) return { ok: false, reason: "it shows something its issuer didn't vouch for" };
+    // Each fact has to come to the same root, and that root has to be the one under the signature.
+    const comes = rootFrom(leafOf(f), f.at, f.path);
+    if (f.at >= of || (root ??= comes) !== comes) return { ok: false, reason: "it shows something its issuer didn't vouch for" };
     facts[f.name] = f.value;
   }
-  const common = { ok: true as const, id: status.grant, issuer, shown: facts as Partial<Facts>, hidden: status.facts.length - shown.length, used: status.used };
+  const signed = { ...status, facts: { of, root: root! } } as GrantStatus;
+  const issuer = [...trusted].find((key) => verifyEvent(whole(signed, key, sig)));
+  if (!issuer) return { ok: false, reason: shown.length ? "it isn't signed by an issuer this reader knows, or it shows something that issuer didn't vouch for" : "it isn't signed by an issuer this reader knows" };
+  const common = { ok: true as const, id: status.grant, issuer, shown: facts as Partial<Facts>, hidden: of - shown.length, used: status.used };
   if (status.status !== "active") return { ...common, now: { good: false, reason: status.status } };
   if (typeof facts.exp === "number" && now >= facts.exp) return { ...common, now: { good: false, reason: "expired" } };
   if (Math.abs(now - status.at) > FRESH) return { ...common, now: { good: undefined, reason: "this seal is old" } };

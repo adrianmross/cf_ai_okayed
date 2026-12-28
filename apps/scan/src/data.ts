@@ -18,6 +18,7 @@ import {
   publicKeyOf,
   saltFacts,
   sha256Hex,
+  showFacts,
   stampOf,
   statusEvent,
   type Assurance,
@@ -91,7 +92,7 @@ export function sealBytes(p: Permission, holds: Holds, stands: Stands, challenge
   if (holds === "fact") {
     // What it allows and nothing else. The salts come from this site's key, so they're the same on every drawing.
     const salted = saltFacts(p.grant, (name) => sha256(concatBytes(KEY, utf8ToBytes(`${p.grant.id} ${name}`))).subarray(0, 16));
-    return factsOf(statusEvent(factStatus(said, salted), key), salted.filter((f) => f.name === "act"));
+    return factsOf(statusEvent(factStatus(said, salted), key), showFacts(salted, ["act"]));
   }
   const status = statusEvent(said, key);
   return holds === "stamp" ? stampOf(status) : grantProof(p.event, status);

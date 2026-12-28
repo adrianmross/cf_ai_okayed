@@ -93,7 +93,7 @@ function Result({ checked }: { checked: Checked }) {
 
 function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
   const meta = facts.ok && typeof facts.shown.act === "string" ? actionMeta(facts.shown.act) : undefined;
-  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? (/issuer this reader/.test(facts.reason) ? "Not signed by okayed" : "Not what okayed signed") : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
+  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? "Not what okayed signed" : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
   return (
     <div>
       <p className={verdict === "good" ? "text-2xl font-semibold tracking-tight text-allow" : verdict === "bad" ? "text-2xl font-semibold tracking-tight text-deny" : "text-2xl font-semibold tracking-tight"}>{title}</p>
