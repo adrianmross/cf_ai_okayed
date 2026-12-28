@@ -5,7 +5,7 @@ import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 // Experimental, and reviewed by nobody outside. Don't rest anything real on it yet.
 //
 // A ring signature shows that one of a group's keys signed a message, and nothing about which. This is the Schnorr
-// kind from Abe, Ohta and Okamoto (2002), over the curve and the 32-byte keys okayed already signs with (BIP-340).
+// kind from Abe, Ohkubo and Suzuki (2002), over the curve and the 32-byte keys okayed already signs with (BIP-340).
 // It's a zero-knowledge proof in the plain sense: a reader ends up sure that the signer holds one of the keys, and
 // knows no more about which than before. It needs no setup and no other curve, and it's 32 bytes for each key in the
 // group and 32 more.

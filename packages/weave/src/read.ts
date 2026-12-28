@@ -260,69 +260,90 @@ function guesses(p: Picture, near?: ReadOptions["near"]): Guess[] {
   const out: Guess[] = [];
   const seen = new Uint8Array(w * h);
   const stack: number[] = [];
+  // A screen that flickers, a screen's own grid of pixels and heavy grain are busy all over a picture, and about as
+  // busy everywhere: left in, the whole picture is one patch and the seal isn't found in it. So where the quiet parts
+  // of a picture aren't quiet, only what stands clear of them counts. The floor is what the quietest quarter reaches
+  // and a margin over it, since a seal that's all in the picture can't fill three quarters of it.
+  const order = Float32Array.from(spread).sort();
+  const quarter = order[order.length >> 2]!;
+  const floor = quarter + 6 * (quarter - order[order.length >> 3]!);
+  const plain = floor > top * 0.01 ? spread.slice() : undefined;
+  if (plain) {
+    top -= floor;
+    for (let i = 0; i < spread.length; i++) spread[i] = Math.max(0, spread[i]! - floor);
+  }
   // Print beside a seal can be far busier than the seal, so the bar is lowered step by step.
-  for (const share of [0.3, 0.15, 0.07, 0.03]) {
-    seen.fill(0);
-    for (let start = 0; start < spread.length; start++) {
-      if (seen[start] || spread[start]! < top * share) continue;
-      // One patch of busy pixels, and its middle and spread.
-      let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
-      stack.push(start);
-      seen[start] = 1;
-      while (stack.length) {
-        const i = stack.pop()!;
-        const x = i % w;
-        const y = (i / w) | 0;
-        n++;
-        sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
-        for (const j of [i - 1, i + 1, i - w, i + w]) {
-          if (j < 0 || j >= spread.length || seen[j] || spread[j]! < top * share) continue;
-          if ((j === i - 1 && x === 0) || (j === i + 1 && x === w - 1)) continue;
-          seen[j] = 1;
-          stack.push(j);
+  const look = () => {
+    for (const share of [0.3, 0.15, 0.07, 0.03]) {
+      seen.fill(0);
+      for (let start = 0; start < spread.length; start++) {
+        if (seen[start] || spread[start]! < top * share) continue;
+        // One patch of busy pixels, and its middle and spread.
+        let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+        stack.push(start);
+        seen[start] = 1;
+        while (stack.length) {
+          const i = stack.pop()!;
+          const x = i % w;
+          const y = (i / w) | 0;
+          n++;
+          sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+          for (const j of [i - 1, i + 1, i - w, i + w]) {
+            if (j < 0 || j >= spread.length || seen[j] || spread[j]! < top * share) continue;
+            if ((j === i - 1 && x === 0) || (j === i + 1 && x === w - 1)) continue;
+            seen[j] = 1;
+            stack.push(j);
+          }
         }
-      }
-      if (n < 60) continue;
-      const mx = sx / n;
-      const my = sy / n;
-      const vxx = sxx / n - mx * mx;
-      const vyy = syy / n - my * my;
-      const vxy = sxy / n - mx * my;
-      // A band from 0.44 to 0.935 out has this much spread each way when it's 1 out: (a^2 + b^2) / 4.
-      const unit = (0.44 ** 2 + 0.935 ** 2) / 4;
-      // The matrix whose square is the spread, over that.
-      const t = vxx + vyy;
-      const det = Math.sqrt(Math.max(1e-9, vxx * vyy - vxy * vxy));
-      const k = Math.sqrt(t + 2 * det) * Math.sqrt(unit);
-      const a = ((vxx + det) / k) * by;
-      const b = (vxy / k) * by;
-      const d = ((vyy + det) / k) * by;
-      // A ring covers this much of the disc it spans; a streak or a scatter doesn't.
-      const area = n * by * by;
-      const ring = Math.PI * (a * d - b * b) * (0.96 ** 2 - 0.41 ** 2);
-      const fit = area / ring;
-      if (fit < 0.55 || fit > 1.6) continue;
-      const x = (mx + 0.5) * by;
-      const y = (my + 0.5) * by;
-      const r = Math.sqrt(a * d - b * b);
-      const close = near ? Math.exp(-((x - near.x) ** 2 + (y - near.y) ** 2) / (2 * (near.r * 0.5) ** 2)) : 1;
-      if (out.some((o) => Math.hypot(o.x - x, o.y - y) < r * 0.1 && Math.abs(Math.sqrt(o.a * o.d - o.b * o.b) / r - 1) < 0.08)) continue;
-      // Which colour its lines show best in, going by the band the lines are in: the seal's edge against the page
-      // is busy too, and says nothing about them. All colours together unless one alone is much better, since one
-      // colour's grain is rougher.
-      const each = [0, 0, 0, 0];
-      const inv = (by * by) / (a * d - b * b);
-      const out0 = Math.ceil((Math.max(a, d) / by) * 0.75);
-      for (let j = Math.max(0, Math.floor(my - out0)); j <= Math.min(h - 1, my + out0); j++) {
-        for (let i = Math.max(0, Math.floor(mx - out0)); i <= Math.min(w - 1, mx + out0); i++) {
-          const at = Math.hypot(((d / by) * (i - mx) - (b / by) * (j - my)) * inv, ((a / by) * (j - my) - (b / by) * (i - mx)) * inv);
-          if (at > 0.42 && at < 0.66) for (let c = 0; c < 4; c++) each[c]! += busy[c]![j * w + i]!;
+        if (n < 60) continue;
+        const mx = sx / n;
+        const my = sy / n;
+        const vxx = sxx / n - mx * mx;
+        const vyy = syy / n - my * my;
+        const vxy = sxy / n - mx * my;
+        // A band from 0.44 to 0.935 out has this much spread each way when it's 1 out: (a^2 + b^2) / 4.
+        const unit = (0.44 ** 2 + 0.935 ** 2) / 4;
+        // The matrix whose square is the spread, over that.
+        const t = vxx + vyy;
+        const det = Math.sqrt(Math.max(1e-9, vxx * vyy - vxy * vxy));
+        const k = Math.sqrt(t + 2 * det) * Math.sqrt(unit);
+        const a = ((vxx + det) / k) * by;
+        const b = (vxy / k) * by;
+        const d = ((vyy + det) / k) * by;
+        // A ring covers this much of the disc it spans; a streak or a scatter doesn't.
+        const area = n * by * by;
+        const ring = Math.PI * (a * d - b * b) * (0.96 ** 2 - 0.41 ** 2);
+        const fit = area / ring;
+        if (fit < 0.55 || fit > 1.6) continue;
+        const x = (mx + 0.5) * by;
+        const y = (my + 0.5) * by;
+        const r = Math.sqrt(a * d - b * b);
+        const close = near ? Math.exp(-((x - near.x) ** 2 + (y - near.y) ** 2) / (2 * (near.r * 0.5) ** 2)) : 1;
+        if (out.some((o) => Math.hypot(o.x - x, o.y - y) < r * 0.1 && Math.abs(Math.sqrt(o.a * o.d - o.b * o.b) / r - 1) < 0.08)) continue;
+        // Which colour its lines show best in, going by the band the lines are in: the seal's edge against the page
+        // is busy too, and says nothing about them. All colours together unless one alone is much better, since one
+        // colour's grain is rougher.
+        const each = [0, 0, 0, 0];
+        const inv = (by * by) / (a * d - b * b);
+        const out0 = Math.ceil((Math.max(a, d) / by) * 0.75);
+        for (let j = Math.max(0, Math.floor(my - out0)); j <= Math.min(h - 1, my + out0); j++) {
+          for (let i = Math.max(0, Math.floor(mx - out0)); i <= Math.min(w - 1, mx + out0); i++) {
+            const at = Math.hypot(((d / by) * (i - mx) - (b / by) * (j - my)) * inv, ((a / by) * (j - my) - (b / by) * (i - mx)) * inv);
+            if (at > 0.42 && at < 0.66) for (let c = 0; c < 4; c++) each[c]! += busy[c]![j * w + i]!;
+          }
         }
+        let colour = 0;
+        for (let c = 1; c < 4; c++) if (each[c]! > each[colour]! * (colour ? 1 : 1.6)) colour = c;
+        out.push({ x, y, a, b, c: b, d, weight: n * close * (1 - Math.abs(Math.log(fit))), colour });
       }
-      let colour = 0;
-      for (let c = 1; c < 4; c++) if (each[c]! > each[colour]! * (colour ? 1 : 1.6)) colour = c;
-      out.push({ x, y, a, b, c: b, d, weight: n * close * (1 - Math.abs(Math.log(fit))), colour });
     }
+  };
+  look();
+  // Nothing stood clear of the floor: as it was, then, in case the floor was the seal's own.
+  if (plain && !out.length) {
+    spread.set(plain);
+    top += floor;
+    look();
   }
   if (near) out.push({ x: near.x, y: near.y, a: near.r, b: 0, c: 0, d: near.r, weight: 0, colour: 0 });
   return out.sort((p, q) => q.weight - p.weight).slice(0, 6);
@@ -937,12 +958,12 @@ function chase(m: Model, ground: Ground, ridge: Plane, from: Pose): Pose {
   return polish(m, ground, ridge, moved(at), 0.12, 8);
 }
 
-function polish(m: Model, ground: Ground, ridge: Plane, pose: Pose, step: number, rounds: number): Pose {
+function polish(m: Model, ground: Ground, ridge: Plane, pose: Pose, step: number, rounds: number, every = 1): Pose {
   const lean = new Float32Array(m.layout.lines.length * m.layout.cells);
   const r = Math.sqrt(Math.abs(pose[0] * pose[4] - pose[1] * pose[3]));
   const px = m.layout.gap * r * step;
   const far = px / r;
-  return settle((p) => measure(m, ridge, p, ground.scale, lean), pose, [px, px, px, px, px, px, far * 0.5, far * 0.5], rounds).pose;
+  return settle((p) => measure(m, ridge, p, ground.scale, lean, m.layout.lines.length, every), pose, [px, px, px, px, px, px, far * 0.5, far * 0.5], rounds).pose;
 }
 
 interface Try {
@@ -1033,6 +1054,9 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
       // A mirror's picture was read with its seal turned over; turned back, it's a pose like any other.
       const p = last.pose;
       const pose = within(last.mirrored ? [-p[0], p[1], p[2], -p[3], p[4], p[5], -p[6], p[7]] : p, ground);
+      // A hand seldom moves far between two pictures. So it's looked for close by first, steering by every other
+      // cell, which is quick; only when that reads nothing is it chased from the inner lines out.
+      if (take(finish(m, ground, ridge, polish(m, ground, ridge, pose, 0.25, 6, 2), opts), last.colour)) return best!.reading;
       if (take(finish(m, ground, ridge, chase(m, ground, ridge, pose), opts), last.colour)) return best!.reading;
     }
   }
