@@ -70,6 +70,7 @@ A seal has no signature format of its own. It shows the grant and the status eve
 | 3 | grant | The signed grant and a status, as [`packGrant`](grant-format.md#codes) writes them | 300 to 600 bytes |
 | 4 | answer | A stamp whose status also names a reader's challenge. The signed grant may follow it | 79 bytes, or a moving seal |
 | 5 | challenge | Five random bytes, then what the reader calls itself (UTF-8, 34 bytes at most) | 6 to 40 bytes |
+| 6 | facts | The grant's id, a status's state, time and signature, a list of 16-byte hashes, then each fact shown with its salt | 232 bytes and up, a moving seal |
 
 A mark says exactly which permission this is, and nothing about whether it's still good. A stamp says its issuer
 called it good a moment ago. For either, the reader has to hold the grant already or fetch it. The whole grant needs
@@ -112,6 +113,28 @@ holder's device shows who is asking before it answers, and a person has to find 
 [passkey's signature](grant-format.md#verifying-a-use). `approver` is for a permission approved in a paired app: the
 app's signed answer has to verify, say allow, and be about this grant as it was put to the person. `known` is whether
 the reader had that app's key before (`approvers`). A key the reader never saw proves only that some app signed.
+
+### One fact at a time
+
+Experimental: a library and its tests ([`facts.ts`](../packages/grant/src/facts.ts)). okayed doesn't sign these yet.
+
+A seal can show that a permission allows merging and keep back where, for whom and until when. The issuer hashes each
+of the grant's eight fields with a salt of its own and signs the sorted hashes inside a status. The holder shows that
+status with the salt and value of the fields it picks, and a reader finds their hashes in the list. It's how SD-JWT
+does it ([RFC 9901](https://www.rfc-editor.org/rfc/rfc9901.html)), with okayed's status event in place of a JWT.
+
+```ts
+const salted = saltFacts(grant);                             // the issuer keeps these with the grant
+const status = statusEvent(factStatus(now, salted), key);
+const bytes = factsOf(status, salted.filter((f) => f.name === "act"));   // 275 bytes, 8 weaves
+checkFacts(read, { now, trusted: [issuer] });
+// { ok: true, id, issuer, shown: { act: "github.pr.merge" }, hidden: 7, used: 0, now: { good: true, at } }
+```
+
+It doesn't hide the grant's id, so two seals of one permission can be matched, or how many uses are spent. A hash is
+cut to 16 bytes to keep the seal short, which is enough against a holder and not against a lying issuer, who could
+sign the lie anyway. A seal's colour, icon and edge come from `act`, `res` and `risk`, so draw one of these from
+what it shows and nothing else.
 
 ## Drawing and reading
 
