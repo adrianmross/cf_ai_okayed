@@ -9,6 +9,7 @@ export interface Look {
   /** The seal's body, its middle and its lines. `null` leaves that part out. */
   fill: Rgb | null;
   hub: Rgb | null;
+  ring?: boolean;
   ink: Rgb;
   /** How thick the lines are, with the seal 100 out, and whether they're dashed (on, off). */
   width: number;
@@ -178,8 +179,8 @@ export function photograph(layout: Layout, signs: Signs, look: Look, shot: Shot)
   const lines = stroked(weavePaths(layout, signs).map((l) => l.map(at)), (look.width * shot.r) / 200, w, h, look.dash && [(look.dash[0] * shot.r) / 100, (look.dash[1] * shot.r) / 100]);
   const body = look.fill ? filled(circle(100, look.petals, look.depth), w, h) : null;
   const hub = look.hub ? filled(circle(40), w, h) : null;
-  // A middle with no fill is still a ring, since that's part of the code.
-  const ring = look.hub ? null : stroked([[...circle(40), circle(40)[0]!]], (look.width * shot.r) / 200, w, h);
+  // A middle with no fill is still a ring, since that's part of the code. A filled one can have the ring as well.
+  const ring = look.hub && !look.ring ? null : stroked([[...circle(40), circle(40)[0]!]], (look.width * shot.r) / 200, w, h);
   const cover = shot.cover ? filled(Array.from({ length: 90 }, (_, k): [number, number] => [shot.cover!.x + shot.cover!.r * Math.cos(k / 14.3239), shot.cover!.y + shot.cover!.r * Math.sin(k / 14.3239)]), w, h) : null;
   const random = numbers(shot.seed ?? 1);
   const data = new Uint8ClampedArray(w * h * 4);

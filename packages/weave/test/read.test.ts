@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { Gather, streamOf } from "../src/fountain.ts";
+import { frameBits, type Frame } from "../src/frame.ts";
+import { CUTS, layoutOf, PROFILES, signsOf, type Layout } from "../src/layout.ts";
+import { readWeave, type Reading } from "../src/read.ts";
+import { LOOKS, photograph, type Look, type Shot } from "./camera.ts";
+import { bytes, numbers } from "./numbers.ts";
+
+// Photographs here are drawn by test/camera.ts, which shares nothing with the reader but the layout. They stand in
+// for a phone's camera; they aren't one.
+
+const [open, even] = PROFILES as [(typeof PROFILES)[number], (typeof PROFILES)[number]];
+const cut = (name: string) => CUTS.find((c) => c.name === name)!;
+const shot = (over: Partial<Shot> = {}): Shot => ({ width: 440, height: 420, x: 222, y: 208, r: 165, blur: 0.7, noise: 2, seed: 1, ...over });
+
+function seal(layout: Layout, frame: Frame, look: string | Look, s: Shot) {
+  return photograph(layout, signsOf(layout, frameBits(layout, frame)), typeof look === "string" ? LOOKS[look]! : look, s);
+}
+
+function whole(reading: Reading | undefined): Uint8Array | undefined {
+  return reading?.frame?.kind === "whole" ? reading.frame.body : undefined;
+}
+
+describe("reading a weave from a photograph", () => {
+  const message = bytes(numbers(11), 32);
+
+  it.each([
+    ["rings", "seal"],
+    ["lattice", "night"],
+    ["flower", "ember"],
+    ["lattice", "dashes"],
+  ])("reads %s on the %s look without being told which", (name, look) => {
+    const layout = layoutOf(open, cut(name));
+    const reading = readWeave(seal(layout, streamOf(layout, message).frame(0), look, shot({ turn: 0.4 })));
+    expect(reading?.cut.name).toBe(name);
+    expect(reading?.profile.name).toBe("open");
+    expect(whole(reading)).toEqual(message);
+  });
+
+  it("reads the larger size", () => {
+    const layout = layoutOf(even, cut("lattice"));
+    const long = bytes(numbers(12), 70);
+    const reading = readWeave(seal(layout, streamOf(layout, long).frame(0), "seal", shot({ width: 600, height: 580, x: 300, y: 292, r: 250, turn: 2 })));
+    expect(reading?.profile.name).toBe("even");
+    expect(whole(reading)).toEqual(long);
+  });
+
+  it("reads it turned, tipped well away and off to one side", () => {
+    const layout = layoutOf(open, cut("flower"));
+    const s = shot({ width: 560, height: 460, x: 330, y: 250, turn: 4.1, tilt: 0.5, toward: 1.1, blur: 1, noise: 5, shade: 0.4 });
+    expect(whole(readWeave(seal(layout, streamOf(layout, message).frame(0), "seal", s)))).toEqual(message);
+  });
+
+  it("knows a mirror's picture from a real one", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const frame = streamOf(layout, message).frame(0);
+    const straight = readWeave(seal(layout, frame, "seal", shot({ turn: 1 })));
+    const mirror = readWeave(seal(layout, frame, "seal", shot({ turn: 1, mirror: true })));
+    expect(straight?.mirrored).toBe(false);
+    expect(mirror?.mirrored).toBe(true);
+    expect(whole(mirror)).toEqual(message);
+  });
+
+  it("reads dark lines on light and light on dark, and says which", () => {
+    const layout = layoutOf(open, cut("rings"));
+    const frame = streamOf(layout, message).frame(0);
+    const ink = readWeave(seal(layout, frame, "paper", shot()));
+    const glow = readWeave(seal(layout, frame, "night", shot()));
+    expect(ink?.dark).toBe(true);
+    expect(glow?.dark).toBe(false);
+    expect(whole(ink)).toEqual(message);
+    expect(whole(glow)).toEqual(message);
+  });
+
+  it("reads past a glare and a thumb over the edge", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const s = shot({ glare: { x: 260, y: 170, r: 45, strength: 0.6 }, cover: { x: 372, y: 322, r: 80 } });
+    const reading = readWeave(seal(layout, streamOf(layout, message).frame(0), "seal", s));
+    expect(whole(reading)).toEqual(message);
+    expect(reading!.fixed).toBeGreaterThan(0);
+  });
+
+  it("reads in poor light when the middle has a ring drawn round it", () => {
+    const layout = layoutOf(open, cut("flower"));
+    const frame = streamOf(layout, message).frame(0);
+    const dim = shot({ blur: 1.2, noise: 30, tilt: 0.25, toward: 2, turn: 1 });
+    // The edge of a filled middle is the faintest thing in a seal, and the first thing grain hides.
+    expect(readWeave(seal(layout, frame, "night", dim))?.frame).toBeUndefined();
+    expect(whole(readWeave(seal(layout, frame, { ...LOOKS.night!, ring: true }, dim)))).toEqual(message);
+  });
+
+  it("finds nothing where there's no weave", () => {
+    const next = numbers(5);
+    const data = new Uint8ClampedArray(320 * 300 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      const v = 120 + 60 * Math.sin(i / 4000) + next() * 30;
+      data[i] = data[i + 1] = data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    expect(readWeave({ data, width: 320, height: 300 })?.frame).toBeUndefined();
+  });
+
+  it("doesn't read a plain target of rings as a weave", () => {
+    const data = new Uint8ClampedArray(360 * 360 * 4).fill(255);
+    for (let y = 0; y < 360; y++)
+      for (let x = 0; x < 360; x++) {
+        const r = Math.hypot(x - 180, y - 180);
+        if (r < 150 && (r < 60 || Math.floor(r / 6) % 2)) data.set([40, 60, 160], (y * 360 + x) * 4);
+      }
+    expect(readWeave({ data, width: 360, height: 360 })?.frame).toBeUndefined();
+  });
+});
+
+describe("a moving weave", () => {
+  it("gives up a message several frames long, a photograph at a time", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const message = bytes(numbers(21), 180);
+    const stream = streamOf(layout, message);
+    expect(stream.pieces).toBeGreaterThan(3);
+    const gather = new Gather();
+    let last: Reading | undefined;
+    let taken = 0;
+    // The camera catches every other frame, starting partway through, and drifts a little as it's held.
+    for (let k = 3; !gather.message && taken < 14; k += 2, taken++) {
+      const s = shot({ x: 222 + taken, y: 208 - taken * 0.5, turn: 0.3 + taken * 0.01, tilt: 0.2, toward: 2, seed: k });
+      const reading = readWeave(seal(layout, stream.frame(k), "seal", s), { last });
+      if (reading?.frame) {
+        gather.add(reading.frame);
+        last = reading;
+      }
+    }
+    expect(gather.message).toEqual(message);
+    expect(taken).toBeLessThanOrEqual(stream.pieces + 4);
+  });
+
+  it("is followed from one picture to the next far quicker than it's found", () => {
+    const layout = layoutOf(open, cut("flower"));
+    const stream = streamOf(layout, bytes(numbers(22), 150));
+    const first = seal(layout, stream.frame(0), "ember", shot({ tilt: 0.3, toward: 0.5 }));
+    const second = seal(layout, stream.frame(1), "ember", shot({ x: 225, y: 206, tilt: 0.31, toward: 0.5, seed: 2 }));
+    let at = performance.now();
+    const found = readWeave(first);
+    const finding = performance.now() - at;
+    expect(found?.frame).toBeDefined();
+    at = performance.now();
+    const followed = readWeave(second, { last: found, tries: 0 });
+    const following = performance.now() - at;
+    expect(followed?.frame).toEqual(stream.frame(1));
+    expect(following).toBeLessThan(finding / 2);
+  });
+});
+
+describe("a still weave half hidden", () => {
+  it("is read by adding up pictures that each see a different half", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const message = bytes(numbers(31), 30);
+    const frame = streamOf(layout, message).frame(0);
+    // A hand in the way, in a different place each time.
+    const hidden = (k: number) => shot({ cover: { x: 222 + 190 * Math.cos(0.4 + 2.2 * k), y: 208 + 190 * Math.sin(0.4 + 2.2 * k), r: 115 }, seed: 40 + k });
+    const first = readWeave(seal(layout, frame, "seal", hidden(0)));
+    expect(first).toBeDefined();
+    expect(first!.frame).toBeUndefined();
+    const second = seal(layout, frame, "seal", hidden(1));
+    expect(readWeave(second, { last: first, tries: 0 })?.frame).toBeUndefined();
+    expect(whole(readWeave(second, { last: first, with: first!.soft, tries: 0 }))).toEqual(message);
+  });
+});

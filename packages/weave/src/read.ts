@@ -353,8 +353,21 @@ function hubs(g: Plane, guess: Guess): Pose[] {
     }
   }
   // The middle's edge is inside everything else that goes round; a line of the weave that passed for an edge isn't.
-  const size = (p: Pose) => Math.abs(p[0] * p[4] - p[1] * p[3]);
-  return out.sort((p, q) => size(p) - size(q)).slice(0, 4);
+  const size = (p: Pose) => Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3]));
+  out.sort((p, q) => size(p) - size(q));
+  // A middle drawn as a ring has two edges, one each side of the line, a few pixels apart. The circle is the line's
+  // own middle, so that goes in ahead of the pair. The first line of the weave is further out than that, however
+  // small the seal.
+  const found: Pose[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const p = out[i]!;
+    const q = out[i + 1];
+    if (q && (size(q) - size(p)) * HUB <= Math.max(5.3 * by, 0.026 * size(p)) && Math.hypot(q[2] - p[2], q[5] - p[5]) <= size(p) * HUB * 0.03) {
+      found.push(p.map((v, k) => (v + q[k]!) / 2) as Pose, p, q);
+      i++;
+    } else found.push(p);
+  }
+  return found.slice(0, 5);
 }
 
 interface Ellipse {
@@ -693,6 +706,56 @@ function follow(start: Start): Pose {
   return polish(m, ground, ridge, posed(hub, at[0], at[1], at[2], at[3]), 0.12, 10);
 }
 
+/**
+ * The pose a moment after one that was read: the hand has moved the camera a little. Slides, turns, grows and tips the
+ * old pose to find the lines again, inner ones first as `follow` does, since a line too far out fits its neighbour's
+ * place as well as its own.
+ */
+function chase(m: Model, ground: Ground, ridge: Plane, from: Pose): Pose {
+  const { layout } = m;
+  const { scale } = ground;
+  const count = layout.lines.length;
+  const lean = new Float32Array(count * layout.cells);
+  const r = Math.sqrt(Math.abs(from[0] * from[4] - from[1] * from[3]));
+  // Slid across and down, turned, grown, and its far side made smaller across and down.
+  const at = [0, 0, 0, 1, 0, 0];
+  const moved = (v: number[]): Pose => {
+    const t = turned(from, v[2]!);
+    const g = t[6] * v[3]! + v[4]!;
+    const h = t[7] * v[3]! + v[5]!;
+    return [t[0] * v[3]! + v[0]! * g, t[1] * v[3]! + v[0]! * h, t[2] + v[0]!, t[3] * v[3]! + v[1]! * g, t[4] * v[3]! + v[1]! * h, t[5] + v[1]!, g, h];
+  };
+  const first = Math.max(4, count >> 2);
+  const by = count > 14 ? 2 : 1;
+  for (let lines = first; ; lines = Math.min(count, lines + by)) {
+    const far = layout.lines[lines - 1]!.base;
+    const px = 0.3 * layout.gap * r;
+    const steps = [px, px, (0.3 * layout.gap) / far, 0.2 * layout.gap, (0.3 * layout.gap) / far ** 2, (0.3 * layout.gap) / far ** 2];
+    // Every other cell is enough to steer by until the last lines are in.
+    const every = lines === count ? 1 : 2;
+    let top = measure(m, ridge, moved(at), scale, lean, lines, every);
+    for (let round = 0; round < (lines === first ? 8 : lines === count ? 6 : 3); round++) {
+      let better = false;
+      for (let i = 0; i < 6; i++) {
+        for (const way of [1, -1]) {
+          const next = at.slice();
+          next[i]! += way * steps[i]!;
+          const score = measure(m, ridge, moved(next), scale, lean, lines, every);
+          if (score > top) {
+            top = score;
+            at[i] = next[i]!;
+            better = true;
+            break;
+          }
+        }
+      }
+      if (!better) for (let i = 0; i < 6; i++) steps[i]! *= 0.5;
+    }
+    if (lines === count) break;
+  }
+  return polish(m, ground, ridge, moved(at), 0.12, 8);
+}
+
 function polish(m: Model, ground: Ground, ridge: Plane, pose: Pose, step: number, rounds: number): Pose {
   const lean = new Float32Array(m.layout.lines.length * m.layout.cells);
   const r = Math.sqrt(Math.abs(pose[0] * pose[4] - pose[1] * pose[3]));
@@ -785,7 +848,7 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
       // A mirror's picture was read with its seal turned over; turned back, it's a pose like any other.
       const p = last.pose;
       const pose = within(last.mirrored ? [-p[0], p[1], p[2], -p[3], p[4], p[5], -p[6], p[7]] : p, ground);
-      if (take(finish(m, ground, ridge, polish(m, ground, ridge, pose, 0.3, 14), opts))) return best!.reading;
+      if (take(finish(m, ground, ridge, chase(m, ground, ridge, pose), opts))) return best!.reading;
     }
   }
   let tries = 0;
