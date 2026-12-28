@@ -41,7 +41,7 @@ export interface Shown extends Salted {
 }
 
 /** What a status says about a grant's fields: how many there are, and the root of the tree over their hashes. */
-interface Vouched {
+export interface Vouched {
   of: number;
   root: string;
 }
@@ -83,6 +83,64 @@ function rootFrom(leaf: string, at: number, path: string[]): string {
   return path.reduce((hash, beside, level) => ((at >> level) & 1 ? node(beside, hash) : node(hash, beside)), leaf);
 }
 
+/** How many fields there are and the root of the tree over them: what's signed to vouch for them. */
+export function vouchFor(salted: Salted[]): Vouched {
+  return { of: salted.length, root: treeOf(salted).at(-1)![0]! };
+}
+
+/** The root that shown facts come to, which has to be the one that was signed. Undefined if they don't agree on one. */
+export function rootOf(shown: readonly Shown[], of: number): string | undefined {
+  let root: string | undefined;
+  for (const f of shown) {
+    const comes = rootFrom(leafOf(f), f.at, f.path);
+    if (f.at >= of || f.path.length !== depthOf(of) || (root ??= comes) !== comes) return undefined;
+  }
+  return root;
+}
+
+/** Shown facts as a seal carries them: where each sits, its salt, what it says, and the hashes beside its way up. */
+export function packShown(shown: readonly Shown[]): Uint8Array {
+  return concatBytes(
+    ...shown.map((f) => {
+      const said = utf8ToBytes(jcs([f.name, f.value]));
+      if (said.length >= 2 ** 16) throw new RangeError("a fact this long doesn't fit a seal");
+      return concatBytes(Uint8Array.of(f.at), hexToBytes(f.salt), Uint8Array.of(said.length >> 8, said.length & 255), said, ...f.path.map((h) => hexToBytes(h)));
+    }),
+  );
+}
+
+/** `count` shown facts from `bytes`, of a grant with `of` fields. Throws if they aren't there, or more follows them. */
+export function unpackShown(bytes: Uint8Array, count: number, of: number): Shown[] {
+  if (of < 1 || of > MOST_FACTS || count > of) throw new Error("not a count of facts");
+  let at = 0;
+  const take = (length: number) => {
+    if (bytes.length < at + length) throw new Error("cut short");
+    return bytes.subarray(at, (at += length));
+  };
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
+  const shown: Shown[] = [];
+  for (let i = 0; i < count; i++) {
+    const where = take(1)[0]!;
+    const salt = bytesToHex(take(SALT));
+    const length = (take(1)[0]! << 8) | take(1)[0]!;
+    const said: unknown = JSON.parse(text.decode(take(length)));
+    if (!Array.isArray(said) || said.length !== 2 || !FACTS.includes(said[0])) throw new Error("not a fact");
+    shown.push({ salt, name: said[0] as FactName, value: said[1], at: where, path: Array.from({ length: depthOf(of) }, () => bytesToHex(take(HASH))) });
+  }
+  if (at !== bytes.length) throw new Error("more than it should hold");
+  return shown;
+}
+
+/** The fields shown, by name. Undefined if one is there twice. */
+export function namedFacts(shown: readonly Shown[]): Partial<Facts> | undefined {
+  const facts: Partial<Record<FactName, unknown>> = {};
+  for (const f of shown) {
+    if (f.name in facts) return undefined;
+    facts[f.name] = f.value;
+  }
+  return facts as Partial<Facts>;
+}
+
 /**
  * Every field of a grant with a salt of its own. The issuer keeps these with the grant, or makes the salts again
  * from a secret, and hands out only the ones that are to be shown.
@@ -97,7 +155,7 @@ export function saltFacts(g: Grant, salt: (name: FactName) => Uint8Array = () =>
 
 /** A status that also vouches for a grant's fields, to sign as any other: `statusEvent(factStatus(status, salted), key)`. */
 export function factStatus(status: GrantStatus, salted: Salted[]): GrantStatus {
-  return { ...status, facts: { of: salted.length, root: treeOf(salted).at(-1)![0]! } satisfies Vouched } as GrantStatus;
+  return { ...status, facts: vouchFor(salted) } as GrantStatus;
 }
 
 /** The fields to show, each with its way up the tree. The holder needs these and none of the other salts. */
@@ -136,14 +194,9 @@ export function factsOf(status: NostrEvent, shown: Shown[]): Uint8Array {
   // Put back together it has to be the same event, or its signature is for something else.
   const again = { v: 0, grant: s.grant, status: s.status, used: s.used, at: s.at, facts: { of: vouched.of, root: vouched.root } } as GrantStatus;
   if (whole(again, status.pubkey, status.sig).id !== status.id) throw new Error("this status can't be shown without changing it");
-  const parts = shown.map((f) => {
-    if (f.path.length !== depthOf(vouched.of) || rootFrom(leafOf(f), f.at, f.path) !== vouched.root) throw new Error(`the status doesn't vouch for this ${f.name}`);
-    const said = utf8ToBytes(jcs([f.name, f.value]));
-    if (said.length >= 2 ** 16) throw new RangeError("a fact this long doesn't fit a seal");
-    return concatBytes(Uint8Array.of(f.at), hexToBytes(f.salt), Uint8Array.of(said.length >> 8, said.length & 255), said, ...f.path.map((h) => hexToBytes(h)));
-  });
+  if (shown.length && rootOf(shown, vouched.of) !== vouched.root) throw new Error(`the status doesn't vouch for ${shown.length === 1 ? `this ${shown[0]!.name}` : "these facts"}`);
   // With nothing shown there's no way up the tree to take, so the root goes in as it is.
-  return concatBytes(head, ...(shown.length ? parts : [hexToBytes(vouched.root)]));
+  return concatBytes(head, shown.length ? packShown(shown) : hexToBytes(vouched.root));
 }
 
 interface Read {
@@ -161,31 +214,14 @@ function readFacts(bytes: Uint8Array): Read {
   const packed = view.getUint16(33);
   const of = bytes[103]!;
   const count = bytes[104]!;
-  if (of < 1 || of > MOST_FACTS || count > of) throw new Error("not a count of facts");
-  const depth = depthOf(of);
-  let at = HEAD;
-  const take = (length: number) => {
-    if (bytes.length < at + length) throw new Error("cut short");
-    return bytes.subarray(at, (at += length));
-  };
-  const shown: Shown[] = [];
-  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
-  const root = count ? undefined : bytesToHex(take(HASH));
-  for (let i = 0; i < count; i++) {
-    const where = take(1)[0]!;
-    const salt = bytesToHex(take(SALT));
-    const length = (take(1)[0]! << 8) | take(1)[0]!;
-    const said: unknown = JSON.parse(text.decode(take(length)));
-    if (!Array.isArray(said) || said.length !== 2 || !FACTS.includes(said[0])) throw new Error("not a fact");
-    shown.push({ salt, name: said[0] as FactName, value: said[1], at: where, path: Array.from({ length: depth }, () => bytesToHex(take(HASH))) });
-  }
-  if (at !== bytes.length) throw new Error("more than it should hold");
+  const rest = bytes.subarray(HEAD);
+  if (!count && rest.length !== HASH) throw new Error("no root");
   return {
     status: { v: 0, grant: bytesToHex(bytes.subarray(1, 33)), status: STATES[packed >> 14]!, used: packed & MOST_USES, at: view.getUint32(35) },
     of,
     sig: bytesToHex(bytes.subarray(39, 103)),
-    ...(root ? { root } : {}),
-    shown,
+    ...(count ? {} : { root: bytesToHex(rest) }),
+    shown: unpackShown(count ? rest : new Uint8Array(0), count, of),
   };
 }
 
@@ -217,19 +253,15 @@ export function checkFacts(bytes: Uint8Array, { now, trusted }: { now: number; t
     return { ok: false, reason: `not a seal of facts (${e instanceof Error ? e.message : "unreadable"})` };
   }
   const { status, of, sig, shown } = read;
-  const facts: Partial<Record<FactName, unknown>> = {};
-  let root = read.root;
-  for (const f of shown) {
-    if (f.name in facts) return { ok: false, reason: `it shows two values for ${f.name}` };
-    // Each fact has to come to the same root, and that root has to be the one under the signature.
-    const comes = rootFrom(leafOf(f), f.at, f.path);
-    if (f.at >= of || (root ??= comes) !== comes) return { ok: false, reason: "it shows something its issuer didn't vouch for" };
-    facts[f.name] = f.value;
-  }
-  const signed = { ...status, facts: { of, root: root! } } as GrantStatus;
+  const facts = namedFacts(shown);
+  if (!facts) return { ok: false, reason: "it shows two values for one field" };
+  // Each fact has to come to the same root, and that root has to be the one under the signature.
+  const root = shown.length ? rootOf(shown, of) : read.root;
+  if (!root) return { ok: false, reason: "it shows something its issuer didn't vouch for" };
+  const signed = { ...status, facts: { of, root } } as GrantStatus;
   const issuer = [...trusted].find((key) => verifyEvent(whole(signed, key, sig)));
   if (!issuer) return { ok: false, reason: shown.length ? "it isn't signed by an issuer this reader knows, or it shows something that issuer didn't vouch for" : "it isn't signed by an issuer this reader knows" };
-  const common = { ok: true as const, id: status.grant, issuer, shown: facts as Partial<Facts>, hidden: of - shown.length, used: status.used };
+  const common = { ok: true as const, id: status.grant, issuer, shown: facts, hidden: of - shown.length, used: status.used };
   if (status.status !== "active") return { ...common, now: { good: false, reason: status.status } };
   if (typeof facts.exp === "number" && now >= facts.exp) return { ...common, now: { good: false, reason: "expired" } };
   if (Math.abs(now - status.at) > FRESH) return { ...common, now: { good: undefined, reason: "this seal is old" } };

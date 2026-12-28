@@ -16,6 +16,7 @@ const SAYS: Record<Holds, string> = {
   stamp: "Signed again every 15 seconds to say it's still good.",
   grant: "The whole signed permission. It moves, since one still seal can't hold it.",
   fact: "Only what it allows. Where, for whom and how often stay hidden.",
+  group: "One of three signed it. It doesn't say which.",
 };
 
 export function Show({ onCheck }: { onCheck: () => void }) {
@@ -38,7 +39,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
     }
   }, [code]);
   const bytes = useMemo(() => sealBytes(p, holds, stands, challenge), [p, holds, stands, challenge, tick]);
-  const hides = holds === "fact" && !challenge;
+  const hides = (holds === "fact" || holds === "group") && !challenge;
 
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-5 pt-4 pb-8">
@@ -77,8 +78,9 @@ export function Show({ onCheck }: { onCheck: () => void }) {
           <ToggleGroup type="single" variant="outline" value={holds} aria-label="What the seal holds" onValueChange={(v) => v && setHolds(v as Holds)}>
             <ToggleGroupItem value="mark">Mark</ToggleGroupItem>
             <ToggleGroupItem value="stamp">Stamp</ToggleGroupItem>
-            <ToggleGroupItem value="grant">Everything</ToggleGroupItem>
-            <ToggleGroupItem value="fact">One fact</ToggleGroupItem>
+            <ToggleGroupItem value="grant">All</ToggleGroupItem>
+            <ToggleGroupItem value="fact">Part</ToggleGroupItem>
+            <ToggleGroupItem value="group">Group</ToggleGroupItem>
           </ToggleGroup>
           <p className="-mt-2 max-w-xs text-center text-sm text-muted-foreground">{SAYS[holds]}</p>
         </>

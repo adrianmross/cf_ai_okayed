@@ -62,7 +62,7 @@ describe("one fact of a permission, without the rest", () => {
     twice.set(bytes);
     twice.set(bytes.subarray(SHOWN), bytes.length);
     twice[SHOWN - 1] = 2;
-    expect(checkFacts(twice, { now: NOW, trusted: [ISS] })).toEqual({ ok: false, reason: "it shows two values for act" });
+    expect(checkFacts(twice, { now: NOW, trusted: [ISS] })).toEqual({ ok: false, reason: "it shows two values for one field" });
   });
 
   it("refuses a seal no issuer the reader knows signed, or one that was changed", () => {

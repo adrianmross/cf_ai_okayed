@@ -2,17 +2,18 @@ import { actionMeta } from "@okayed/design/actions";
 import { SealCheck, type SealChecked, type Verdict } from "@okayed/design/okayed";
 import { Switch } from "@okayed/design/ui/switch";
 import { checkFacts, checkProof, newChallenge, type Challenge, type FactsCheck, type ProofCheck } from "@okayed/grant";
+import { checkGroup, type GroupCheck } from "@okayed/proofs";
 import { BadgeCheckIcon, CheckIcon, MinusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ISSUER, PERMISSIONS } from "./data";
+import { GROUP, ISSUER, PERMISSIONS } from "./data";
 
 interface Checked extends SealChecked {
   proof: ProofCheck;
 }
 
-/** A seal that shows single facts of a permission and keeps the rest back. */
+/** A seal that shows single facts of a permission and keeps the rest back, from okayed or from one of a group. */
 interface CheckedFacts extends SealChecked {
-  facts: FactsCheck;
+  facts: FactsCheck | GroupCheck;
 }
 
 /** Which of the four a check comes to. A signature by a key this device doesn't know proves nothing, so it's bad. */
@@ -93,7 +94,7 @@ function Result({ checked }: { checked: Checked }) {
 
 function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
   const meta = facts.ok && typeof facts.shown.act === "string" ? actionMeta(facts.shown.act) : undefined;
-  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? "Not what okayed signed" : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
+  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? (/group/.test(facts.reason) ? "Not from this group" : "Not what okayed signed") : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
   return (
     <div>
       <p className={verdict === "good" ? "text-2xl font-semibold tracking-tight text-allow" : verdict === "bad" ? "text-2xl font-semibold tracking-tight text-deny" : "text-2xl font-semibold tracking-tight"}>{title}</p>
@@ -107,7 +108,8 @@ function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
       )}
       {facts.ok && (
         <ul className="mt-4 space-y-2">
-          <Line mark="yes">Signed by okayed</Line>
+          <Line mark="yes">{"group" in facts ? `Signed by one of ${facts.group} you know` : "Signed by okayed"}</Line>
+          {"group" in facts && <Line mark="none">It doesn't say which</Line>}
           <Line mark="none">{facts.hidden} other details kept back</Line>
           {facts.now.good === undefined && <Line mark="no">Signed over a minute ago. It may be a picture.</Line>}
         </ul>
@@ -124,8 +126,8 @@ export function Check({ onShow }: { onShow: () => void }) {
 
   const check = (bytes: Uint8Array): Checked | CheckedFacts => {
     const now = Math.floor(Date.now() / 1000);
-    if (bytes[0] === 6 && !asked.current) {
-      const facts = checkFacts(bytes, { now, trusted: [ISSUER] });
+    if ((bytes[0] === 6 || bytes[0] === 7) && !asked.current) {
+      const facts = bytes[0] === 6 ? checkFacts(bytes, { now, trusted: [ISSUER] }) : checkGroup(bytes, { now, ring: GROUP });
       return { facts, verdict: !facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old" };
     }
     const proof = checkProof(bytes, { now, trusted: [ISSUER], held: PERMISSIONS.map((p) => p.event), ...(asked.current ? { challenge: asked.current } : {}) });

@@ -1,0 +1,23 @@
+{
+  "name": "@okayed/proofs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Experimental proofs a seal can carry: one of a group signed it, without saying who.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "@okayed/engine": "workspace:*",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

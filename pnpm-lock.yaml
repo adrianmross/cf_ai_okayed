@@ -137,6 +137,9 @@ importers:
       '@okayed/grant':
         specifier: workspace:*
         version: link:../../packages/grant
+      '@okayed/proofs':
+        specifier: workspace:*
+        version: link:../../packages/proofs
       lucide-react:
         specifier: ^1.64.0
         version: 1.64.0(@types/react@19.3.0)(react@19.3.1)
@@ -491,6 +494,28 @@ importers:
       '@types/node':
         specifier: ^22.18.0
         version: 22.20.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.5
+        version: 4.1.12(@types/node@22.20.5)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/proofs:
+    dependencies:
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@okayed/grant':
+        specifier: workspace:*
+        version: link:../grant
+    devDependencies:
+      '@okayed/engine':
+        specifier: workspace:*
+        version: link:../engine
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

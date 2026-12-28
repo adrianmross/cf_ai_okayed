@@ -28,11 +28,15 @@ import {
   type NostrEvent,
 } from "@okayed/grant";
 import type { GrantDraft } from "@okayed/engine";
+import { groupSeal } from "@okayed/proofs";
 
 const KEY = hexToBytes("5e".repeat(32));
 const STRANGER = hexToBytes("7a".repeat(32));
 const DEVICE = hexToBytes("33".repeat(32));
 export const ISSUER = publicKeyOf(KEY);
+/** A group the reader knows: this site's okayed and two more. A group's seal could be from any of the three. */
+const OTHERS = [hexToBytes("11".repeat(32)), hexToBytes("c3".repeat(32))].map(publicKeyOf);
+export const GROUP = [ISSUER, ...OTHERS];
 
 const DAY = Math.floor(Date.now() / 86400000) * 86400;
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -79,7 +83,7 @@ export const PERMISSIONS: Permission[] = DRAFTS.map(({ title, where, draft: d })
 });
 
 /** What the seal carries, and how the permission stands: good, taken back, signed a while ago, or signed by a stranger. */
-export type Holds = "mark" | "stamp" | "grant" | "fact";
+export type Holds = "mark" | "stamp" | "grant" | "fact" | "group";
 export type Stands = "good" | "revoked" | "old" | "forged";
 
 /** A seal's bytes for a permission, signed just now. With a challenge it's an answer to it, whatever `holds` says. */
@@ -89,10 +93,12 @@ export function sealBytes(p: Permission, holds: Holds, stands: Stands, challenge
   const key = stands === "forged" ? STRANGER : KEY;
   if (challenge) return answerOf(statusEvent(answerTo(said, challenge), key));
   if (holds === "mark") return markOf(p.grant);
-  if (holds === "fact") {
+  if (holds === "fact" || holds === "group") {
     // What it allows and nothing else. The salts come from this site's key, so they're the same on every drawing.
     const salted = saltFacts(p.grant, (name) => sha256(concatBytes(KEY, utf8ToBytes(`${p.grant.id} ${name}`))).subarray(0, 16));
-    return factsOf(statusEvent(factStatus(said, salted), key), showFacts(salted, ["act"]));
+    if (holds === "fact") return factsOf(statusEvent(factStatus(said, salted), key), showFacts(salted, ["act"]));
+    // Signed so that it could be any of the group. A stranger can only sign for a group with the stranger in it.
+    return groupSeal(stands === "forged" ? [publicKeyOf(STRANGER), ...OTHERS] : GROUP, key, { status: said.status, at: said.at }, salted, ["act"]);
   }
   const status = statusEvent(said, key);
   return holds === "stamp" ? stampOf(status) : grantProof(p.event, status);
