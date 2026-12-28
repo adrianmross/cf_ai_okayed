@@ -146,6 +146,7 @@ packages/design      okayed's design system: tokens, the latest shadcn component
                      okayed's approval card, receipts, rule tiles and Shortcuts-style editor, also served as a
                      shadcn registry (docs/design-system.md)
 packages/client      a dependency-free client for agents: ask, wait, merge
+packages/link        experimental: two browser pages connect directly after reading each other's seal
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
                      (remote MCP over OAuth), OkayedDirectory (SCIM), the Workflow, Workers AI, Access, Queues,
                      the API and the site

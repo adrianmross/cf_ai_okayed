@@ -30,7 +30,7 @@ const listed = (hs = holders) => hs.map((h) => ({ alg: h.alg, key: toB64(h.key) 
 
 describe("signatures beside an event's own", () => {
   it("knows its suites", () => {
-    expect(suites()).toEqual(["bip340", "ed25519", "p256", "ml-dsa-44"]);
+    expect(suites()).toEqual(["bip340", "ed25519", "p256", "ml-dsa-44", "falcon-512"]);
     expect(() => addSuite({ ...bip340 })).toThrow(/already/);
   });
 

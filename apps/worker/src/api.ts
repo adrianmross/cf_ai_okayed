@@ -114,6 +114,8 @@ const INFO = {
     "POST /api/u/:user/approvals": "approver app: { event } a signed kind-4845 answer",
     "WS /agents/okayed-chat/:user?token=": "owner: the demo chat (Agents SDK AIChatAgent)",
     "POST /api/u/:user/grants/:grant/revoke": "owner: { reason? }",
+    "POST /api/u/:user/grants/:grant/handoff": "owner: { hash } for a seal; the rest is kept ten minutes",
+    "GET /api/u/:user/handoff/:address": "whoever read that seal: the rest of the proof, locked with its hash",
     "POST /api/u/:user/stop | /resume": "owner: take back every permission and pause rules / resume them",
     "POST /api/u/:user/agents": "owner: { name } → agent token (shown once)",
     "PUT /api/u/:user/targets": "owner: { repos?, sites? }",

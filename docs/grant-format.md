@@ -17,6 +17,7 @@ clients that know nothing about okayed still drop it once it expires.
 | 4844 | emergency stop | `Stop` | Revokes every live grant and pauses auto-approval. |
 | 4845 | approval | `ApprovalAnswer` | A paired approver app's answer to one card, signed by the app's own key. |
 | 4846 | status | `GrantStatus` | What the issuer says about a grant at one moment, for a [code](#codes). |
+| 4847 | presence | `{ v: 0, link, rest, who }` | An approver app's signature that it's at the other end of a [link](handoff.md#kind-10-link). |
 | 34840 | policy | `Policy` | Addressable (`d` = `"policy"`); the newest revision wins. |
 | 34841 | keys | `KeyRecord` | Addressable (`d` = `"keys"`); the issuer's other keys. See [crypto-agility.md](crypto-agility.md). |
 

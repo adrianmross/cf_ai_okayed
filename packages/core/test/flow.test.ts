@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { answerOf, checkFacts, checkProof, factsOf, openGrantEvent, stampOf, verifyEvent } from "@okayed/grant";
+import { answerOf, checkFacts, checkHandoff, checkProof, factsOf, fetchHandoff, handoffOf, hexToBytes, openGrantEvent, stampOf, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -8,6 +8,7 @@ import {
   MemoryStore,
   OkayedService,
   cryptoRandom,
+  handleApi,
   settle,
   type Drafter,
 } from "../src/index.ts";
@@ -155,6 +156,33 @@ describe("request → card → confirm → issue → verify", () => {
     await t.svc.revoke(id);
     const after = await t.svc.facts(id, ["act"]);
     expect(read(factsOf(after.status, after.shown))).toMatchObject({ now: { good: false, reason: "revoked" } });
+  });
+
+  it("hands over the whole permission to whoever read its seal, for ten minutes", async () => {
+    const { request, cardId } = await t.svc.submitRequest(assistant, { act: "github.pr.merge", res: [PR], why: "" });
+    await t.svc.confirm(cardId!);
+    await settle();
+    const ev = await grantFor(request.id);
+    const id = (JSON.parse(ev.content) as { id: string }).id;
+    const { hash } = await t.svc.handoff(id);
+    const seal = handoffOf(hexToBytes(hash));
+    const base = "https://okayed.test/api/u/" + "0".repeat(32);
+    const asked: string[] = [];
+    const get = ((url: string, init: RequestInit) => {
+      asked.push(url);
+      return handleApi(t.svc, new Request(url, { method: init.method ?? "GET" }), url.slice(base.length));
+    }) as typeof fetch;
+    const read = async () => checkHandoff(seal, await fetchHandoff(seal, { allow: () => true, base, fetch: get }), { now: t.clock.now(), trusted: [ev.pubkey] });
+    expect(await read()).toMatchObject({ ok: true, kind: "stamp", known: true, event: ev, now: { good: true, left: 1 }, also: { algs: ["bip340"] } });
+    expect(asked[0]).not.toContain(hash);
+    // What the server says about it is signed again each time, so a revoke shows at the next look.
+    await t.svc.revoke(id);
+    expect(await read()).toMatchObject({ now: { good: false, reason: "revoked" } });
+    await t.clock.advance(600);
+    await expect(read()).rejects.toThrow(/any more/);
+    await expect(t.svc.handoff("0".repeat(64))).rejects.toMatchObject({ status: 404 });
+    const stranger = await handleApi(t.svc, new Request(`${base}/grants/${id}/handoff`, { method: "POST" }), `/grants/${id}/handoff`);
+    expect(stranger.status).toBe(401);
   });
 
   it("a seal's stamp says when a permission has run out or was taken back", async () => {

@@ -5,6 +5,7 @@ export * from "./grant.ts";
 export * from "./pack.ts";
 export * from "./proof.ts";
 export * from "./facts.ts";
+export * from "./handoff.ts";
 export * from "./quorum.ts";
 export * from "./suite.ts";
 export * from "./also.ts";

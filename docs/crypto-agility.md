@@ -25,8 +25,9 @@ A grant can then also be handed out as a W3C verifiable credential ([`vc.ts`](..
 | `ed25519` | EdDSA, RFC 8032 | 32 | 64 | most KMSs, WebCrypto |
 | `p256` | ECDSA, SHA-256 (ES256) | 33 | 64 | Secure Enclave, StrongBox, TPM, passkeys, every cloud HSM, WebCrypto |
 | `ml-dsa-44` | ML-DSA, FIPS 204 | 1,312 | 2,420 | software today |
+| `falcon-512` | Falcon, round 3, padded. Experimental: NIST's FN-DSA (FIPS 206) isn't final | 897 | 666 | software. Don't sign where someone can time it |
 
-Sizes are bytes. `ml-dsa-44` loads only on `import "@okayed/grant/pq"`. `addSuite` adds another; a name is never
+Sizes are bytes. `ml-dsa-44` and `falcon-512` load only on `import "@okayed/grant/pq"`. `addSuite` adds another; a name is never
 reused.
 
 ## More than one signature

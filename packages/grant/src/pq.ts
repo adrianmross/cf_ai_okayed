@@ -1,3 +1,4 @@
+import { falcon512padded } from "@noble/post-quantum/falcon.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { addSuite, type Suite } from "./suite.ts";
 
@@ -25,6 +26,35 @@ export const mlDsa44: Suite = addSuite({
   verify: (sig, message, key) => {
     try {
       return sig.length === 2420 && key.length === 1312 && ml_dsa44.verify(sig, message, key);
+    } catch {
+      return false;
+    }
+  },
+});
+
+const FALCON = new WeakMap<Uint8Array, ReturnType<typeof falcon512padded.keygen>>();
+const falcon = (seed: Uint8Array) => {
+  let keys = FALCON.get(seed);
+  if (!keys) FALCON.set(seed, (keys = falcon512padded.keygen(seed)));
+  return keys;
+};
+
+/**
+ * Falcon-512, padded to one length: another lattice signature, at 666 bytes with an 897-byte key, under half of
+ * ML-DSA-44's. Experimental. NIST's standard for it (FN-DSA, FIPS 206) isn't out, and what it says may not match this,
+ * so it would then come in under a name of its own. Signing works in floating point, which is hard to do in constant
+ * time: don't sign with it where somebody can time the machine. Checking has no secret to leak.
+ */
+export const falcon512: Suite = addSuite({
+  name: "falcon-512",
+  secretBytes: 48,
+  keyBytes: 897,
+  sigBytes: 666,
+  publicKey: (seed) => falcon(seed).publicKey,
+  sign: (message, seed) => falcon512padded.sign(message, falcon(seed).secretKey),
+  verify: (sig, message, key) => {
+    try {
+      return sig.length === 666 && key.length === 897 && falcon512padded.verify(sig, message, key);
     } catch {
       return false;
     }

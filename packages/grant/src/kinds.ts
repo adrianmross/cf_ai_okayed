@@ -7,6 +7,7 @@ export const KIND = {
   stop: 4844,
   approval: 4845,
   status: 4846,
+  presence: 4847,
   policy: 34840,
   keys: 34841,
 } as const;

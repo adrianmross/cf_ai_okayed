@@ -1,0 +1,22 @@
+{
+  "name": "@okayed/link",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Experimental: two browser pages connect directly after each reads the other's seal, and a whole proof goes across with no server.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

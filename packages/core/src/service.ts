@@ -25,27 +25,35 @@ import {
 import {
   answerTo,
   buildGrant,
+  bytesToHex,
   FACTS,
+  fromB64,
   factStatus,
   grantTemplate,
+  handoffAddress,
+  handOver,
   hexToBytes,
   openGrantEvent,
+  packRest,
   policyTemplate,
   receiptTemplate,
   checkAlso,
   keysTemplate,
   signedOf,
   requestTemplate,
+  restHash,
   revokeTemplate,
   saltFacts,
   sha256Hex,
   showFacts,
   statusTemplate,
   stopTemplate,
+  toB64,
   type Assurance,
   type Challenge,
   type FactName,
   type EventWithAlso,
+  type HandedOver,
   type NostrEvent,
   type Shown,
   type Signed,
@@ -102,6 +110,14 @@ function slug(s: string): string {
  * One person's okayed: policy, pending requests, cards, grants, audit. Every method runs against that person's
  * store only. Model calls happen outside transactions; decisions inside them are the engine's.
  */
+/** How long the rest behind a handoff seal is kept, in seconds. */
+const HANDOFF_LIFE = 600;
+interface HandoffRecord {
+  grant: string;
+  rest: string;
+  until: number;
+}
+
 export class OkayedService implements FlowTarget {
   private readonly d: ServiceDeps;
   constructor(d: ServiceDeps) {
@@ -663,6 +679,33 @@ export class OkayedService implements FlowTarget {
     const event = await this.d.signer.sign(answer);
     await this.d.store.transaction((tx) => this.audit(tx, { type: "answer", text: `Showed ${challenge.who ?? "a reader"} that this is ${said.status === "active" ? "still good" : said.status}: ${sentenceFor(draftOf(rec.grant))}`, ref: grantId }));
     return event;
+  }
+
+  /**
+   * Keeps everything there is about a grant for a reader to fetch, and returns the hash that a seal carries to it
+   * (docs/handoff.md). It's kept for ten minutes, so a seal that stays on show is made again. Whoever reads the seal
+   * reads the whole grant.
+   */
+  async handoff(grantId: string): Promise<{ hash: string; until: number }> {
+    const rec = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
+    if (!rec) throw new OkayedError(404, "no such grant");
+    const rest = packRest(signedOf(rec.event), (b) => hexToBytes(this.d.random.hex(b.length)));
+    const hash = restHash(rest);
+    const now = this.d.clock.now();
+    const until = now + HANDOFF_LIFE;
+    await this.d.store.transaction(async (tx) => {
+      for (const [key, old] of await tx.list<HandoffRecord>("handoff:")) if (now >= old.until) await tx.delete(key);
+      await tx.put(`handoff:${handoffAddress(hash)}`, { grant: grantId, rest: toB64(rest), until } satisfies HandoffRecord);
+    });
+    return { hash: bytesToHex(hash), until };
+  }
+
+  /** What was kept, with what okayed says about the grant now. Both locked with the seal's hash, so an address alone gives nothing away. */
+  async handedOver(address: string): Promise<HandedOver> {
+    const kept = await this.d.store.get<HandoffRecord>(`handoff:${address}`);
+    const rec = kept && this.d.clock.now() < kept.until ? await this.d.store.get<GrantRecord>(`grant:${kept.grant}`) : undefined;
+    if (!kept || !rec) throw new OkayedError(404, "there's nothing here, or not any more");
+    return handOver(fromB64(kept.rest), await this.d.signer.sign(statusTemplate(this.standing(rec))));
   }
 
   /** Emergency stop: revoke every live grant and pause auto-approval. */

@@ -73,6 +73,8 @@ A seal has no signature format of its own. It shows the grant and the status eve
 | 6 | facts | The grant's id, a status's state, time and signature, then each fact shown with its salt and its way up a hash tree | 197 bytes for one fact, a moving seal |
 | 7 | group | The same facts with no grant id, signed so that any one of a group of keys could have | 229 bytes for a group of three |
 | 8 | unlinked | The facts shown, and a proof that the issuer signed them and the rest | 532 bytes for one fact |
+| 9 | handoff | A hash of a proof too large for a seal, and optionally where to ask for it ([handoff.md](handoff.md)) | 33 bytes, 79 at most |
+| 10 | link | On trial. What another device needs to connect to this one directly ([handoff.md](handoff.md#kind-10-link)) | 64 to 79 bytes |
 
 The kind fixes the algorithms. There's no algorithm byte, and a new algorithm would take a new kind. Kinds 1 to 6 use
 okayed's own signatures (BIP-340 on secp256k1) and SHA-256. Kinds 7 and 8 are experimental and live in a private

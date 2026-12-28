@@ -97,6 +97,9 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     if (b.facts && typeof b.facts === "object") input.facts = b.facts as never;
     return changed(svc.verify(input));
   }
+  // Whoever read a handoff seal, which is the only way to know the address (docs/handoff.md).
+  const handed = /^GET \/handoff\/([0-9a-f]{32})$/.exec(r);
+  if (handed) return ok(await svc.handedOver(handed[1]!));
   if (r === "GET /approvers/inbox") return ok(await svc.inbox(req.headers.get("authorization"), req.url));
   if (r === "POST /approvals") {
     const b = await readBody(req);
@@ -166,6 +169,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if ((x = /^DELETE \/passkeys\/([A-Za-z0-9_-]+)$/.exec(r))) return changed(svc.removePasskey(x[1]!));
   if ((x = /^DELETE \/approvers\/([0-9a-f]{64})$/.exec(r))) return changed(svc.unpairApprover(x[1]!));
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/revoke$/.exec(r))) return changed(svc.revoke(x[1]!, typeof b.reason === "string" && b.reason ? b.reason : undefined));
+  if ((x = /^POST \/grants\/([0-9a-f]{64})\/handoff$/.exec(r))) return ok(await svc.handoff(x[1]!), 201);
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/stamp$/.exec(r))) {
     // A challenge as its eight characters, or with the reader's name as `{ code, who }`.
     const asked = typeof b.challenge === "string" ? { code: b.challenge } : b.challenge && typeof b.challenge === "object" ? (b.challenge as { code: string; who?: string }) : undefined;

@@ -253,6 +253,7 @@ export function checkProof(bytes: Uint8Array, { now, trusted = [], approvers = [
   // A reader that asked takes nothing but an answer, or a seal filmed somewhere else would do as well.
   if (challenge && kind !== "answer") return { ok: false, reason: "it doesn't answer this reader's challenge" };
   if (bytes[0] === FACTS_KIND) return { ok: false, reason: "this shows single facts of a permission, which checkFacts reads" };
+  if (bytes[0] === 9 || bytes[0] === 10) return { ok: false, reason: "the proof behind this comes another way (docs/handoff.md)" };
   if (kind === "answer" && !challenge) return { ok: false, reason: "it answers a challenge, and this reader set none" };
   if (kind === "grant") {
     const check = checkCode(bytes.subarray(1), { trusted, now });
