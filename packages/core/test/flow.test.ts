@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { openGrantEvent, verifyEvent } from "@okayed/grant";
+import { answerOf, checkProof, openGrantEvent, stampOf, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -108,6 +108,40 @@ describe("request → card → confirm → issue → verify", () => {
     await t.svc.revoke(opened.ok ? opened.grant.id : "");
     expect(t.lifecycle.outcomes.get(cardId!)).toBe("revoked");
     expect(await t.svc.verify({ event: ev, aud: assistant, act: "github.pr.merge", res: PR, consume: true })).toMatchObject({ code: "revoked" });
+  });
+
+  it("signs what a seal shows: still good, spent, taken back, and an answer for one reader", async () => {
+    const { request, cardId } = await t.svc.submitRequest(assistant, { act: "github.pr.merge", res: [PR] });
+    await t.svc.confirm(cardId!);
+    await settle();
+    const ev = await grantFor(request.id);
+    const opened = openGrantEvent(ev);
+    const id = opened.ok ? opened.grant.id : "";
+    const read = (bytes: Uint8Array, challenge?: { code: string; who?: string }) => checkProof(bytes, { now: t.clock.now(), held: [ev], trusted: [t.signer.pubkey], ...(challenge ? { challenge } : {}) });
+
+    expect(read(stampOf(await t.svc.stamp(id)))).toMatchObject({ ok: true, known: true, now: { good: true, left: 1 } });
+
+    const asked = { code: "K7QM2X9D", who: "Front desk" };
+    const answer = answerOf(await t.svc.stamp(id, asked));
+    expect(read(answer, asked)).toMatchObject({ ok: true, kind: "answer", now: { good: true, left: 1 } });
+    expect(read(answer, { code: "K7QM2X9E", who: "Front desk" }).ok).toBe(false);
+    expect((await t.svc.snapshot()).audit.some((a) => a.type === "answer" && a.text.startsWith("Showed Front desk that this is still good"))).toBe(true);
+    await expect(t.svc.stamp(id, { code: "nope" })).rejects.toMatchObject({ status: 400 });
+    await expect(t.svc.stamp("0".repeat(64))).rejects.toMatchObject({ status: 404 });
+
+    await t.svc.verify({ event: ev, aud: assistant, act: "github.pr.merge", res: PR, consume: true });
+    expect(read(stampOf(await t.svc.stamp(id)))).toMatchObject({ now: { good: false, reason: "used" } });
+  });
+
+  it("a seal's stamp says when a permission has run out or was taken back", async () => {
+    const first = await t.svc.submitRequest(assistant, { act: "github.pr.merge", res: [PR] });
+    await t.svc.confirm(first.cardId!);
+    await settle();
+    const ev = await grantFor(first.request.id);
+    const opened = openGrantEvent(ev);
+    const id = opened.ok ? opened.grant.id : "";
+    await t.svc.revoke(id);
+    expect(checkProof(stampOf(await t.svc.stamp(id)), { now: t.clock.now(), held: [ev] })).toMatchObject({ now: { good: false, reason: "revoked" } });
   });
 
   it("lapses an unanswered request", async () => {

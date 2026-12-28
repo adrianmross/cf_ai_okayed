@@ -9,6 +9,7 @@ import { CATALOG, labelRes } from "@okayed/engine";
 import { OctagonXIcon } from "lucide-react";
 import { useState } from "react";
 import { useRuleFromCard } from "../components/always-allow";
+import { CheckSeal, GrantProof } from "../components/proof";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { Page } from "../components/page";
@@ -75,7 +76,7 @@ export function ActivityView() {
   return (
     <Page
       title="Activity"
-      actions={<StopEverything paused={snap.paused} />}
+      actions={<><CheckSeal titleOf={grantTitle} /><StopEverything paused={snap.paused} /></>}
     >
       <Tabs defaultValue={waiting.length ? "waiting" : active.length ? "permissions" : "history"}>
         <TabsList>
@@ -154,6 +155,7 @@ export function ActivityView() {
           </SheetHeader>
           {event && (
             <div className="space-y-3 px-4 pb-6">
+              <GrantProof key={event.grant.id} record={snap.grants.find((g) => g.grant.id === event.grant.id) ?? event} />
               <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 font-mono text-xs leading-relaxed">{JSON.stringify(event.grant, null, 2)}</pre>
               <details>
                 <summary className="cursor-pointer text-muted-foreground text-sm">The raw event</summary>

@@ -163,6 +163,14 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if ((x = /^DELETE \/passkeys\/([A-Za-z0-9_-]+)$/.exec(r))) return changed(svc.removePasskey(x[1]!));
   if ((x = /^DELETE \/approvers\/([0-9a-f]{64})$/.exec(r))) return changed(svc.unpairApprover(x[1]!));
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/revoke$/.exec(r))) return changed(svc.revoke(x[1]!, typeof b.reason === "string" && b.reason ? b.reason : undefined));
+  if ((x = /^POST \/grants\/([0-9a-f]{64})\/stamp$/.exec(r))) {
+    // A challenge as its eight characters, or with the reader's name as `{ code, who }`.
+    const asked = typeof b.challenge === "string" ? { code: b.challenge } : b.challenge && typeof b.challenge === "object" ? (b.challenge as { code: string; who?: string }) : undefined;
+    if (asked && (typeof asked.code !== "string" || (asked.who !== undefined && typeof asked.who !== "string"))) throw new OkayedError(400, "a challenge is a code, and who's asking");
+    const status = await svc.stamp(x[1]!, asked);
+    if (asked) await h.changed?.();
+    return ok({ status });
+  }
   const decoded = decodeURIComponent(r);
   if ((x = /^DELETE \/agents\/(agent:[a-z0-9-]+)$/.exec(decoded))) return changed(svc.removeAgent(x[1]!));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/groups$/.exec(decoded))) return changed(svc.setAgentGroups(x[1]!, b.groups));

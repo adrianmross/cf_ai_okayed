@@ -19,6 +19,8 @@ export interface ProofOf extends SealOf {
   size?: ProofSize;
   /** One of okayed's by name, or an app's own, which its scanner then has to be given too. */
   cut?: "rings" | "lattice" | "flower" | Cut;
+  /** A round edge, for a seal that isn't a permission's: a reader's challenge. */
+  plain?: boolean;
 }
 
 export interface ProofModel {
@@ -36,15 +38,18 @@ export interface ProofModel {
   signs(n: number): Signs;
 }
 
-/** A kind of proof has a cut of its own, so a person can tell them apart: a mark, a stamp, the whole grant. */
-const BY_KIND = ["lattice", "rings", "flower", "lattice"] as const;
+/**
+ * A kind of proof has a cut of its own, so a person can tell them apart: a mark, a stamp, the whole grant, an answer
+ * (a stamp for one reader), and a reader's challenge.
+ */
+const BY_KIND = ["lattice", "rings", "flower", "lattice", "flower", "rings"] as const;
 
-export function proofModel({ bytes, size, cut, ...of }: ProofOf): ProofModel {
+export function proofModel({ bytes, size, cut, plain, ...of }: ProofOf): ProofModel {
   const named = typeof cut === "object" ? cut : CUTS.find((c) => c.name === (cut ?? BY_KIND[bytes[0]! < BY_KIND.length ? bytes[0]! : 0]))!;
   const fits = (name: ProofSize) => bytes.length <= roomOf(layoutOf(PROFILES.find((p) => p.name === name)!, named)).whole;
   const profile = PROFILES.find((p) => p.name === (size ?? (fits("open") ? "open" : fits("even") ? "even" : "open")))!;
   const layout = layoutOf(profile, named);
-  const shape = sealShape(of);
+  const shape = plain ? { ...sealShape(of), thorn: 0, swell: 0 } : sealShape(of);
   const edge = sealEdge(shape, 1);
   const inside = Math.min(...edge.map(([x, y]) => Math.hypot(x, y)));
   const reach = (inside - 0.022) / OUTER;

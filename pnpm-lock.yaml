@@ -137,6 +137,9 @@ importers:
       '@okayed/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@okayed/grant':
+        specifier: workspace:*
+        version: link:../../packages/grant
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0

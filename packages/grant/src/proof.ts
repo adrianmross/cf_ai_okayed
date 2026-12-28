@@ -137,7 +137,7 @@ export function challengeSeal(c: Challenge): Uint8Array {
 export function readChallenge(from: Uint8Array | string): Challenge {
   if (typeof from === "string") return { code: codeOf(from) };
   if (from[0] !== CHALLENGE || from.length < 6 || from.length > 6 + MOST_WHO) throw new Error("not a challenge");
-  const who = nameOf(new TextDecoder("utf-8", { fatal: true }).decode(from.subarray(6)));
+  const who = nameOf(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(from.subarray(6)));
   return { code: letters(from.subarray(1, 6)), ...(who ? { who } : {}) };
 }
 
@@ -202,7 +202,11 @@ export type ProofCheck =
   | { ok: false; reason: string }
   /** It names a permission the reader doesn't hold. Fetch the grant whose id starts with `id` and check again. */
   | { ok: true; kind: ProofKind; id: string; found: false }
-  | ({ kind: ProofKind; id: string; found: true } & Extract<CodeCheck, { ok: true }>);
+  /**
+   * `named` comes with an answer: whether it was signed for this reader by name, which the holder's device showed them
+   * when it read the challenge's seal. An answer to a code that was typed in has the code and no name.
+   */
+  | ({ kind: ProofKind; id: string; found: true; named?: boolean } & Extract<CodeCheck, { ok: true }>);
 
 /** Everything a seal's bytes show, with what the reader already holds and without asking anyone. */
 export function checkProof(bytes: Uint8Array, { now, trusted = [], held = [], challenge }: ProofOptions): ProofCheck {
@@ -228,16 +232,21 @@ export function checkProof(bytes: Uint8Array, { now, trusted = [], held = [], ch
     if (!open.ok || !open.grant.id.startsWith(proof.grant)) continue;
     const g = open.grant;
     let said: GrantStatus | undefined;
+    let named: boolean | undefined;
     if (proof.kind !== "mark") {
-      const asked = proof.kind === "answer" ? { for: challengeFor(challenge!) } : {};
-      const status = openStatus(whole(statusTemplate({ v: 0, grant: g.id, status: proof.status, used: proof.used, at: proof.at, ...asked } as GrantStatus), g.iss, proof.sig), g);
-      if (!status.ok) {
+      // The signature is all a seal has room for, so what was signed is put back together and tried. An answer is to
+      // the challenge with the reader's name, as its seal gave it, or to the code alone, as someone typed it.
+      const asked = proof.kind === "answer" ? [...new Set([challengeFor(challenge!), codeOf(challenge!.code)])].map((to) => ({ for: to })) : [{}];
+      const signed = asked.map((to) => openStatus(whole(statusTemplate({ v: 0, grant: g.id, status: proof.status, used: proof.used, at: proof.at, ...to } as GrantStatus), g.iss, proof.sig), g));
+      const status = signed.find((one) => one.ok);
+      if (!status?.ok) {
         wrong = proof.kind === "answer" ? "the answer isn't its issuer's, or it's to another challenge" : "the stamp isn't its issuer's";
         continue;
       }
       said = status.status;
+      if (proof.kind === "answer") named = !!nameOf(challenge!.who) && signed[0]!.ok;
     }
-    return { ok: true, kind: proof.kind, id: g.id, found: true, grant: g, event: event as NostrEvent, known: [...trusted].includes(g.iss), passkey: checkPasskey(g), now: stateOf(g, said, now) };
+    return { ok: true, kind: proof.kind, id: g.id, found: true, grant: g, event: event as NostrEvent, known: [...trusted].includes(g.iss), passkey: checkPasskey(g), now: stateOf(g, said, now), ...(named === undefined ? {} : { named }) };
   }
   if (wrong) return { ok: false, reason: wrong };
   return { ok: true, kind: proof.kind, id: proof.grant, found: false };

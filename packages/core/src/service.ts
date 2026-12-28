@@ -23,6 +23,7 @@ import {
   type Usage,
 } from "@okayed/engine";
 import {
+  answerTo,
   buildGrant,
   grantTemplate,
   openGrantEvent,
@@ -31,8 +32,10 @@ import {
   requestTemplate,
   revokeTemplate,
   sha256Hex,
+  statusTemplate,
   stopTemplate,
   type Assurance,
+  type Challenge,
   type NostrEvent,
 } from "@okayed/grant";
 import { chatCard, draftOf, grantCard } from "./cards.ts";
@@ -593,6 +596,28 @@ export class OkayedService implements FlowTarget {
     });
     await this.d.lifecycle.send(rec.cardId, { type: "revoke", reason });
     return rec;
+  }
+
+  /**
+   * What okayed says about a grant at this moment, signed: whether it's still good and how many uses are spent. It's
+   * what a seal shows a camera (docs/weave.md). With a reader's challenge it answers that reader and no other, and
+   * the answer goes in the record.
+   */
+  async stamp(grantId: string, challenge?: Challenge): Promise<NostrEvent> {
+    const rec = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
+    if (!rec) throw new OkayedError(404, "no such grant");
+    const now = this.d.clock.now();
+    const said = { v: 0 as const, grant: grantId, status: rec.status === "active" && now >= rec.grant.exp ? ("expired" as const) : rec.status, used: rec.used, at: now };
+    if (!challenge) return this.d.signer.sign(statusTemplate(said));
+    let answer: ReturnType<typeof statusTemplate>;
+    try {
+      answer = statusTemplate(answerTo(said, challenge));
+    } catch (e) {
+      throw new OkayedError(400, e instanceof Error ? e.message : "not a challenge");
+    }
+    const event = await this.d.signer.sign(answer);
+    await this.d.store.transaction((tx) => this.audit(tx, { type: "answer", text: `Showed ${challenge.who ?? "a reader"} that this is ${said.status === "active" ? "still good" : said.status}: ${sentenceFor(draftOf(rec.grant))}`, ref: grantId }));
+    return event;
   }
 
   /** Emergency stop: revoke every live grant and pause auto-approval. */

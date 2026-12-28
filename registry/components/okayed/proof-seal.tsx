@@ -1,7 +1,7 @@
 "use client";
 
 import { Scanner, hubOf, type Seen } from "@/lib/okayed/weave";
-import { XIcon } from "lucide-react";
+import { ScanLineIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { actionMeta } from "@/components/okayed/actions";
@@ -64,6 +64,25 @@ export function ProofSeal({ status = "active", lands, className, ...of }: ProofS
   );
 }
 
+/**
+ * A seal that isn't a permission's: lines only, in the text's colour, with a round edge. It's for what a reader shows
+ * before it believes a seal, its challenge (`challengeSeal` in @okayed/grant), which the other device's camera reads.
+ * Show the challenge's eight characters beside it, for a device with no camera to type.
+ */
+export function PlainSeal({ bytes, className }: { bytes: Uint8Array; className?: string }) {
+  const model = useMemo(() => proofModel({ act: "", res: [], bytes, plain: true }), [bytes]);
+  return (
+    <span aria-hidden="true" className={cn("okayed-challenge relative inline-grid size-40 shrink-0 place-items-center", className)}>
+      <svg viewBox="-102 -102 204 204" className="absolute inset-0 size-full" fill="none" stroke="currentColor" strokeLinejoin="round">
+        <circle r={100} strokeWidth={1.5} />
+        <path d={drawn(proofLines(model, model.signs(0)))} strokeWidth={1.15 * model.reach} />
+        <circle r={100 * model.hub} strokeWidth={1.15 * model.reach} />
+      </svg>
+      <ScanLineIcon className="relative" style={{ width: `${model.hub * 62}%`, height: `${model.hub * 62}%` }} strokeWidth={2.2} />
+    </span>
+  );
+}
+
 /** Long enough for its lines to become the check and the check to be read; then for them to burst out and settle. */
 const CHECKED = 1300;
 const SETTLED = 1150;
@@ -110,8 +129,10 @@ export interface SealScannerProps {
   className?: string;
 }
 
-/** The longest side of what's read, in pixels: more is slower and no better. */
-const LOOK = 720;
+/** The longest side of what's read, in pixels. A look costs by the seal's size, not the picture's, so it's all of it. */
+const LOOK = 1920;
+/** Milliseconds a look may take before the picture is left for the next one, so the camera's view keeps moving. */
+const WITHIN = 350;
 
 /**
  * The camera, reading seals. It asks for the camera when it mounts, outlines the middle of a seal it has found, and
@@ -129,7 +150,7 @@ export function SealScanner({ onRead, onSeen, paused, className }: SealScannerPr
     let stream: MediaStream | undefined;
     let frame = 0;
     let gone = false;
-    const scanner = new Scanner();
+    const scanner = new Scanner({ within: WITHIN });
     const small = document.createElement("canvas");
     const pixels = small.getContext("2d", { willReadFrequently: true });
     let done = false;
@@ -165,7 +186,7 @@ export function SealScanner({ onRead, onSeen, paused, className }: SealScannerPr
       frame = requestAnimationFrame(look);
     };
     navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } }, audio: false })
+      ?.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then((s) => {
         if (gone) return s.getTracks().forEach((t) => t.stop());
         stream = s;

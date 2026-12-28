@@ -147,6 +147,16 @@ describe("a challenge and its answer", () => {
     expect(checkProof(bytes, { now: NOW, held: [signed], trusted: [ISS], challenge: asked })).toMatchObject({ ok: true, kind: "answer", found: true, known: true, id: grant.id, now: { good: true, at: NOW - 2, left: 1 } });
   });
 
+  it("says whether it names the reader: a code that was typed in has no name with it", () => {
+    const check = (bytes: Uint8Array, challenge: Challenge) => checkProof(bytes, { now: NOW, held: [signed], challenge });
+    expect(check(answerOf(answer()), asked)).toMatchObject({ ok: true, named: true });
+    // The holder typed the eight characters, so their device never saw who was asking.
+    const typed = answerOf(answer(readChallenge("k7qm 2x9d")));
+    expect(check(typed, asked)).toMatchObject({ ok: true, kind: "answer", named: false, now: { good: true } });
+    expect(check(typed, { code: "K7QM2X9D" })).toMatchObject({ ok: true, named: false });
+    expect(check(typed, { code: "K7QM2X9E", who: "Front desk" }).ok).toBe(false);
+  });
+
   it("is no good to any other reader: a seal filmed in one place doesn't pass in another", () => {
     const bytes = answerOf(answer());
     for (const other of [{ code: "K7QM2X9E", who: "Front desk" }, { code: "K7QM2X9D" }, { code: "K7QM2X9D", who: "Back door" }]) {
