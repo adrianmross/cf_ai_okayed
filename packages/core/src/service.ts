@@ -25,18 +25,25 @@ import {
 import {
   answerTo,
   buildGrant,
+  FACTS,
+  factStatus,
   grantTemplate,
+  hexToBytes,
   openGrantEvent,
   policyTemplate,
   receiptTemplate,
   requestTemplate,
   revokeTemplate,
+  saltFacts,
   sha256Hex,
+  showFacts,
   statusTemplate,
   stopTemplate,
   type Assurance,
   type Challenge,
+  type FactName,
   type NostrEvent,
+  type Shown,
 } from "@okayed/grant";
 import { chatCard, draftOf, grantCard } from "./cards.ts";
 import type { FlowTarget } from "./flow.ts";
@@ -598,6 +605,33 @@ export class OkayedService implements FlowTarget {
     return rec;
   }
 
+  /** How a grant stands at this moment, for a status to say. */
+  private standing(rec: GrantRecord) {
+    const now = this.d.clock.now();
+    return { v: 0 as const, grant: rec.grant.id, status: rec.status === "active" && now >= rec.grant.exp ? ("expired" as const) : rec.status, used: rec.used, at: now };
+  }
+
+  /**
+   * A status that also vouches for single facts of a grant, with the ones to show: a seal of them says what a
+   * permission allows, say, and keeps back where and for whom (docs/weave.md). The salts that hide the rest are made
+   * once and kept beside the grant. Only the shown facts' salts are handed out.
+   */
+  async facts(grantId: string, show: readonly string[]): Promise<{ status: NostrEvent; shown: Shown[] }> {
+    const rec = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
+    if (!rec) throw new OkayedError(404, "no such grant");
+    const names = [...new Set(show)];
+    if (!names.every((name): name is FactName => (FACTS as readonly string[]).includes(name))) throw new OkayedError(400, `a fact is one of ${FACTS.join(", ")}`);
+    const salts = await this.d.store.transaction(async (tx) => {
+      const kept = await tx.get<string[]>(`facts:${grantId}`);
+      if (kept) return kept;
+      const made = FACTS.map(() => this.d.random.hex(16));
+      await tx.put(`facts:${grantId}`, made);
+      return made;
+    });
+    const salted = saltFacts(rec.grant, (name) => hexToBytes(salts[FACTS.indexOf(name)]!));
+    return { status: await this.d.signer.sign(statusTemplate(factStatus(this.standing(rec), salted))), shown: showFacts(salted, names) };
+  }
+
   /**
    * What okayed says about a grant at this moment, signed: whether it's still good and how many uses are spent. It's
    * what a seal shows a camera (docs/weave.md). With a reader's challenge it answers that reader and no other, and
@@ -606,8 +640,7 @@ export class OkayedService implements FlowTarget {
   async stamp(grantId: string, challenge?: Challenge): Promise<NostrEvent> {
     const rec = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
     if (!rec) throw new OkayedError(404, "no such grant");
-    const now = this.d.clock.now();
-    const said = { v: 0 as const, grant: grantId, status: rec.status === "active" && now >= rec.grant.exp ? ("expired" as const) : rec.status, used: rec.used, at: now };
+    const said = this.standing(rec);
     if (!challenge) return this.d.signer.sign(statusTemplate(said));
     let answer: ReturnType<typeof statusTemplate>;
     try {

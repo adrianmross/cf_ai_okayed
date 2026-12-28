@@ -147,6 +147,12 @@ const from = Date.now();
 said = await show(40);
 check(/Still good, with 1 use left/.test(said), `the whole signed permission is read from a seal that moves (${((Date.now() - from) / 1000).toFixed(1)} s)`);
 
+// Only what it allows. Where, for whom and until when stay out of the seal.
+await again();
+await holds("Part");
+said = await show(40);
+check(/Merge a pull request/.test(said) && /Still good\./.test(said) && /7 other parts kept back/.test(said) && !/adrianmross|182/.test(said), "a seal of one part says what's allowed and keeps the rest back");
+
 // The reader asks first. A stamp, however fresh, is no longer enough.
 await again();
 await holds("Stamp");
@@ -164,6 +170,8 @@ const second = await code();
 const challenge = sheet(reader).locator(".okayed-challenge");
 await sheet(holder).getByRole("button", { name: "Scan the reader's challenge" }).click();
 await sheet(holder).locator("video").waitFor({ timeout: 15000 });
+// The last answer's picture is still fading out over the camera for half a second.
+await reader.page.waitForTimeout(800);
 const asking = await challenge.boundingBox();
 const theirs = await reader.page.screenshot({ clip: { x: asking.x - 30, y: asking.y - 30, width: asking.width + 60, height: asking.height + 60 } });
 await holder.page.evaluate((url) => window.__show(url), `data:image/png;base64,${theirs.toString("base64")}`);

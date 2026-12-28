@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { answerOf, checkProof, openGrantEvent, stampOf, verifyEvent } from "@okayed/grant";
+import { answerOf, checkFacts, checkProof, factsOf, openGrantEvent, stampOf, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -131,6 +131,30 @@ describe("request → card → confirm → issue → verify", () => {
 
     await t.svc.verify({ event: ev, aud: assistant, act: "github.pr.merge", res: PR, consume: true });
     expect(read(stampOf(await t.svc.stamp(id)))).toMatchObject({ now: { good: false, reason: "used" } });
+  });
+
+  it("shows one fact of a permission in a seal and keeps the rest back", async () => {
+    const { request, cardId } = await t.svc.submitRequest(assistant, { act: "github.pr.merge", res: [PR] });
+    await t.svc.confirm(cardId!);
+    await settle();
+    const opened = openGrantEvent(await grantFor(request.id));
+    const id = opened.ok ? opened.grant.id : "";
+    const read = (seal: Uint8Array) => checkFacts(seal, { now: t.clock.now(), trusted: [t.signer.pubkey] });
+
+    const { status, shown } = await t.svc.facts(id, ["act"]);
+    const seal = factsOf(status, shown);
+    expect(read(seal)).toMatchObject({ ok: true, id, shown: { act: "github.pr.merge" }, hidden: 7, now: { good: true } });
+    expect(String.fromCharCode(...seal)).not.toContain(PR.slice(0, 20));
+    // The salts are kept, so a fact shown again is the same fact; and only the shown ones are handed out.
+    const again = await t.svc.facts(id, ["act", "risk", "act"]);
+    expect(again.shown.map((f) => f.name)).toEqual(["act", "risk"]);
+    expect(again.shown[0]!.salt).toBe(shown[0]!.salt);
+    expect(read(factsOf(again.status, again.shown))).toMatchObject({ ok: true, hidden: 6 });
+    await expect(t.svc.facts(id, ["iss"])).rejects.toMatchObject({ status: 400 });
+    await expect(t.svc.facts("0".repeat(64), ["act"])).rejects.toMatchObject({ status: 404 });
+    await t.svc.revoke(id);
+    const after = await t.svc.facts(id, ["act"]);
+    expect(read(factsOf(after.status, after.shown))).toMatchObject({ now: { good: false, reason: "revoked" } });
   });
 
   it("a seal's stamp says when a permission has run out or was taken back", async () => {

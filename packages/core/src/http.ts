@@ -167,6 +167,11 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     // A challenge as its eight characters, or with the reader's name as `{ code, who }`.
     const asked = typeof b.challenge === "string" ? { code: b.challenge } : b.challenge && typeof b.challenge === "object" ? (b.challenge as { code: string; who?: string }) : undefined;
     if (asked && (typeof asked.code !== "string" || (asked.who !== undefined && typeof asked.who !== "string"))) throw new OkayedError(400, "a challenge is a code, and who's asking");
+    // Single facts of it, for a seal that keeps the rest back: `{ show: ["act"] }`.
+    if (Array.isArray(b.show)) {
+      if (asked) throw new OkayedError(400, "a seal of facts can't answer a challenge yet");
+      return ok(await svc.facts(x[1]!, b.show.filter((name): name is string => typeof name === "string")));
+    }
     const status = await svc.stamp(x[1]!, asked);
     if (asked) await h.changed?.();
     return ok({ status });
