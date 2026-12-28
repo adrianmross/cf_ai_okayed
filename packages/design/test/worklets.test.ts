@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // React Native runs these files' functions on its UI thread. Its compiler hands each function a copy of the top-level
 // names it uses, taken when the function is made, so a name defined further down would be undefined there. Types can't
 // catch that, and nothing in a browser would show it.
-describe.each(["swipe-model.ts", "figure-model.ts"])("%s runs on React Native's UI thread", (name) => {
+describe.each(["swipe-model.ts", "figure-model.ts", "seal-model.ts"])("%s runs on React Native's UI thread", (name) => {
   const file = ts.createSourceFile(name, readFileSync(join(import.meta.dirname, "../src/okayed", name), "utf8"), ts.ScriptTarget.Latest, true);
 
   it("marks every function", () => {

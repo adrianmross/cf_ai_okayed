@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { actionMeta } from "@/components/okayed/actions";
 import { Figure, type FigureProps } from "@/components/okayed/figure";
-import { pathOf, SEAL_MIDDLE, sealChain, sealEdge, sealRing, sealShape, sealWeave, type SealStatus } from "@/components/okayed/seal-model";
+import { pathOf, SEAL_MIDDLE, sealChain, sealEdge, sealLie, sealRing, sealShape, sealWeave, type SealStatus } from "@/components/okayed/seal-model";
 
 export interface PermissionSealProps {
   act: string;
@@ -18,7 +18,7 @@ export interface PermissionSealProps {
   status?: SealStatus;
   /** Lines in the engraving. Leave them out below about 40 pixels, where they'd blur. */
   lines?: number;
-  /** Seen landing: it opens from its middle, and its ring runs round. */
+  /** Seen landing: it fills in under the lines that settled there. */
   lands?: boolean;
   className?: string;
 }
@@ -74,28 +74,33 @@ export function PermissionSeal({ act, res, risk, used = 0, uses = 1, status = "a
   );
 }
 
-/** Long enough for its lines to become the check, and for the check to be read. */
-const CHECKED = 1500;
+/** Long enough for its lines to become the check and the check to be read; then for them to burst out and settle. */
+const CHECKED = 1300;
+const SETTLED = 1050;
 
 export interface SealingProps extends PermissionSealProps, Pick<FigureProps, "mood" | "from" | "feel" | "busy"> {}
 
 /**
- * One permission from the question to its seal, in one place. While it's asked, the figure turns with that seal's own
- * number of petals. Allowed, its lines run into the check, and the seal opens from the check. Anything else after that
- * bursts it back into lines.
+ * One permission from the question to its seal, in one place, and all of it the same lines. While it's asked, the figure
+ * turns with that seal's own number of petals. Allowed, its lines run into the check; the check bursts back into lines;
+ * and those settle as the seal's engraving, which then fills in under them.
  */
 export function Sealing({ mood, from, feel, busy, className, ...seal }: SealingProps) {
   const yes = mood === "allowed" || mood === "always";
-  const [landed, setLanded] = useState(false);
+  const [step, setStep] = useState<"asked" | "settling" | "landed">("asked");
   useEffect(() => {
-    if (!yes) return setLanded(false);
-    const t = setTimeout(() => setLanded(true), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : CHECKED);
-    return () => clearTimeout(t);
+    setStep("asked");
+    if (!yes) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setStep("landed");
+    const all = [setTimeout(() => setStep("settling"), CHECKED), setTimeout(() => setStep("landed"), CHECKED + SETTLED)];
+    return () => all.forEach(clearTimeout);
   }, [yes, mood]);
-  const { petals } = useMemo(() => sealShape(seal), [seal.act, seal.res.join("\n"), seal.risk]);
+  const shape = useMemo(() => sealShape(seal), [seal.act, seal.res.join("\n"), seal.risk]);
+  const into = useMemo(() => ({ lie: sealLie(shape), colour: "--tile-to" }), [shape]);
+  const landed = yes && step === "landed";
   return (
-    <span aria-hidden="true" className={cn("relative inline-grid size-14 shrink-0 place-items-center", className)}>
-      <Figure mood={mood} from={from} feel={feel} busy={busy} petals={petals} className={cn("absolute inset-[-19%] size-[138%] transition-[opacity,scale] duration-300 ease-smooth", landed && "scale-50 opacity-0")} />
+    <span data-tone={actionMeta(seal.act).tone} aria-hidden="true" className={cn("okayed-seal relative inline-grid size-14 shrink-0 place-items-center", className)}>
+      <Figure mood={yes && step !== "asked" ? "sealed" : mood} from={from} feel={feel} busy={busy} petals={shape.petals} into={into} className={cn("absolute inset-[-19%] size-[138%] transition-opacity duration-500", landed && "opacity-0")} />
       {landed && <PermissionSeal {...seal} lands className="size-full" />}
     </span>
   );

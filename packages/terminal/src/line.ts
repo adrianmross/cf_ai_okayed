@@ -7,7 +7,7 @@ import { Dots } from "./braille.ts";
 const TAU = Math.PI * 2;
 
 export type Answered = "allowed" | "always" | "denied" | "expired";
-export type Asking = Exclude<Mood, Answered>;
+export type Asking = Exclude<Mood, Answered | "sealed">;
 
 export const MARKS: Record<Answered, string> = { allowed: "✓", always: "∞", denied: "✕", expired: "–" };
 /** How long each answer takes to arrive, in seconds. */

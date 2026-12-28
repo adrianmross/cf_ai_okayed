@@ -6,6 +6,7 @@ export const KIND = {
   receipt: 4843,
   stop: 4844,
   approval: 4845,
+  status: 4846,
   policy: 34840,
 } as const;
 

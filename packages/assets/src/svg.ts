@@ -14,7 +14,7 @@ const num = (v: number, places = 3) => String(Number(v.toFixed(places)));
 const open = (title: string, style: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-BOX / 2} ${-BOX / 2} ${BOX} ${BOX}" width="${BOX}" height="${BOX}" role="img" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>${title}</title><style>${style}</style>`;
 
-const TITLES: Record<Mood, string> = { loading: "Loading", thinking: "Thinking", checking: "Checking", waiting: "Waiting for you", signing: "Signing", working: "Working", paused: "Paused", low: "Asking, low risk", medium: "Asking, medium risk", high: "Asking, high risk", critical: "Asking, critical risk", allowed: "Allowed", always: "Always allowed", denied: "Not allowed", expired: "Expired" };
+const TITLES: Record<Mood, string> = { loading: "Loading", thinking: "Thinking", checking: "Checking", waiting: "Waiting for you", signing: "Signing", working: "Working", paused: "Paused", sealed: "Sealed", low: "Asking, low risk", medium: "Asking, medium risk", high: "Asking, high risk", critical: "Asking, critical risk", allowed: "Allowed", always: "Always allowed", denied: "Not allowed", expired: "Expired" };
 
 /** A mood that goes round until it's answered. Its colour follows the reader's light or dark theme. */
 export function loopSvg(mood: Loop, lines = 14): string {

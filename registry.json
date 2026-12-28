@@ -73,14 +73,17 @@
         },
         "@keyframes seal-land": {
           "from": {
-            "transform": "scale(0.35) rotate(-50deg)",
+            "clip-path": "circle(12%)",
             "opacity": "0"
           },
-          "45%": {
+          "35%": {
             "opacity": "1"
           },
+          "99%": {
+            "clip-path": "circle(72%)"
+          },
           "to": {
-            "transform": "none",
+            "clip-path": "none",
             "opacity": "1"
           }
         },
@@ -211,7 +214,7 @@
             "animation": "sheen-sweep 900ms 250ms ease-in-out both"
           },
           ".okayed-seal-lands": {
-            "animation": "seal-land 620ms var(--ease-spring) both"
+            "animation": "seal-land 520ms ease-out both"
           },
           ".okayed-display": {
             "font-weight": "650",
