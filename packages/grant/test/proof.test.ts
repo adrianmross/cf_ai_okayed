@@ -2,8 +2,8 @@ import { hexToBytes } from "@noble/hashes/utils.js";
 import type { GrantDraft } from "@okayed/engine";
 import { describe, expect, it } from "vitest";
 import {
-  buildGrant, checkCode, checkProof, dealQuorum, grantEvent, grantProof, grantTemplate, markOf, openGrantEvent, packGrant, publicKeyOf, quorumCommit, quorumPart, quorumSign, readProof, stampOf,
-  statusEvent, statusTemplate, verifyEvent, type Grant, type GrantStatus, type NostrEvent,
+  answerOf, answerTo, buildGrant, challengeFor, challengeSeal, checkCode, checkProof, dealQuorum, grantEvent, grantProof, grantTemplate, markOf, newChallenge, openGrantEvent, packGrant, publicKeyOf, quorumCommit,
+  quorumPart, quorumSign, readChallenge, readProof, stampOf, statusEvent, statusTemplate, verifyEvent, type Challenge, type Grant, type GrantStatus, type NostrEvent,
 } from "../src/index.ts";
 
 const SK = hexToBytes("22".repeat(32));
@@ -133,6 +133,87 @@ describe("the whole grant", () => {
       const check = checkProof(edited, { now: NOW, trusted: [ISS] });
       expect(check.ok && check.found && check.now.good === true && JSON.stringify(check.grant) !== JSON.stringify(grant)).toBe(false);
       if (check.ok && check.found) expect(check.grant).toEqual(grant);
+    }
+  });
+});
+
+describe("a challenge and its answer", () => {
+  const asked: Challenge = { code: "K7QM2X9D", who: "Front desk" };
+  const answer = (c: Challenge = asked, over: Partial<GrantStatus> = {}, key = SK) => statusEvent(answerTo({ v: 0, grant: grant.id, status: "active", used: 1, at: NOW - 2, ...over }, c), key);
+
+  it("is good for the reader that asked, and as short as a stamp", () => {
+    const bytes = answerOf(answer());
+    expect(bytes.length).toBe(79);
+    expect(checkProof(bytes, { now: NOW, held: [signed], trusted: [ISS], challenge: asked })).toMatchObject({ ok: true, kind: "answer", found: true, known: true, id: grant.id, now: { good: true, at: NOW - 2, left: 1 } });
+  });
+
+  it("is no good to any other reader: a seal filmed in one place doesn't pass in another", () => {
+    const bytes = answerOf(answer());
+    for (const other of [{ code: "K7QM2X9E", who: "Front desk" }, { code: "K7QM2X9D" }, { code: "K7QM2X9D", who: "Back door" }]) {
+      expect(checkProof(bytes, { now: NOW, held: [signed], challenge: other })).toEqual({ ok: false, reason: "the answer isn't its issuer's, or it's to another challenge" });
+    }
+    expect(checkProof(bytes, { now: NOW, held: [signed] })).toEqual({ ok: false, reason: "it answers a challenge, and this reader set none" });
+  });
+
+  it("is the only thing a reader that asked will take", () => {
+    const said1 = said({ used: 1 });
+    for (const bytes of [markOf(grant), stampOf(said1), grantProof(signed, said1)]) {
+      expect(checkProof(bytes, { now: NOW, held: [signed], trusted: [ISS], challenge: asked })).toEqual({ ok: false, reason: "it doesn't answer this reader's challenge" });
+    }
+    expect(checkProof(challengeSeal(asked), { now: NOW, held: [signed], challenge: asked }).ok).toBe(false);
+  });
+
+  it("can't be made from a stamp, or a stamp from it", () => {
+    // The same facts and time as an answer, signed without the challenge.
+    const plain = stampOf(said({ used: 1, at: NOW - 2 }));
+    const dressed = plain.slice();
+    dressed[0] = 4;
+    expect(checkProof(dressed, { now: NOW, held: [signed], challenge: asked }).ok).toBe(false);
+    expect(() => answerOf(said())).toThrow();
+    expect(() => stampOf(answer())).toThrow();
+    const undressed = answerOf(answer()).slice();
+    undressed[0] = 2;
+    expect(checkProof(undressed, { now: NOW, held: [signed] })).toEqual({ ok: false, reason: "the stamp isn't its issuer's" });
+  });
+
+  it("is refused from anyone but the issuer, and goes stale like a stamp", () => {
+    expect(checkProof(answerOf(answer(asked, {}, hexToBytes("55".repeat(32)))), { now: NOW, held: [signed], challenge: asked }).ok).toBe(false);
+    expect(checkProof(answerOf(answer()), { now: NOW + 300, held: [signed], challenge: asked })).toMatchObject({ now: { good: undefined, reason: "this code is old" } });
+    expect(checkProof(answerOf(answer(asked, { status: "revoked" })), { now: NOW, held: [signed], challenge: asked })).toMatchObject({ now: { good: false, reason: "revoked" } });
+  });
+
+  it("can bring the grant with it, for a reader that has never seen the permission", () => {
+    const bytes = answerOf(answer(), signed);
+    expect(readProof(bytes)).toMatchObject({ kind: "answer", event: signed });
+    expect(checkProof(bytes, { now: NOW, trusted: [ISS], challenge: asked })).toMatchObject({ ok: true, kind: "answer", found: true, known: true, grant, now: { good: true, left: 1 } });
+    expect(checkProof(bytes, { now: NOW, challenge: { code: "00000000" } }).ok).toBe(false);
+    for (const at of [3, 20, 60, 100, 180, bytes.length - 3]) {
+      const edited = bytes.slice();
+      edited[at]! ^= 4;
+      const check = checkProof(edited, { now: NOW, trusted: [ISS], challenge: asked });
+      expect(check.ok && check.found && check.now.good === true).toBe(false);
+    }
+  });
+
+  it("travels as a small seal or as eight characters someone types", () => {
+    const c = newChallenge("  Front\tdesk ");
+    expect(c.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+    expect(c.who).toBe("Front desk");
+    expect(newChallenge().code).not.toBe(c.code);
+    // The smallest still seal holds 40 bytes.
+    expect(challengeSeal({ code: c.code, who: "x".repeat(34) }).length).toBe(40);
+    expect(() => newChallenge("x".repeat(35))).toThrow();
+    expect(readChallenge(challengeSeal(c))).toEqual(c);
+    expect(readChallenge(challengeSeal({ code: c.code }))).toEqual({ code: c.code });
+    expect(readChallenge("k7qm-2x9d")).toEqual({ code: "K7QM2X9D" });
+    expect(readChallenge(" kl0o 1i2z ")).toEqual({ code: "K100112Z" });
+    expect(challengeFor(asked)).toBe("K7QM2X9D Front desk");
+    for (const bad of ["K7QM2X9", "K7QM2X9DD", "K7QM2X9U", ""]) expect(() => readChallenge(bad)).toThrow();
+    expect(() => readChallenge(markOf(grant))).toThrow();
+    for (let i = 0; i < 200; i++) {
+      const five = Uint8Array.from({ length: 5 }, (_, k) => (i * 37 + k * 91 + (i >> k)) & 255);
+      const made = newChallenge(undefined, (b) => (b.set(five), b));
+      expect(challengeSeal(made).subarray(1, 6)).toEqual(five);
     }
   });
 });
