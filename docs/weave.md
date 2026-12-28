@@ -61,13 +61,15 @@ and takes 0.06 s to lean into the next.
 
 ## What a seal says
 
-Nothing is signed for a seal. It shows what okayed has already signed.
+A seal has no signature format of its own. It shows the grant and the status events okayed signs anyway.
 
 | First byte | Kind | Then | Size |
 |---|---|---|---|
 | 1 | mark | The grant's id | 33 bytes |
 | 2 | stamp | The id's first 8 bytes, the status and uses spent (2 bytes), `at` (4 bytes), and the signature of the issuer's [status event](grant-format.md#codes) | 79 bytes |
 | 3 | grant | The signed grant and a status, as [`packGrant`](grant-format.md#codes) writes them | 300 to 600 bytes |
+| 4 | answer | A stamp whose status also names a reader's challenge. The signed grant may follow it | 79 bytes, or a moving seal |
+| 5 | challenge | Five random bytes, then what the reader calls itself (UTF-8, 34 bytes at most) | 6 to 40 bytes |
 
 A mark says exactly which permission this is, and nothing about whether it's still good. A stamp says its issuer
 called it good a moment ago. For either, the reader has to hold the grant already or fetch it. The whole grant needs
@@ -84,26 +86,86 @@ const check = checkProof(read, { now, trusted: [issuer], held: [event] });
 `checkProof` says what [`checkCode`](grant-format.md#codes) says, and the same warnings hold: a seal shows that a
 permission exists, it's never enough to act on, and a use still goes through
 [the usual checks](grant-format.md#verifying-a-use). A status older than a minute doesn't count, so a picture of a
-stamp goes stale. A stamp relayed live, over a video call, does not.
+stamp goes stale. A stamp relayed live, over a video call, does not. For that, the reader asks first.
+
+### Asking first
+
+The reader makes a challenge: eight letters and digits nobody could guess, and its own name. It shows them as a seal
+of its own (kind 5), or says them aloud to be typed. The holder's okayed signs a status with `for` set to the code and
+the name, and shows that as an answer. The reader takes nothing else, so a seal filmed somewhere else fails.
+
+```ts
+const asked = newChallenge("Front desk");               // { code: "7K2M9QXA", who: "Front desk" }
+challengeSeal(asked);                                   // bytes for the reader's own seal
+const status = statusEvent(answerTo(now, asked), key);  // on the holder's side; POST /grants/<id>/stamp does this
+checkProof(answerOf(status), { now, trusted, held, challenge: asked });
+// { ok: true, kind: "answer", named: true, ... }
+```
+
+`named` is false when the code was typed in, since the name didn't travel with it. Someone standing between the two
+can still pass the challenge on as their own and the answer back. The name is the only thing against that: the
+holder's device shows who is asking before it answers, and a person has to find it plausible.
+
+### Who approved it
+
+`checkProof` also says how the permission was approved, from what the grant itself carries. `passkey` is the
+[passkey's signature](grant-format.md#verifying-a-use). `approver` is for a permission approved in a paired app: the
+app's signed answer has to verify, say allow, and be about this grant as it was put to the person. `known` is whether
+the reader had that app's key before (`approvers`). A key the reader never saw proves only that some app signed.
 
 ## Drawing and reading
 
 ```tsx
-import { ProofSeal, Proving, SealScanner } from "@okayed/design/okayed"; // or: npx shadcn add adrianmross/okayed/proof-seal
+import { PlainSeal, ProofSeal, Proving, SealCheck, SealScanner } from "@okayed/design/okayed"; // or: npx shadcn add adrianmross/okayed/proof-seal
 
 <ProofSeal act={grant.act} res={grant.res} risk={grant.risk} bytes={stampOf(status)} />
 <Proving mood="allowed" act={grant.act} res={grant.res} risk={grant.risk} bytes={markOf(grant)} />
+<PlainSeal bytes={challengeSeal(asked)} />
 <SealScanner onRead={(bytes) => setCheck(checkProof(bytes, { now, trusted, held }))} />
+
+// The reader's side in one piece. `check` returns the proof and what it comes to: good, bad, old or named.
+<SealCheck
+  check={(bytes) => {
+    const proof = checkProof(bytes, { now, trusted, held });
+    return { proof, verdict: proof.ok && proof.found && proof.known && proof.now.good ? "good" : "bad" };
+  }}
+>
+  {({ proof }) => <Result proof={proof} />}
+</SealCheck>
 ```
 
 `Proving` is the way there: the figure asks with as many lines as the proof has, its lines become the check, the check
-bursts back into lines, and each settles as one line of the proof. `proofSvg` in `@okayed/assets/proof` draws the same
-seal as a file. Without React, `Scanner` from `@okayed/weave` takes pictures (`{ width, height, data }`, RGBA) and
-returns the message once it has all of it.
+bursts back into lines, and each settles as one line of the proof. `PlainSeal` is a seal about no permission, for a
+reader's challenge. `proofSvg` in `@okayed/assets/proof` draws the same seal as a file.
+
+`SealCheck` is the reader's side from camera to answer. When a seal is read, its lines light up where they are in the
+picture, lift off, turn in the middle of the screen and run into the verdict you give it: a check for `good`, a cross
+for `bad`, a fade to grey for `old`, or back into the seal for `named`, which proves nothing yet. Your words come up
+under it. `SealScanner` is the camera alone.
+
+Without React, `Scanner` from `@okayed/weave` takes pictures (`{ width, height, data }`, RGBA) and returns the message
+once it has all of it.
 
 The reader looks for a calm disc in busy texture, fits an ellipse to the disc's edge for the seal's tilt, matches the
-bearing line, then follows each line out from the one before it. In video it starts from where the seal was a frame
-ago, which takes about 60 ms against 0.2 to 0.7 s to find one afresh.
+bearing line, then follows each line out from the one before it. A seal that's small in the picture is enlarged
+first. In drawn camera pictures the small size reads from about 190 px across and the larger from about 220 px.
+
+In video the scanner starts from where the seal was a frame ago: about 0.1 s, against 0.2 to 0.4 s to find one afresh
+on a laptop. Pictures of a still seal that each fall short are added up and read together. `within` is a time limit
+for one picture, so a page can keep its camera smooth.
+
+## In the app
+
+A permission's signed record in Activity shows its seal, as a mark, a stamp or the whole grant. "Check a seal" reads
+one with the camera and can ask first. `POST /grants/<id>/stamp` returns the status okayed signs at that moment, or an
+answer when the body has a `challenge` (`"7K2M9QXA"` or `{ code, who }`), and an answer goes in the record.
+
+[`apps/scan`](../apps/scan) is a small site for trying it with two devices and no account: one screen shows seals,
+good and bad, the other checks them. Its keys are in the page, so it proves nothing about anything real.
+
+```sh
+pnpm --filter @okayed/scan dev
+```
 
 ## Styling
 
@@ -123,11 +185,17 @@ Keep the edge outside the lines, lay nothing over them, and keep them in clear c
 ```sh
 pnpm --filter @okayed/weave test        # drawn pictures: tilt, blur, grain, glare, a thumb, poor light
 node scripts/seal-check.ts out/         # real seals in Chromium, tipped and out of focus, read back and verified
+node scripts/e2e-seal.mjs http://localhost:8787   # the app in two windows, one showing a seal to the other's camera
 ```
+
+The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its camera is a canvas, not a lens.
 
 ## Limits
 
 - Not yet read through a real camera. Expect the reader to need tuning.
-- Finding a seal that's in view but too small or blurred to read costs 0.2 to 0.7 s a frame on a laptop.
+- Finding a seal that's in view but too small or blurred to read costs 0.2 to 0.4 s a picture on a laptop, and more
+  on a phone.
+- Asking first doesn't stop someone who passes both the challenge and the answer along, unless the holder reads the
+  reader's name and doubts it.
 - The reader and the threshold-signing helper (`quorum.ts`) are unreviewed.
 - Other people hold patents on data in line screens and guilloche patterns. Nobody has checked this against them.
