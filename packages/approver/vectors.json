@@ -1,0 +1,461 @@
+{
+  "about": "Test vectors for docs/approver-standard.md. The key is public: never use it for anything else.",
+  "now": 1761735600,
+  "secretKey": "0707070707070707070707070707070707070707070707070707070707070707",
+  "publicKey": "989c0b76cb563971fdc9bef31ec06c3560f3249d6ee9e5d83c57625596e05f6f",
+  "challenge": "4225fcf5bbd822b50a01089e52f05a783bddfa15dae7fbd37adfeaea3a152377",
+  "answers": {
+    "allow": {
+      "kind": 4845,
+      "created_at": 1761735605,
+      "tags": [
+        [
+          "x",
+          "4225fcf5bbd822b50a01089e52f05a783bddfa15dae7fbd37adfeaea3a152377"
+        ],
+        [
+          "card",
+          "c_5b0e6f1a2c3d4e5f"
+        ],
+        [
+          "verdict",
+          "allow"
+        ]
+      ],
+      "content": "{\"binding\":{\"card\":\"c_5b0e6f1a2c3d4e5f\",\"draft\":\"397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22\",\"nonce\":\"b3a9e0f1c2d34e5f\",\"v\":0},\"v\":0,\"verdict\":\"allow\"}",
+      "pubkey": "989c0b76cb563971fdc9bef31ec06c3560f3249d6ee9e5d83c57625596e05f6f",
+      "id": "b493ac33585bbc8f17b94781c3e029438babd1a1099820b331bc2696d08b6eb3",
+      "sig": "ff65ac76e180a83db9bcaeeced432d0b3d424f47adbd3bcf52fe62c1e97c21449960dabb0eca1fa14ac9e9107a1870b1f41b8eae1bdca247c8bff03bca326547"
+    },
+    "deny": {
+      "kind": 4845,
+      "created_at": 1761735605,
+      "tags": [
+        [
+          "x",
+          "4225fcf5bbd822b50a01089e52f05a783bddfa15dae7fbd37adfeaea3a152377"
+        ],
+        [
+          "card",
+          "c_5b0e6f1a2c3d4e5f"
+        ],
+        [
+          "verdict",
+          "deny"
+        ]
+      ],
+      "content": "{\"binding\":{\"card\":\"c_5b0e6f1a2c3d4e5f\",\"draft\":\"397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22\",\"nonce\":\"b3a9e0f1c2d34e5f\",\"v\":0},\"v\":0,\"verdict\":\"deny\"}",
+      "pubkey": "989c0b76cb563971fdc9bef31ec06c3560f3249d6ee9e5d83c57625596e05f6f",
+      "id": "215fee5b9fd6b6d9595064de221d162bcf8f6d8c8378574fea8996b5ab8e13f1",
+      "sig": "c88d1806d1eacfaa74f71be57f22ee0dfbff18b54d891568f4db70ca1e6611a8f8aed51f4646af7c552a69e0cd449d912b2a609e90399344f8905330604b8398"
+    }
+  },
+  "inboxAuth": {
+    "kind": 27235,
+    "created_at": 1761735600,
+    "tags": [
+      [
+        "u",
+        "https://okayed.example/api/u/0123456789abcdef0123456789abcdef/approvers/inbox"
+      ],
+      [
+        "method",
+        "GET"
+      ]
+    ],
+    "content": "",
+    "pubkey": "989c0b76cb563971fdc9bef31ec06c3560f3249d6ee9e5d83c57625596e05f6f",
+    "id": "cae9562c7915c0bd079cc6508d1efeaa32d90ca8879bcabcb98a00161c016385",
+    "sig": "63c42d6f2d6f9a1e6e323183586c728a2ac41b070a0f0f0174de08809becdfdf889205b208ac6a176fece4992b67978a7cfefc8ca06bb87c694ed93fc6724897"
+  },
+  "checks": [
+    {
+      "name": "a permission",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": true,
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "risk": "high",
+        "also": [],
+        "wordingDiffers": false
+      }
+    },
+    {
+      "name": "rules",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "6de32cce5258daf2c10c89d67ef648edc315680415b8050808c3a3d44afbbf98",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": [
+          {
+            "id": "p_1",
+            "effect": "allow",
+            "act": "site.deploy",
+            "res": "site:*/staging",
+            "until": 1762945200
+          }
+        ],
+        "sentence": "Change your rules: Allow deploying sites in staging on any site for 14 days.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": true,
+        "sentence": "Change your rules: Allow deploying sites in staging on any site for 14 days.",
+        "risk": "high",
+        "also": [
+          "ends 2025-11-12 11:00 UTC"
+        ],
+        "wordingDiffers": false
+      }
+    },
+    {
+      "name": "okayed's sentence says less than the draft",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant read acme/web, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": true,
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "risk": "high",
+        "also": [],
+        "wordingDiffers": true
+      }
+    },
+    {
+      "name": "a member this version doesn't know",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "340a94b4c7eff6c6229c887fc91da203c998ed93e03d19fdb3bcdd2d7156434d",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          },
+          "region": "eu"
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": true,
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "risk": "high",
+        "also": [
+          "region: \"eu\""
+        ],
+        "wordingDiffers": false
+      }
+    },
+    {
+      "name": "the draft was changed",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 50,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "the binding is for another card",
+      "item": {
+        "v": 0,
+        "card": "c_0000000000000000",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "no draft",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "expired",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "397f2d39702694a3212191f7fc05c44837bbe56cb52b612dae39af4fb1d45c22",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "github:acme/web/pull/182@3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761735600
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "a hidden character in a resource",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "a4496c792133a3a4bafb1a620ece3d385a2d042c2b96cdef903c01fe3046a5dc",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [
+            "site:example.com‮/production"
+          ],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "no resources",
+      "item": {
+        "v": 0,
+        "card": "c_5b0e6f1a2c3d4e5f",
+        "binding": {
+          "v": 0,
+          "card": "c_5b0e6f1a2c3d4e5f",
+          "draft": "68688a13352fd3c9212460ad39b1f418f16a95b21662d2296e8d8500e17793f4",
+          "nonce": "b3a9e0f1c2d34e5f"
+        },
+        "draft": {
+          "aud": "agent:assistant",
+          "act": "github.pr.merge",
+          "res": [],
+          "when": [
+            {
+              "c": "checks.pass"
+            }
+          ],
+          "nbf": 1761735600,
+          "exp": 1761736500,
+          "uses": 1,
+          "risk": "high",
+          "from": {
+            "utterance": "",
+            "request": "r_7d1e0a92c4b85f36"
+          }
+        },
+        "sentence": "Lets assistant merge PR #182 in acme/web at 3f9a1c2, only if its checks pass, once, within the next 15 minutes.",
+        "why": "Reviewed, CI is green",
+        "at": 1761735600,
+        "exp": 1761737400
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ]
+}

@@ -15,7 +15,7 @@ export interface SlideToConfirmProps {
   label?: string;
   onConfirm: () => void;
   tone?: keyof typeof TONES;
-  /** What the knob shows, e.g. the Face ID glyph. */
+  /** What the knob shows, e.g. the passkey glyph. */
   icon?: ReactNode;
   disabled?: boolean;
   /** Working on it: the knob spins and the track stays put. */

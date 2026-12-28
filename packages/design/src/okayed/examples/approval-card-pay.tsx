@@ -13,8 +13,8 @@ export function ApprovalCardPay() {
       ttl={900}
       when={[]}
       risk="high"
-      what="openmeadow.dev, for a year"
-      method="Visa ···· 4242"
+      what="example.org, for a year"
+      method="Visa •••• 4242"
       state={state}
       passkey="ready"
       onApprove={() => setState("approved")}

@@ -35,7 +35,7 @@ okayed sits between the sentence and the tool:
   come from the person's words or from the one pending request those words unambiguously point at. If the proposal
   goes beyond that, the engine refuses the excess and reports it: "asked for X, granted Y, refused Z because …".
 - **Ambiguity is a question.** If two pending requests or two known sites fit the words, or no environment can be
-  bound, the engine returns a question ("Which site: openmeadow.org or buzz.dev?") instead of a grant.
+  bound, the engine returns a question ("Which site: example.com or buzz.dev?") instead of a grant.
 - **Once means once.** The use counter lives in the user's Durable Object, the single writer for that user, and is
   decremented within one storage transaction.
 - **Everything can be taken back.** Grants are revocable at any time. An emergency stop (kind 4844) revokes every
@@ -172,7 +172,7 @@ in `packages/core`:
 |---|---|---|---|
 | `Store` | per-user key/value with a serializable `transaction` | Durable Object storage ([why](cloudflare.md)) | Postgres row lock, SQLite, Redis `WATCH` |
 | `Drafter` | text in, JSON proposal out | Workers AI (Llama 3.3) | `OpenAICompatibleDrafter` for any OpenAI-compatible endpoint; `DecisionDrafter` puts a decision model in front of either; `HeuristicDrafter` offline |
-| `Lifecycle` | durable "wake me at t / when confirmed" | Workflows | Temporal, a cron + queue, in-process timers |
+| `Lifecycle` | durable "wake me at t / when confirmed" | Workflows | `DurableLifecycle` on the same store, Temporal, a cron + queue |
 | `Signer` | BIP-340 Schnorr over the event id | key from Worker secret | KMS, HSM, a hardware key |
 | `Clock` | `now()` in unix seconds | `Date.now` | — |
 | `Notifier` (optional) | wake a paired approver app | Queues, then an empty POST to the app's wake URL | a relay subscription, a push gateway, a webhook |
@@ -206,7 +206,8 @@ that exact draft.
 - **Pushed: a paired app on another device.** The person pairs the app's BIP-340 public key. When a card waits,
   okayed keeps it in the person's inbox, bound to a fresh nonce, and may wake the app through the `Notifier` port
   (the wake carries nothing). The app reads its inbox with a NIP-98 signed request, shows the card, and answers with
-  an approval event (kind 4845) signed by its own key. okayed checks the signature, that the key is paired, and that
+  an approval event (kind 4845) signed by its own key ([the standard](approver-standard.md)). The inbox carries the whole draft, so the app
+  can check that what it shows is what it signs. okayed checks the signature, that the key is paired, and that
   the binding is the one it's waiting on, and that the draft hasn't changed. The transport is never trusted.
 
 `assurance` records how the person confirmed:
@@ -262,8 +263,6 @@ Set one up in [`rules.md`](rules.md#interpreting-people).
 
 ## How it fits
 
-- **OpenMeadow** asks who an agent acts for, what it can touch, and how you take it back. okayed answers that one
-  grant at a time, and its format is plain enough to show in a Meadow UI.
 - **Nostr relays** can carry okayed's events as they are: they are ordinary signed events on placeholder kinds
   (4840–4845, 34840) with NIP-40 expiration.
 - **Agents** connect over MCP (`apps/mcp`) or the client (`packages/client`): `POST /requests` before a merge or
@@ -285,8 +284,8 @@ can be fetched as Nostr JSON, but are not pushed to relays.
   okayed's own tools, where the agent signs in. Other APIs need the agent to have a key ([verify.md](verify.md)).
 - Learned PR heads come from agent requests unless `GITHUB_TOKEN` is set. With the token, the Worker checks the head
   against GitHub and refuses a mismatch.
-- Paired approver apps work end to end on okayed's side, but no app ships with okayed yet. Apps are woken through
-  Queues when they give a wake URL; otherwise they poll their inbox.
+- The approver app that ships (`apps/approver`) is a sample: its key sits in browser storage and nothing asks for a
+  fingerprint before it signs. Apps are woken through Queues when they give a wake URL; otherwise they poll their inbox.
 - Some Cloudflare pieces need an account to run, so they're covered by unit tests and a dry-run deploy rather than a
   live run here: Access (JWT checks against a generated key), real deploys (against a stand-in Cloudflare API),
   AI Gateway, Whisper and Turnstile.

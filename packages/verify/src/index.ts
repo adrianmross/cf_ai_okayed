@@ -1,4 +1,4 @@
-import { canonRes, checkUse, registerPack, registeredPacks, type CapabilityPack, type Facts } from "@okayed/engine";
+import { canonRes, checkUse, conditionHolds, requestFacts, registerPack, registeredPacks, type CapabilityPack, type Facts } from "@okayed/engine";
 import {
   GRANT_HEADER,
   KIND,
@@ -104,14 +104,17 @@ export class Verifier {
     if (!grant.key) return no("invalid", "the permission isn't tied to the agent's key, so a copy of it would work too");
 
     // Whether it was taken back or used up is okayed's to say, below.
-    const use = checkUse(grant, { aud: grant.aud, act: needs.act, res, now }, { revoked: false, used: 0, issuedAt: grant.nbf }, needs.facts ?? {});
+    // So are conditions this API can't answer, such as the person's own checks: okayed looks those up itself.
+    const theirs = grant.when.filter((c) => c.c === "if" && conditionHolds(c, { ...needs.facts, ...requestFacts(grant.res) }, now) === undefined);
+    const offline = needs.offline && grant.risk === "low" && !theirs.length;
+    const use = checkUse({ ...grant, when: grant.when.filter((c) => !theirs.includes(c)) }, { aud: grant.aud, act: needs.act, res, now }, { revoked: false, used: 0, issuedAt: grant.nbf }, needs.facts ?? {});
     if (!use.ok) return no("refused", use.reason);
 
     const proof = fromHeader(header(req, PROOF_HEADER));
     const signed = checkProof(proof, { key: grant.key, grant: grant.id, now, call: await this.callOf(req) });
     if (!signed.ok) return no("invalid", signed.reason);
 
-    if (needs.offline && grant.risk === "low") {
+    if (offline) {
       for (const [id, at] of this.seen) if (now - at > 2 * PROOF_WINDOW) this.seen.delete(id);
       if (this.seen.has(signed.id)) return no("invalid", "the signed request was already used");
       this.seen.set(signed.id, now);

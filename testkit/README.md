@@ -35,4 +35,7 @@ node testkit/generate.mjs                       # writes the files again; nothin
 
 `check.py` is short and meant to be read next to the format docs. It isn't hardened for production.
 
+Apps that approve requests have their own samples, in
+[packages/approver/vectors.json](../packages/approver/vectors.json). Rules' `if` conditions aren't in the kit yet.
+
 The format is still v0. If it changes, these files change with it.

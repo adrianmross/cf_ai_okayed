@@ -59,7 +59,8 @@ permission the old key held. Removing the agent does the same.
 | Your API, on its own | okayed |
 |---|---|
 | The person's signature, and that it's the person you linked | Whether it was taken back, or everything was stopped |
-| The action, the target, the expiry and any conditions | How many uses are left, counted once even under a race |
+| The action, the target, the expiry, and conditions it can answer | Conditions it can't, such as the person's [own checks](own-checks.md) |
+| | How many uses are left, counted once even under a race |
 | The agent's signature over this method, URL and body, in the last minute | That this signed request wasn't used before |
 
 okayed's yes is signed too, and names the exact request. An answer without that signature is refused.

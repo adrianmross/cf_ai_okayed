@@ -82,7 +82,7 @@ const { publicKeyOf, signEvent } = await import("../packages/grant/src/index.ts"
 const { answerTemplate } = await import("../packages/core/src/approvers.ts");
 const phone = crypto.getRandomValues(new Uint8Array(32));
 await call("POST", `${u}/approvers`, ownerToken, { pubkey: publicKeyOf(phone), name: "Phone" });
-const s5 = await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:openmeadow.org/production"], why: "launch" });
+const s5 = await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:example.com/production"], why: "launch" });
 const inboxUrl = `${BASE}${u}/approvers/inbox`;
 const nip98 = signEvent({ kind: 27235, created_at: Math.floor(Date.now() / 1000), tags: [["u", inboxUrl], ["method", "GET"]], content: "" }, phone);
 const inbox = await (await fetch(inboxUrl, { headers: { authorization: `Nostr ${btoa(JSON.stringify(nip98))}` } })).json();
@@ -154,6 +154,30 @@ if (packs.some((p) => p.id === "slack")) {
 const rich = await call("POST", `${u}/requests`, agentToken, { why: "notes", authorization_details: [{ type: "okayed", actions: ["github.read"], identifier: "github:adrianmross/okayed" }] });
 check(rich.request.act === "github.read" && rich.request.res[0] === "github:adrianmross/okayed", "a request in authorization_details (RFC 9396) reads as okayed's own");
 
+// A gateway asks okayed, over AuthZEN, what the assistant may do.
+const pdp = await (await fetch(`${BASE}/.well-known/authzen-configuration${u}`)).json();
+check(pdp.policy_decision_point === BASE + u && pdp.access_evaluation_endpoint === `${BASE + u}/access/v1/evaluation`, "AuthZEN: okayed describes itself at its well-known address");
+const edge = await call("POST", `${u}/gateways`, ownerToken, { name: "Edge", agents: [agent] });
+const question = (res) => ({ subject: { type: "agent", id: agent }, action: { name: "github.pr.merge" }, resource: { type: "github.pr", id: res } });
+const evaluate = (res, token = edge.token) => fetch(pdp.access_evaluation_endpoint, { method: "POST", headers: { "content-type": "application/json", "x-request-id": "smoke-1", authorization: `Bearer ${token}` }, body: JSON.stringify(question(res)) });
+await call("PUT", `${u}/policy`, ownerToken, { rules: [{ id: "gate", effect: "allow", act: "github.pr.merge", res: "github:adrianmross/okayed/**", budget: { uses: 1 } }] });
+const yes = await evaluate(pr(301));
+check((await yes.json()).decision === true && yes.headers.get("x-request-id") === "smoke-1", "AuthZEN: yes when a rule allows it, with the caller's request id");
+const wait = await (await evaluate(pr(302))).json();
+check(wait.decision === false && !!wait.context.access_request, "AuthZEN: no for now once the limit is reached, and you're asked");
+const follow = await call("POST", new URL(wait.context.access_request.endpoint).pathname, edge.token, { ...question(pr(302)), denial: { evaluation_id: wait.context.evaluation_id, expires_at: wait.context.access_request.expires_at } });
+check(follow.task.status === "pending", "AuthZEN: the gateway can follow the request");
+const asked = (await call("GET", `${u}/state`, ownerToken)).cards.find((c) => c.requestId === wait.context.evaluation_id);
+await call("POST", `${u}/cards/${asked.id}/confirm`, ownerToken);
+let approved = follow;
+for (let i = 0; i < 30 && approved.task.status === "pending"; i++) {
+  await new Promise((r) => setTimeout(r, 500));
+  approved = await call("GET", new URL(follow.task.status_endpoint).pathname, edge.token);
+}
+check(approved.task.status === "approved" && approved.result.mode === "reevaluate", "AuthZEN: and hears that you okayed it");
+check((await (await evaluate(pr(302))).json()).decision === true && (await (await evaluate(pr(302))).json()).decision === false, "AuthZEN: your okay is good for one yes");
+check((await evaluate(pr(303), "gtw_wrong")).status === 401, "AuthZEN: a wrong token is refused");
+
 // An organization's identity provider provisions its people over SCIM, where the deployment has a SCIM token.
 const scimOn = (await fetch(`${BASE}/scim/v2/ServiceProviderConfig`)).status === 401;
 const SCIM_TOKEN = process.env.SCIM_TOKEN ?? (/localhost|127\.0\.0\.1/.test(BASE) ? "local-scim-token" : "");
@@ -181,7 +205,7 @@ const hook = createServer((req, res) => (woken.push(req.url), res.end("ok"))).li
 const wakeUrl = `http://127.0.0.1:${hook.address().port}/wake`;
 const tablet = crypto.getRandomValues(new Uint8Array(32));
 await call("POST", `${u}/approvers`, ownerToken, { pubkey: publicKeyOf(tablet), name: "Tablet", wake: wakeUrl });
-await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:openmeadow.org/production"], why: "again" });
+await call("POST", `${u}/requests`, agentToken, { act: "site.deploy", res: ["site:example.com/production"], why: "again" });
 for (let i = 0; i < 40 && !woken.length; i++) await new Promise((r) => setTimeout(r, 500));
 check(woken.length > 0, "the queue wakes the paired app with an empty nudge");
 hook.close();

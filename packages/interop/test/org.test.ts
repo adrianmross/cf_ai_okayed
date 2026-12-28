@@ -21,7 +21,8 @@ describe("an organization's policy", () => {
   it("gives each person only their groups' part, above their own rules", () => {
     expect(decide(policyFor([]), "github.read", "github:acme/web", NOW).verdict).toBe("allow");
     expect(decide(policyFor([]), "github.pr.merge", PR, NOW).verdict).toBe("deny");
-    expect(decide(policyFor(["release-managers"]), "github.pr.merge", PR, NOW).verdict).toBe("allow");
+    expect(decide(policyFor(["release-managers"]), "github.pr.merge", PR, NOW, { facts: { "checks.pass": true } }).verdict).toBe("allow");
+    expect(decide(policyFor(["release-managers"]), "github.pr.merge", PR, NOW).verdict).toBe("ask");
     expect(decide(policyFor(["release-managers"]), "github.pr.merge", PR.replace("acme/web", "other/web"), NOW).reason).toBe("Refused by Acme: nothing here covers github.pr.merge.");
   });
 

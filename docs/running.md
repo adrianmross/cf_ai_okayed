@@ -1,10 +1,11 @@
 # Running okayed
 
-Locally with no Cloudflare login, as an agent would use it, and deployed to Cloudflare.
+Locally with no Cloudflare login, as an agent would use it, and deployed to Cloudflare. To run it on your own servers
+instead, with Docker, see [self-hosting.md](self-hosting.md).
 
 ## Run it locally
 
-Requires Node 22 and pnpm 10. With [devenv](https://devenv.sh), `direnv allow` (or `devenv shell`) pins both. The
+Requires Node 22.18 or later and pnpm 10. With [devenv](https://devenv.sh), `direnv allow` (or `devenv shell`) pins both. The
 secrets are declared in `secretspec.toml`, so with [secretspec](https://secretspec.dev) they can stay in your own
 secret store instead of `.dev.vars`: `secretspec check` asks for any that are missing, then `dev-local`, `dev-worker`
 and `deploy-worker` run with only the declared secrets.
@@ -16,7 +17,7 @@ cp apps/worker/.dev.vars.example apps/worker/.dev.vars
 # put 64 hex chars in ISSUER_SECRET:  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 pnpm build:site                # the web app, the playground (/playground) and the registry (/r), for the Worker
 pnpm dev:local                 # one Worker on :8787 serves all of it, with no Cloudflare login
-pnpm e2e                       # the API, remote MCP over OAuth, then the demo in a browser with a virtual Face ID
+pnpm e2e                       # the API, remote MCP over OAuth, then the demo in a browser with a virtual passkey
 ```
 
 Open <http://localhost:8787>. For hot reload while working on the UI, run `pnpm dev:web` (:5173) and
@@ -27,7 +28,7 @@ the static site are all simulated locally. The assistant is then played by a scr
 okayed's own anchors, and drafting uses the model-free `HeuristicDrafter`, so the whole demo works offline. To use
 Llama 3.3 and voice, run `wrangler login` and then `pnpm dev:worker`. The model only drafts; okayed still decides.
 
-Face ID works on `localhost`: browsers treat it as a secure context. Passkeys are bound to the Worker's own origin
+Passkeys work on `localhost`: browsers treat it as a secure context. They are bound to the Worker's own origin
 and to any origin in `WEB_ORIGINS`.
 
 ### Talk to it like an agent
@@ -62,7 +63,9 @@ The agent never holds the token.
 
 okayed is a **remote MCP server** at `/mcp`. Add `https://<your okayed>/mcp` to Claude, Cursor or any MCP client. The
 client registers itself and sends you to okayed's Connect screen; allowing it makes the client one of your agents.
-Its OAuth token can ask for permission and use what it's given, and nothing else. Disconnect it in Settings.
+Its OAuth token can ask for permission and use what it's given, and nothing else. To give it less, turn actions off on
+the Connect screen (leave only "Reading GitHub" on for read-only GitHub), or have the client ask for a
+[narrower scope](interop.md#okayeds-own-scopes-for-mcp-clients) such as `github.read`. Disconnect it in Settings.
 
 The tools:
 
@@ -147,6 +150,7 @@ packages/interop     other permission systems: an organization's policy by group
 packages/design      okayed's design system: tokens, the latest shadcn components, AI Elements for chat, and
                      okayed's approval card, receipts, rule tiles and Shortcuts-style editor, also served as a
                      shadcn registry (docs/design-system.md)
+packages/approver    for approver apps: read the inbox, check each request, sign the answer (docs/approver-standard.md)
 packages/client      a small client for agents: ask, wait, merge, and sign requests to other APIs (/signed)
 packages/verify      for APIs: check that a request comes with a permission for what it's about to do
 apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedChat (AIChatAgent), OkayedMcp
@@ -155,9 +159,11 @@ apps/worker          Cloudflare: OkayedAgent (Durable Object per user), OkayedCh
 apps/web             the demo (Chat, Rules, Activity, Settings), React on @okayed/design, and /r/ (the registry)
 apps/playground      at /playground: ask your rules, build one, see every component configuration, and watch words
                      narrow into a grant; the engine in the browser
-apps/node            the same API on Node: SQLite, in-process timers, no build step
+apps/approver        a sample approver app: pair it in Settings, then allow or deny from another screen
+apps/node            the whole app on Node: SQLite or Postgres, in Docker or with no build step (self-hosting.md)
 apps/mcp             MCP server so any MCP agent asks okayed before acting
 docs/                design notes, grant format, design system, Cloudflare architecture, other permission
                      systems
-scripts/             smoke.mjs (API end to end), mcp-remote.mjs (OAuth and MCP), e2e-web.mjs (the demo in a browser)
+scripts/             smoke.mjs (API end to end), mcp-remote.mjs (OAuth and MCP), e2e-web.mjs (the demo in a browser),
+                     e2e-approver.mjs (the sample approver app)
 ```

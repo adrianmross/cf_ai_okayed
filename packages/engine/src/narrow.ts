@@ -1,6 +1,7 @@
 import { extractAnchors, type Anchors } from "./anchors.ts";
 import { bind, type Base } from "./bind.ts";
 import { CATALOG, fitsAction, riskOf, type ActionSpec } from "./catalog.ts";
+import type { Facts, Past } from "./conditions.ts";
 import { shortDuration, usesLabel } from "./format.ts";
 import { decideAll, type Decision } from "./policy.ts";
 import { canonRes, isPattern, labelRes, parseRes } from "./resource.ts";
@@ -31,6 +32,9 @@ export interface NarrowInput {
   usage?: Usage;
   /** Each agent's groups, by agent id, for rules that name a group. */
   groups?: Record<string, string[]>;
+  /** What the caller looked up for rules' conditions, and what was issued lately. */
+  facts?: Facts;
+  past?: Past[];
 }
 
 export type NarrowResult =
@@ -201,7 +205,7 @@ export function narrowGrant(input: NarrowInput): NarrowResult {
 
   // Policy: drop the targets it denies; the rest are decided together, for this agent, against what's been spent.
   const groups = input.groups?.[base.aud];
-  const ctx = { agent: base.aud, ...(input.usage ? { usage: input.usage } : {}), ...(groups?.length ? { groups } : {}) };
+  const ctx = { agent: base.aud, ...(input.usage ? { usage: input.usage } : {}), ...(groups?.length ? { groups } : {}), ...(input.facts ? { facts: input.facts } : {}), ...(input.past ? { past: input.past } : {}) };
   const verdictOn = (rs: string[]) => decideAll(input.policy, base.act, rs, input.now, ctx);
   const denied = res.filter((r) => verdictOn([r]).verdict === "deny");
   for (const r of denied) beyond.push({ field: "res", asked: r, why: verdictOn([r]).reason });
@@ -211,6 +215,8 @@ export function narrowGrant(input: NarrowInput): NarrowResult {
   }
   res = res.filter((r) => !denied.includes(r));
   const decision = verdictOn(res);
+  // Conditions look at the whole request, so targets that pass one by one can still be blocked together.
+  if (decision.verdict === "deny") return { kind: "refuse", reason: decision.reason, beyond, decision };
 
   const ttl = lifetime(spec, a, p, decision, beyond);
   const uses = useCount(spec, a, p, decision, beyond);

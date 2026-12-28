@@ -1,7 +1,7 @@
 import { performWithGrant, staticCredential } from "@okayed/core";
 import { settle } from "@okayed/core";
 import { describe, expect, it } from "vitest";
-import { githubAppCredential, githubMerge } from "../src/index.ts";
+import { githubAppCredential, githubFacts, githubMerge } from "../src/index.ts";
 import { NOW, okayed } from "./helpers.ts";
 
 const SHA = "3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567";
@@ -73,5 +73,48 @@ describe("GitHub merge connector", () => {
     expect(JSON.parse(Buffer.from(p!, "base64url").toString())).toMatchObject({ iss: "123" });
     expect(new Headers(gh.calls.find((c) => c.url.endsWith("/merge"))!.init!.headers).get("authorization")).toBe("Bearer ghs_minted");
     expect(gh.calls.at(-1)).toMatchObject({ url: "https://api.github.com/installation/token", init: { method: "DELETE" } });
+  });
+});
+
+describe("GitHub facts", () => {
+  const pull = { user: { login: "dependabot[bot]" }, head: { sha: SHA }, base: { ref: "main" }, draft: false, changed_files: 2, additions: 10, deletions: 5, labels: [{ name: "deps" }] };
+  const review = (login: string, state: string, more = {}) => ({ user: { login }, state, commit_id: SHA, author_association: "MEMBER", ...more });
+  const from = (o: { pull?: object; reviews?: object[]; checks?: string; down?: boolean }) => {
+    const urls: string[] = [];
+    const f = (async (url: string) => {
+      urls.push(url);
+      if (o.down) throw new Error("offline");
+      if (url.includes("/check-runs")) return Response.json({ check_runs: [{ status: "completed", conclusion: o.checks ?? "success" }] });
+      if (url.includes("/reviews")) return Response.json(o.reviews ?? []);
+      return Response.json({ ...pull, ...o.pull });
+    }) as typeof fetch;
+    return { urls, facts: githubFacts({ credential: staticCredential("t"), fetch: f }) };
+  };
+  const ask = { aud: "agent:ci", act: "github.pr.merge", res: [PR] };
+
+  it("reads a pull request, and only asks for what a rule needs", async () => {
+    const a = from({});
+    expect(await a.facts({ ...ask, names: ["checks.pass"] })).toEqual({ "checks.pass": true });
+    expect(a.urls).toHaveLength(1);
+    expect(await a.facts({ ...ask, names: ["pr.author"] })).toMatchObject({ "pr.author": "dependabot[bot]", "pr.files": 2, "pr.lines": 15, "pr.base": "main", "pr.draft": false, "pr.labels": ["deps"] });
+    expect(await a.facts({ ...ask, names: ["check.oncall", "hour"] })).toEqual({});
+    expect(await from({ checks: "failure" }).facts({ ...ask, names: ["checks.pass"] })).toEqual({ "checks.pass": false });
+  });
+
+  it("says nothing about a pull request that has moved on, or that it can't read", async () => {
+    expect(await from({ pull: { head: { sha: "b".repeat(40) } } }).facts({ ...ask, names: ["pr.author", "pr.approvals"] })).toEqual({});
+    expect(await from({ down: true }).facts({ ...ask, names: ["pr.author", "checks.pass"] })).toEqual({});
+  });
+
+  it("counts only approvals of this commit, from people with a say, that still stand", async () => {
+    const reviews = [
+      review("ada", "APPROVED"),
+      review("bo", "APPROVED", { commit_id: "c".repeat(40) }),
+      review("cy", "APPROVED", { author_association: "NONE" }),
+      review("di", "APPROVED"),
+      review("di", "CHANGES_REQUESTED"),
+      review("ada", "COMMENTED"),
+    ];
+    expect((await from({ reviews }).facts({ ...ask, names: ["pr.approvals"] }))["pr.approvals"]).toBe(1);
   });
 });

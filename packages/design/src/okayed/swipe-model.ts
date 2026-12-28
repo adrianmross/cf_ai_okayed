@@ -2,15 +2,16 @@
  * The rules of swipe to decide (`swipe-decide.tsx`), pure so they can be tested and reused by any renderer. All
  * coordinates are the control's own: its top left is 0, 0.
  *
- * - The knob is dragged from its home: the track's start, or its end for a left swipe. Let go: a right swipe on a
- *   card with Always decides past `COMMIT_AT` of the travel; every other swipe is full length, the knob within
- *   `END_SLOP` of the far end. Short of it, the knob goes home and nothing is done.
+ * - Pressed anywhere on the track, the knob comes to the finger and stays under it. Let go: on a card with Always, a
+ *   swipe decides past `COMMIT_AT` of the travel; every other swipe is full length, the knob within `END_SLOP` of the
+ *   far end. Either way the finger must have swiped `MIN_SWIPE` toward it, so a press near the end is never an answer.
+ *   Short of that, the knob goes home and nothing is done.
  * - A tap is never an answer. A tap on Deny arms the left swipe; another tap, or `ARMED_MS` with nothing done, goes
  *   back to Allow.
  * - A hold (Always or Deny, held `HOLD_MS`) is one motion. Its spans pop up as chips between the pills and the track;
  *   a chip is picked only once the finger rests on it `DWELL_MS`, never by passing over it, and the pick stays until
- *   another is rested on. Then the finger goes on into the track by the knob, takes it, and swipes: right for Always
- *   (which needs a span), left from the end for Deny (where a span is optional: none denies once, one blocks requests
+ *   another is rested on. Then the finger goes on up into the track, anywhere, takes the knob, and swipes: right for Always
+ *   (which needs a span), left for Deny (where a span is optional: none denies once, one blocks requests
  *   like this for that long). Lifted anywhere short of that: nothing is done.
  */
 
@@ -22,16 +23,20 @@ export const KNOB = 44;
 export const PAD = 4;
 /** How long Always or Deny is held before its chips show and the finger may slide. */
 export const HOLD_MS = 250;
-/** Past this share of the knob's travel, a right swipe on a card with Always decides (and a held Deny's left one). */
+/** Past this share of the knob's travel, a swipe on a card with Always decides. */
 export const COMMIT_AT = 0.85;
 /** How near the far end the knob must come for a full-length swipe. */
-export const END_SLOP = 4;
+export const END_SLOP = 12;
+/** The least a finger must swipe toward an answer to give it, wherever on the track it started. */
+export const MIN_SWIPE = 48;
 /** How long a tapped Deny stays armed with nothing done. */
 export const ARMED_MS = 6000;
 /** How long the finger rests on a chip before it is picked. */
 export const DWELL_MS = 180;
-/** How far past the knob a sliding finger may come into the track and still take it. */
-export const GRAB_SLACK = 28;
+/** How far a finger may drift and still be resting. */
+export const REST_SLOP = 8;
+/** How far above the track a sliding finger still counts as on it. */
+const OVERSHOOT = 40;
 /** A span's chip, and the gap between two. */
 export const CHIP_W = 48;
 export const CHIP_H = 34;
@@ -57,18 +62,20 @@ export function commits(knob: number, max: number): boolean {
   return max > 0 && knob >= max * COMMIT_AT;
 }
 
-/** The knob dragged `dx` from `home` (0, or `max` for a left swipe): it follows the finger, inside its travel. */
-export function slide(home: number, dx: number, max: number): number {
-  return Math.max(0, Math.min(max, home + dx));
+/** Where a swipe counts from: the point furthest back it has been, so going back and swiping again counts in full. */
+export function swipeFrom(from: number, knob: number, left: boolean): number {
+  return left ? Math.max(from, knob) : Math.min(from, knob);
 }
 
 /**
- * The knob, dragged from `home`, let go at `knob`: whether that decides, and where the knob goes. `full`: only the far
- * end decides; otherwise past `COMMIT_AT` (right swipes only). Short of it: home, nothing done.
+ * The knob let go at `knob`, having swiped `from` there (`swipeFrom`), with its home at `home` (0, or `max` for a left
+ * swipe): whether that decides, and where the knob goes. `full`: only the far end decides; otherwise past `COMMIT_AT`.
+ * Short of it, or swiped less than `MIN_SWIPE`: home, nothing done.
  */
-export function letGo(knob: number, max: number, home: number, full: boolean): { done: boolean; to: number } {
+export function letGo(knob: number, max: number, home: number, full: boolean, from = home): { done: boolean; to: number } {
   const left = home > 0;
-  const done = max > 0 && (full ? (left ? knob <= END_SLOP : knob >= max - END_SLOP) : !left && commits(knob, max));
+  const reach = left ? max - knob : knob;
+  const done = max > 0 && Math.abs(knob - from) >= MIN_SWIPE && (full ? reach >= max - END_SLOP : commits(reach, max));
   return { done, to: done ? (left ? 0 : max) : home };
 }
 
@@ -92,21 +99,20 @@ export function chipAt(chips: Rect[], x: number, y: number): number {
   return chips.findIndex((b) => x >= b.x - s && x <= b.x + b.w + s && y >= b.y && y <= b.y + b.h);
 }
 
-/** The finger near the track's start (Always), or its end (Deny), where it takes the knob. */
-export function grabs(track: Rect, x: number, y: number, end = false): boolean {
-  if (!inside(track, x, y, SLOP)) return false;
-  return end ? track.x + track.w - x <= PAD + KNOB + GRAB_SLACK : x - track.x <= PAD + KNOB + GRAB_SLACK;
+/** The finger has slid up onto the track, or a little past it: anywhere along it, where it takes the knob. */
+export function grabs(track: Rect, x: number, y: number): boolean {
+  return inside({ ...track, y: track.y - OVERSHOOT, h: track.h + OVERSHOOT }, x, y, SLOP);
 }
 
 /**
- * A hold under way: which, the span picked (-1: none yet), the chip under the finger and since when (ms), whether the
- * finger has the knob, and where the knob is.
+ * A hold under way: which, the span picked (-1: none yet), the chip under the finger, since when (ms) and where it has
+ * rested there, whether the finger has the knob, where the knob is, and where its swipe counts from.
  */
-export type Hold = { kind: "always" | "deny"; picked: number; over: number; since: number; grabbed: boolean; knob: number };
+export type Hold = { kind: "always" | "deny"; picked: number; over: number; since: number; at: readonly [number, number]; grabbed: boolean; knob: number; from: number };
 
 export function holdStart(kind: Hold["kind"], spans: number): Hold {
   // Always with one span has nothing to choose: it's picked. Deny needs no span at all.
-  return { kind, picked: kind === "always" && spans === 1 ? 0 : -1, over: -1, since: 0, grabbed: false, knob: 0 };
+  return { kind, picked: kind === "always" && spans === 1 ? 0 : -1, over: -1, since: 0, at: [0, 0], grabbed: false, knob: 0, from: 0 };
 }
 
 /** Where the knob waits as a hold starts: home for Always, the track's end for Deny. */
@@ -122,18 +128,20 @@ export function holdDwell(h: Hold, t: number): Hold {
 
 /** The finger moved to `x`, `y` at time `t` (ms) during a hold. */
 export function holdMove(h: Hold, x: number, y: number, track: Rect, chips: Rect[], t: number): Hold {
-  if (h.grabbed) return { ...h, knob: knobAt(track, x) };
   const deny = h.kind === "deny";
+  const knob = knobAt(track, x);
+  if (h.grabbed) return { ...h, knob, from: swipeFrom(h.from, knob, deny) };
   const over = chipAt(chips, x, y);
-  const next = holdDwell({ ...h, over, since: over === h.over ? h.since : t }, t);
-  // Off the chips and into the track by the knob (with a span picked, for Always): the finger takes it.
-  if (over < 0 && (deny || next.picked >= 0) && grabs(track, x, y, deny)) return { ...next, grabbed: true, knob: knobAt(track, x) };
+  // A finger on its way across a chip, however slowly, isn't resting on it.
+  const resting = over === h.over && Math.hypot(x - h.at[0], y - h.at[1]) <= REST_SLOP;
+  const next = resting ? holdDwell(h, t) : { ...h, over, since: t, at: [x, y] as const };
+  // Off the chips and up into the track (with a span picked, for Always): the finger takes the knob.
+  if (over < 0 && (deny || next.picked >= 0) && grabs(track, x, y)) return { ...next, grabbed: true, knob, from: knob };
   return { ...next, knob: holdHome(h.kind, knobMax(track.w)) };
 }
 
 /** The finger lifted: whether the hold decides. Anything short of a swipe with the knob is a change of mind. */
 export function holdCommits(h: Hold, max: number): boolean {
-  if (!h.grabbed || max <= 0) return false;
-  if (h.kind === "deny") return h.knob <= max * (1 - COMMIT_AT);
-  return h.picked >= 0 && commits(h.knob, max);
+  if (!h.grabbed || (h.kind === "always" && h.picked < 0)) return false;
+  return letGo(h.knob, max, holdHome(h.kind, max), false, h.from).done;
 }

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const PACKAGES = ["packages/engine", "packages/grant", "packages/client", "packages/verify", "apps/mcp"];
+const PACKAGES = ["packages/engine", "packages/grant", "packages/client", "packages/verify", "packages/approver", "apps/mcp"];
 const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 
 const out = join(root, "dist/npm");
@@ -21,7 +21,7 @@ const tarballs = readdirSync(out).map((f) => join(out, f));
 for (const t of tarballs) {
   const files = run("tar", ["-tzf", t]).trim().split("\n").map((f) => f.replace("package/", ""));
   const manifest = JSON.parse(run("tar", ["-xzOf", t, "package/package.json"]));
-  const stray = files.filter((f) => !/^(dist\/.+\.(js|d\.ts)|package\.json|README\.md|LICENSE)$/.test(f));
+  const stray = files.filter((f) => !/^(dist\/.+\.(js|d\.ts)|package\.json|README\.md|LICENSE|vectors\.json)$/.test(f));
   const problems = [
     ...(stray.length ? [`unexpected files: ${stray.join(", ")}`] : []),
     ...["README.md", "LICENSE"].filter((f) => !files.includes(f)).map((f) => `no ${f}`),
@@ -47,6 +47,7 @@ writeFileSync(
   `import { readFileSync } from "node:fs";
 import { OkayedClient, type Answer } from "@okayed/client";
 import { agentKey, fetchWithGrant } from "@okayed/client/signed";
+import { checkApproval } from "@okayed/approver";
 import { registerTools } from "@okayed/mcp/tools";
 import { Verifier, type Checked, type Needs } from "@okayed/verify";
 
@@ -60,7 +61,7 @@ for (const c of kit.cases) {
 }
 const client = new OkayedClient({ api: "https://okayed.test", user: "u", token: "t", fetch: (async () => Response.json({ status: "denied", reason: "no" })) as typeof fetch });
 const answer: Answer = await client.status("r_1");
-if (wrong || answer.status !== "denied" || agentKey().public.length !== 64 || typeof fetchWithGrant !== "function" || typeof registerTools !== "function") process.exit(1);
+if (wrong || answer.status !== "denied" || agentKey().public.length !== 64 || typeof fetchWithGrant !== "function" || typeof registerTools !== "function" || checkApproval({}, 0).ok) process.exit(1);
 console.log("✓ works from an empty project, on all " + kit.cases.length + " test kit requests");
 `,
 );

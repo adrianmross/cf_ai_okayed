@@ -22,7 +22,7 @@ export interface Grant {
   uses: number;
   /** The agent public key it is tied to, if any. */
   key?: string;
-  when: { c: string; v?: string | number }[];
+  when: { c: string; v?: string | number; tz?: string }[];
   assurance: { method: string; at: number; policy?: string[] };
 }
 

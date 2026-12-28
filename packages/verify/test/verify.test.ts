@@ -1,6 +1,6 @@
 import { OkayedClient } from "@okayed/client";
 import { agentKey, fetchWithGrant, type AgentKey } from "@okayed/client/signed";
-import { HeuristicDrafter, InlineLifecycle, KeySigner, ManualClock, MemoryStore, OkayedService, cryptoRandom, handleApi, settle } from "@okayed/core";
+import { HeuristicDrafter, InlineLifecycle, KeySigner, ManualClock, MemoryStore, OkayedService, cryptoRandom, handleApi, settle, signMessage } from "@okayed/core";
 import { registerPack, type CapabilityPack } from "@okayed/engine";
 import { GRANT_HEADER, PROOF_HEADER, signProof, toHeader, type NostrEvent } from "@okayed/grant";
 import { describe, expect, it } from "vitest";
@@ -193,6 +193,37 @@ describe("an API checking okayed permissions", () => {
     const v = new Verifier({ origin: API, now: () => t.clock.now(), fetch: (async (u: string, i: RequestInit) => handleApi(t.svc, new Request(u, { method: "POST", body: i.body! }), "/verify")) as typeof fetch });
     expect(await v.check({ ...raw, url: "//api.example.com/invoices/7/send" }, t.link, { act: "invoice.send", res: "invoice:acme/7" })).toMatchObject({ ok: false });
     expect(await v.check(raw, t.link, { act: "invoice.send", res: "invoice:acme/7" })).toMatchObject({ ok: true, left: 0 });
+  });
+});
+
+describe("a condition only okayed can answer", () => {
+  const when = [{ c: "if", v: "check.freeze" }];
+  const gated = async (act: string) => {
+    const t = await setup();
+    const { secret } = await t.svc.addCheck({ name: "Freeze", mode: "push" });
+    const say = async (decision: boolean) => {
+      const body = JSON.stringify({ decision });
+      await t.clock.advance(1);
+      const headers = new Headers(await signMessage(secret, crypto.randomUUID(), t.clock.now(), body));
+      await t.svc.pushCheck("freeze", headers, body);
+    };
+    await say(true);
+    await t.svc.setRules([{ id: "invoices", effect: "allow", act: "invoice.*", when }]);
+    return { ...t, say, event: await t.ask(act) };
+  };
+
+  it("is left to okayed, which checks it again at the time of use", async () => {
+    const t = await gated("invoice.send");
+    await t.say(false);
+    expect(await error(await t.send(t.event))).toMatch(/^403 .*freeze/i);
+    await t.say(true);
+    expect((await t.send(t.event)).status).toBe(200);
+  });
+
+  it("is never skipped by offline", async () => {
+    const t = await gated("invoice.read");
+    await t.say(false);
+    expect(await error(await t.send(t.event, t.key, "7", { act: "invoice.read", offline: true }))).toMatch(/^403 .*freeze/i);
   });
 });
 

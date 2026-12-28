@@ -15,6 +15,8 @@ export function useEditorWorld(): EditorWorld | null {
     budgets: snap.policy.budgets,
     usage: snap.usage,
     now: snap.now,
+    checks: snap.checks.map(({ id, name }) => ({ id, name })),
+    checksHref: "/settings",
     ...(snap.targets.named ? { named: snap.targets.named } : {}),
   };
 }
@@ -24,9 +26,15 @@ export function useRules(): Rule[] {
   return snap?.policy.layers.find((l) => l.name === YOU)?.rules ?? [];
 }
 
+/** Why a card asks although one of your rules allows such things: the condition that wasn't met, or couldn't be checked. */
+export function whyItAsks(card: Card): string | undefined {
+  const mine = card.decision?.layers.find((l) => l.layer === YOU && l.verdict === "ask" && l.unmet);
+  return mine && `One of your rules allows this, but ${mine.unmet}.`;
+}
+
 /**
  * "Always allow…" and "Block…" on an approval card. Without a duration they open the editor on the narrowest rule
- * that covers requests like this one; saving adds the rule and decides this request too, so one Face ID covers both.
+ * that covers requests like this one; saving adds the rule and decides this request too, so one passkey prompt covers both.
  * With a duration (from hold-and-slide) the rule is added straight away, for that long or with no end (`null`).
  */
 export function useRuleFromCard(): { alwaysAllow: (card: Card, forSeconds?: number | null) => void; block: (card: Card, forSeconds?: number | null) => void; editor: ReactNode } {
