@@ -15,6 +15,7 @@ const SAYS: Record<Holds, string> = {
   mark: "Says which permission this is.",
   stamp: "Signed again every 15 seconds to say it's still good.",
   grant: "The whole signed permission. It moves, since one still seal can't hold it.",
+  fact: "Only what it allows. Where, for whom and how often stay hidden.",
 };
 
 export function Show({ onCheck }: { onCheck: () => void }) {
@@ -37,6 +38,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
     }
   }, [code]);
   const bytes = useMemo(() => sealBytes(p, holds, stands, challenge), [p, holds, stands, challenge, tick]);
+  const hides = holds === "fact" && !challenge;
 
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-5 pt-4 pb-8">
@@ -47,7 +49,8 @@ export function Show({ onCheck }: { onCheck: () => void }) {
         </Button>
       </header>
 
-      <ProofSeal act={p.grant.act} res={p.grant.res} risk={p.grant.risk} bytes={bytes} status={stands === "revoked" ? "revoked" : "active"} className="my-2 size-[min(78vw,54vh,26rem)]" />
+      {/* A seal's edge is drawn from where and how risky, so one that hides those is drawn without them. */}
+      <ProofSeal act={p.grant.act} res={hides ? [] : p.grant.res} {...(hides ? {} : { risk: p.grant.risk })} bytes={bytes} status={stands === "revoked" ? "revoked" : "active"} className="my-2 size-[min(78vw,54vh,26rem)]" />
 
       <div className="text-center">
         <h1 className="text-xl font-semibold tracking-tight">{p.title}</h1>
@@ -75,6 +78,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
             <ToggleGroupItem value="mark">Mark</ToggleGroupItem>
             <ToggleGroupItem value="stamp">Stamp</ToggleGroupItem>
             <ToggleGroupItem value="grant">Everything</ToggleGroupItem>
+            <ToggleGroupItem value="fact">One fact</ToggleGroupItem>
           </ToggleGroup>
           <p className="-mt-2 max-w-xs text-center text-sm text-muted-foreground">{SAYS[holds]}</p>
         </>
@@ -87,7 +91,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
           <ToggleGroupItem value="old">Old</ToggleGroupItem>
           <ToggleGroupItem value="forged">Forged</ToggleGroupItem>
         </ToggleGroup>
-        <Input value={code} onChange={(e) => setCode(e.target.value)} aria-label="Reader's code" placeholder="Reader's code, if it asks" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="max-w-64 text-center font-mono" />
+        <Input value={code} onChange={(e) => setCode(e.target.value)} aria-label="Reader's code" placeholder="Reader's code" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="max-w-64 text-center font-mono" />
       </div>
     </main>
   );

@@ -8,12 +8,15 @@ import {
   answerOf,
   answerTo,
   buildGrant,
+  factsOf,
+  factStatus,
   grantEvent,
   grantProof,
   hexToBytes,
   jcs,
   markOf,
   publicKeyOf,
+  saltFacts,
   sha256Hex,
   stampOf,
   statusEvent,
@@ -75,7 +78,7 @@ export const PERMISSIONS: Permission[] = DRAFTS.map(({ title, where, draft: d })
 });
 
 /** What the seal carries, and how the permission stands: good, taken back, signed a while ago, or signed by a stranger. */
-export type Holds = "mark" | "stamp" | "grant";
+export type Holds = "mark" | "stamp" | "grant" | "fact";
 export type Stands = "good" | "revoked" | "old" | "forged";
 
 /** A seal's bytes for a permission, signed just now. With a challenge it's an answer to it, whatever `holds` says. */
@@ -85,6 +88,11 @@ export function sealBytes(p: Permission, holds: Holds, stands: Stands, challenge
   const key = stands === "forged" ? STRANGER : KEY;
   if (challenge) return answerOf(statusEvent(answerTo(said, challenge), key));
   if (holds === "mark") return markOf(p.grant);
+  if (holds === "fact") {
+    // What it allows and nothing else. The salts come from this site's key, so they're the same on every drawing.
+    const salted = saltFacts(p.grant, (name) => sha256(concatBytes(KEY, utf8ToBytes(`${p.grant.id} ${name}`))).subarray(0, 16));
+    return factsOf(statusEvent(factStatus(said, salted), key), salted.filter((f) => f.name === "act"));
+  }
   const status = statusEvent(said, key);
   return holds === "stamp" ? stampOf(status) : grantProof(p.event, status);
 }

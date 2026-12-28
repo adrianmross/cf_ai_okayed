@@ -250,9 +250,9 @@ export type ProofCheck =
 export function checkProof(bytes: Uint8Array, { now, trusted = [], approvers = [], held = [], challenge }: ProofOptions): ProofCheck {
   const kind = KINDS[bytes[0]! - 1];
   if (bytes[0] === CHALLENGE) return { ok: false, reason: "this is a reader's challenge, not a proof" };
-  if (bytes[0] === FACTS_KIND) return { ok: false, reason: "this shows single facts of a permission, which checkFacts reads" };
   // A reader that asked takes nothing but an answer, or a seal filmed somewhere else would do as well.
   if (challenge && kind !== "answer") return { ok: false, reason: "it doesn't answer this reader's challenge" };
+  if (bytes[0] === FACTS_KIND) return { ok: false, reason: "this shows single facts of a permission, which checkFacts reads" };
   if (kind === "answer" && !challenge) return { ok: false, reason: "it answers a challenge, and this reader set none" };
   if (kind === "grant") {
     const check = checkCode(bytes.subarray(1), { trusted, now });
