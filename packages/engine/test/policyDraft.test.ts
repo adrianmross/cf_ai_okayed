@@ -44,7 +44,7 @@ describe("narrowPolicy: what the sentence says", () => {
       budget: { uses: 100 },
     });
     expect(r.beyond.map((b) => b.field).sort()).toEqual(["aud", "res", "until"]);
-    expect(decide(r.policy, "github.pr.merge", PR, NOW, { agent: "agent:assistant" })).toMatchObject({ verdict: "allow", when: [{ c: "checks.pass" }] });
+    expect(decide(r.policy, "github.pr.merge", PR, NOW, { agent: "agent:assistant", facts: { "checks.pass": true } })).toMatchObject({ verdict: "allow", when: [{ c: "checks.pass" }] });
     expect(decide(r.policy, "github.pr.merge", "github:adrianmross/matrix/pull/7@" + SHA, NOW, { agent: "agent:assistant" }).verdict).toBe("ask");
   });
 
@@ -148,7 +148,7 @@ describe("ruleFromRequest", () => {
     });
   });
   it("keeps a deploy to its site and environment, and a purchase to its exact amount", () => {
-    expect(ruleFromRequest({ act: "site.deploy", res: ["site:openmeadow.org/production"] }, "r2").res).toBe("site:openmeadow.org/production");
+    expect(ruleFromRequest({ act: "site.deploy", res: ["site:example.com/production"] }, "r2").res).toBe("site:example.com/production");
     expect(ruleFromRequest({ act: "spend.money", res: ["money:card-1/USD/12"] }, "r3").res).toBe("money:card-1/USD/12");
   });
   it("covers the next request like it, and nothing broader", () => {

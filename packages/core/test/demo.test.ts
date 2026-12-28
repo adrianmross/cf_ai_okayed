@@ -11,6 +11,7 @@ import {
   MemoryStore,
   OkayedService,
   cryptoRandom,
+  demoFacts,
   demoTools,
   scriptedModel,
   scriptedStep,
@@ -21,14 +22,13 @@ import {
 function setup() {
   const clock = new ManualClock(1_761_735_600);
   const lifecycle = new InlineLifecycle(clock);
-  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer: KeySigner.forUser("22".repeat(32), "u1"), drafter: new HeuristicDrafter(), lifecycle, random: cryptoRandom });
+  const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer: KeySigner.forUser("22".repeat(32), "u1"), drafter: new HeuristicDrafter(), lifecycle, random: cryptoRandom, facts: demoFacts });
   lifecycle.target = svc;
   const backend: DemoBackend = {
     request: (i) => svc.submitRequest(DEMO_AGENT, i),
     byRef: (ref) => svc.requestByRef(DEMO_AGENT, ref),
-    // The demo's world: checks are always green.
     use: async (event, act, res) => {
-      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, facts: { "checks.pass": true } });
+      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
       return r.ok ? { ok: true, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false, reason: r.reason };
     },
     proposePolicy: async (sentence) => {
@@ -63,24 +63,24 @@ describe("the demo assistant", () => {
     const { svc, backend } = setup();
     await svc.claim();
     await svc.setRules([]);
-    const first = await turn(backend, [{ role: "user", content: "deploy openmeadow to production" }]);
+    const first = await turn(backend, [{ role: "user", content: "deploy example to production" }]);
     const ask = first.messages.flatMap((m) => (m.role === "assistant" && Array.isArray(m.content) ? m.content : [])).find((c) => c.type === "tool-approval-request");
     expect(ask).toBeTruthy();
     const snap = await svc.snapshot();
     const card = snap.cards.find((c) => c.status === "open")!;
-    expect(card.draft).toMatchObject({ act: "site.deploy", res: ["site:openmeadow.org/production"] });
+    expect(card.draft).toMatchObject({ act: "site.deploy", res: ["site:example.com/production"] });
     await svc.confirm(card.id);
     await settle();
     const approvalId = (ask as { approvalId: string }).approvalId;
     const second = await turn(backend, [...first.messages, { role: "tool", content: [{ type: "tool-approval-response", approvalId, approved: true }] }]);
-    expect(second.text).toBe("Deployed openmeadow.org to production.");
+    expect(second.text).toBe("Deployed example.com to production.");
   });
 
   it("is refused outright when a policy says never", async () => {
     const { svc, backend } = setup();
     await svc.claim();
     await svc.setRules([{ id: "no-prod", effect: "deny", act: "site.deploy", res: "site:*/production", note: "never deploy to production" }]);
-    const out = await turn(backend, [{ role: "user", content: "deploy openmeadow to production" }]);
+    const out = await turn(backend, [{ role: "user", content: "deploy example to production" }]);
     expect(out.text).toMatch(/^Okay, I won't\. \(Refused by you: never deploy to production/);
   });
 

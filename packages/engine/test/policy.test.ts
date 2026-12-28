@@ -3,7 +3,7 @@ import { decide, decideAll, defaultPolicy, describeRule, lint, personalLayer, ty
 import { NOW, SHA } from "./fixtures.ts";
 
 const PR = `github:adrianmross/okayed/pull/182@${SHA}`;
-const ASSISTANT = { agent: "agent:assistant" };
+const ASSISTANT = { agent: "agent:assistant", facts: { "checks.pass": true } };
 const you = (...rules: Rule[]): Policy => ({ layers: [personalLayer(rules)] });
 
 describe("the default posture", () => {
@@ -11,13 +11,19 @@ describe("the default posture", () => {
   it("lets reads and checked merges go ahead, and asks for production and money", () => {
     expect(decide(p, "github.read", "github:adrianmross/okayed", NOW, ASSISTANT).verdict).toBe("allow");
     expect(decide(p, "github.pr.merge", PR, NOW, ASSISTANT).verdict).toBe("allow");
-    expect(decide(p, "site.deploy", "site:openmeadow.org/staging", NOW, ASSISTANT).verdict).toBe("allow");
-    expect(decide(p, "site.deploy", "site:openmeadow.org/production", NOW, ASSISTANT).verdict).toBe("ask");
+    expect(decide(p, "site.deploy", "site:example.com/staging", NOW, ASSISTANT).verdict).toBe("allow");
+    expect(decide(p, "site.deploy", "site:example.com/production", NOW, ASSISTANT).verdict).toBe("ask");
     expect(decide(p, "spend.money", "money:card-1/USD/20", NOW, ASSISTANT).verdict).toBe("ask");
   });
 
   it("requires passing checks on merges it allows", () => {
     expect(decide(p, "github.pr.merge", PR, NOW, ASSISTANT).when).toEqual([{ c: "checks.pass" }]);
+  });
+
+  it("asks about a merge whose checks failed, or can't be checked, without using up a limit", () => {
+    const failed = decide(p, "github.pr.merge", PR, NOW, { agent: "agent:assistant", facts: { "checks.pass": false } });
+    expect(failed).toMatchObject({ verdict: "ask", charges: [], reason: "Asks you (you: merges go ahead when checks pass, but it only applies if checks pass)." });
+    expect(decide(p, "github.pr.merge", PR, NOW, { agent: "agent:assistant" }).reason).toBe("Asks you (you: merges go ahead when checks pass, but okayed couldn't check that checks pass).");
   });
 
   it("has no budgets, but still counts which policy allowed each use", () => {
@@ -46,7 +52,7 @@ describe("standing policies", () => {
 
   it("or for every agent in a group they name", () => {
     const deployers: Rule = { id: "g", effect: "allow", act: "site.deploy", res: "site:*/staging", agent: "group:deployers" };
-    const site = "site:openmeadow.org/staging";
+    const site = "site:example.com/staging";
     expect(decide(you(deployers), "site.deploy", site, NOW, { agent: "agent:ci", groups: ["deployers"] }).verdict).toBe("allow");
     expect(decide(you(deployers), "site.deploy", site, NOW, { agent: "agent:ci", groups: ["readers"] }).verdict).toBe("ask");
     expect(decide(you(deployers), "site.deploy", site, NOW, { agent: "agent:ci" }).verdict).toBe("ask");
@@ -175,7 +181,7 @@ describe("limits from outside the person", () => {
   const policy: Policy = { layers: [org, personalLayer()] };
 
   it("block anything they don't cover, whatever the person's rules say", () => {
-    const d = decide(policy, "site.deploy", "site:openmeadow.org/staging", NOW, ASSISTANT);
+    const d = decide(policy, "site.deploy", "site:example.com/staging", NOW, ASSISTANT);
     expect(d.verdict).toBe("deny");
     expect(d.reason).toBe("Refused by your organization: nothing here covers site.deploy.");
   });

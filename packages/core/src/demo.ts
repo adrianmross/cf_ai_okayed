@@ -1,8 +1,9 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { CATALOG, extractAnchors, humanDuration, labelRes, type Anchors, type Targets } from "@okayed/engine";
+import { CATALOG, extractAnchors, humanDuration, labelRes, type Anchors, type Facts, type Targets } from "@okayed/engine";
 import { sha256Hex, type Grant, type NostrEvent } from "@okayed/grant";
 import { tool, type ToolApprovalConfiguration, type ToolSet } from "ai";
 import { z } from "zod";
+import type { FactSource } from "./ports.ts";
 
 /**
  * The demo assistant: a chat agent whose tools ask okayed before they "act". Nothing real happens: each tool
@@ -12,12 +13,12 @@ import { z } from "zod";
 export const DEMO_AGENT = "agent:assistant";
 export const DEMO_OWNER = "adrianmross";
 
-/** The demo's world, so words like "okayed" and "openmeadow" bind to exact targets. */
+/** The demo's world, so words like "okayed" and "example" bind to exact targets. */
 export const DEMO_TARGETS: Targets = {
   repos: ["adrianmross/okayed", "adrianmross/matrix", "adrianmross/pump"],
   prs: [],
   sites: [
-    { host: "openmeadow.org", envs: ["production", "staging", "preview"] },
+    { host: "example.com", envs: ["production", "staging", "preview"] },
     { host: "buzz.dev", envs: ["production", "staging"] },
   ],
   agents: [DEMO_AGENT],
@@ -79,7 +80,7 @@ const SPECS = {
   deploy_site: {
     description: "Deploy a website to an environment.",
     input: z.object({
-      site: z.string().describe("host, e.g. openmeadow.org"),
+      site: z.string().describe("host, e.g. example.com"),
       // People say "prod" and "stage"; the model passes their word along.
       environment: z.preprocess((v) => (typeof v === "string" ? ({ prod: "production", stage: "staging" }[v.toLowerCase()] ?? v.toLowerCase()) : v), z.enum(["production", "staging", "preview"])),
     }),
@@ -110,6 +111,12 @@ async function waitForGrant(b: DemoBackend, ref: string, seconds: number) {
   }
 }
 
+/** What the demo's pretend GitHub says: checks are green, and every pull request is small and reviewed. */
+export const demoFacts: FactSource = async ({ names }) => {
+  const all: Facts = { "checks.pass": true, "pr.author": "adrianmross", "pr.files": 4, "pr.lines": 120, "pr.approvals": 1, "pr.base": "main", "pr.labels": [], "pr.draft": false };
+  return Object.fromEntries(names.filter((n) => n in all).map((n) => [n, all[n]]));
+};
+
 /** The tools, and the approval rule that hands every call to okayed. */
 export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolApprovalConfiguration<ToolSet, unknown> } {
   const tools: ToolSet = {};
@@ -129,7 +136,7 @@ export function demoTools(b: DemoBackend): { tools: ToolSet; toolApproval: ToolA
           simulated: true,
           summary: spec.done(input),
           grant: g.id,
-          approvedBy: g.assurance.method === "policy" ? `your rules (${(g.assurance.policy ?? []).join(", ")})` : g.assurance.method === "webauthn" ? "you, with Face ID" : "you",
+          approvedBy: g.assurance.method === "policy" ? `your rules (${(g.assurance.policy ?? []).join(", ")})` : g.assurance.method === "webauthn" ? "you, with a passkey" : "you",
           receipt: used.receipt?.id,
           left: used.left,
         };
@@ -166,7 +173,7 @@ const siteList = (word: "and" | "or") => new Intl.ListFormat("en", { type: word 
 const repoList = () => new Intl.ListFormat("en", { type: "disjunction" }).format(DEMO_TARGETS.repos);
 
 export const DEMO_SYSTEM = `You are a helpful engineering assistant in a demo of okayed, a service that turns a person's okay into an exact, signed, expiring permission.
-You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with Face ID), or block it. All actions are simulated.
+You can read repositories, comment on and merge pull requests, deploy sites and buy things, but only through your tools. Every tool call is checked by okayed: the person's rules may allow it, ask the person (who allows it with a passkey), or block it. All actions are simulated.
 Rules:
 - When the person asks you to do one of those things, use the tool. Repos default to owner adrianmross.
 - When something you need is missing or vague (which repo, which pull request, which site), ask for it in one short question instead of guessing.
@@ -174,7 +181,7 @@ Rules:
 - Greetings, small talk and questions about you or okayed get a friendly one-sentence answer in words, with no tool. Say hello back and ask what they'd like to do; never act on a greeting. If asked how you were built: Llama 3.3 on Cloudflare Workers AI, running as a Cloudflare Agent, with okayed checking each tool call.
 - For something you have no tool for, say so and name what you can do instead.
 - Never claim something happened unless the tool result says done: true. If a tool was refused, failed or wasn't approved, say so plainly, with the reason if you have one, and don't retry.
-- Call propose_policy only when the person describes a rule for a specific target ("always allow merges in okayed for two weeks", "never deploy openmeadow.org to production"), with their sentence.
+- Call propose_policy only when the person describes a rule for a specific target ("always allow merges in okayed for two weeks", "never deploy example.com to production"), with their sentence.
 Keep replies to one short sentence: the chat already shows each action, how it was allowed and its receipt, so don't repeat those.`;
 
 // ---------- a scripted model, for running without Workers AI ----------

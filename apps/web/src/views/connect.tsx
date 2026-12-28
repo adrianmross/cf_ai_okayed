@@ -44,16 +44,12 @@ export function Connect({ session }: { session: Session }) {
   return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-5 py-12">
       <div className="flex items-center gap-2 font-semibold text-xl"><Logo className="size-8" />okayed</div>
-      <div className="animate-rise space-y-5 rounded-[26px] border bg-card p-5 shadow-sm">
+      <div className="animate-rise space-y-5 rounded-[26px] border bg-card p-5 shadow-sheet">
         <div className="flex items-center gap-3">
           <ActionTile tone="policy" icon={<PlugIcon />} size="lg" />
           <h1 className="font-semibold text-xl leading-snug"><span className="text-primary">{client}</span> wants to connect to your okayed</h1>
         </div>
-        <ul className="space-y-1.5 text-muted-foreground text-sm">
-          <li>It becomes one of your agents: it can ask you for permission before it acts.</li>
-          <li>It can't allow anything itself, and it never sees a credential.</li>
-          <li>Disconnect it any time in Settings.</li>
-        </ul>
+        <p className="text-muted-foreground">It can ask you for permission, but never allow anything itself.</p>
         {acts.length > 0 && (
           <fieldset className="space-y-2" disabled={!!busy}>
             <legend className="mb-2 font-medium text-sm">What it can ask you for</legend>

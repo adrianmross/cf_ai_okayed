@@ -1,17 +1,29 @@
 import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { actionMeta, type Tone } from "./actions";
+import { actionMeta, type TileTone, type Tone } from "./actions";
 
 const TILE_SIZES = { sm: "size-7 rounded-[9px] [&_svg]:size-3.5", md: "size-10 rounded-xl [&_svg]:size-5", lg: "size-14 rounded-2xl [&_svg]:size-7" };
 
 /** A Shortcuts-style gradient tile with the action's icon. */
-export function ActionTile({ act, tone, icon, size = "md", className }: { act?: string; tone?: Tone; icon?: ReactNode; size?: keyof typeof TILE_SIZES; className?: string }) {
+export function ActionTile({ act, tone, icon, size = "md", className }: { act?: string; tone?: TileTone; icon?: ReactNode; size?: keyof typeof TILE_SIZES; className?: string }) {
   const meta = actionMeta(act ?? "*");
   const Icon = meta.icon;
   return (
     <span data-tone={tone ?? meta.tone} className={cn("okayed-tile inline-grid shrink-0 place-items-center shadow-sm shadow-black/10", TILE_SIZES[size], className)} aria-hidden="true">
       {icon ?? <Icon strokeWidth={2.2} />}
+    </span>
+  );
+}
+
+/**
+ * An action's icon as a card's artwork: larger than the card can hold, cut off by its edges, in a darker shade of the
+ * card itself. Put it first in a positioned, isolated card and set `text-*` to the shade.
+ */
+export function Artwork({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("-z-10 pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] [&>svg]:absolute", className)}>
+      {children}
     </span>
   );
 }
@@ -94,13 +106,12 @@ export function KeyChip({ value, head = 8, tail = 4, className }: { value: strin
   );
 }
 
-/** The okayed seal: pressed onto something you approved. */
+/** The okayed seal: the mark's check, pressed onto something you approved. */
 export function Seal({ className, label = "Okayed" }: { className?: string; label?: string }) {
   return (
-    <span className={cn("inline-grid size-16 animate-seal place-items-center rounded-full border-[3px] border-seal text-seal", className)} role="img" aria-label={label}>
-      <svg viewBox="0 0 48 48" className="size-14" aria-hidden="true">
-        <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 2.6" />
-        <path d="M15 24.5l6 6L33.5 18" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <span className={cn("inline-grid size-16 animate-seal place-items-center text-seal", className)} role="img" aria-label={label}>
+      <svg viewBox="0 0 64 64" className="size-full" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 34l12.5 12.5L51 18" strokeWidth="8" />
       </svg>
     </span>
   );
@@ -111,6 +122,11 @@ export const VERDICT = { allow: { label: "Allowed", cls: "bg-allow/14 text-allow
 
 export function VerdictPill({ verdict, children, className }: { verdict: keyof typeof VERDICT; children?: ReactNode; className?: string }) {
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs", VERDICT[verdict].cls, className)}>{children ?? VERDICT[verdict].label}</span>;
+}
+
+/** Marks a feature that works but may still change. Put it after the feature's heading. */
+export function BetaBadge({ className }: { className?: string }) {
+  return <span className={cn("inline-flex items-center rounded-full bg-primary/12 px-2 py-0.5 font-medium text-primary text-xs", className)}>Beta</span>;
 }
 
 /** A Shortcuts editor block: an icon on the left, a sentence of tokens on the right, stacked into a flow. */

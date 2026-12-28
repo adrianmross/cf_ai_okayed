@@ -21,7 +21,7 @@ model, or none).
 
 A capability pack declares a service's actions (risk, lifetimes, use counts, the words
 people use for them) and its resource types as templates. Registered, its actions get everything the built-in ones
-do: rules, decisions, narrowing, explanations, Face ID, signed grants and receipts.
+do: rules, decisions, narrowing, explanations, passkeys, signed grants and receipts.
 
 ```ts
 registerPack({

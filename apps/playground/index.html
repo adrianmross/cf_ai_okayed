@@ -4,14 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>okayed playground</title>
-    <meta name="description" content="Ask a policy a question, build one like a Shortcut, and watch okayed narrow a model's draft into an exact grant. The engine runs in your browser." />
+    <meta name="description" content="Try okayed, a new permission system for AI agents, in your browser: ask a rule a question, build one like a Shortcut, and see what an okay turns into." />
     <link rel="icon" href="./favicon.svg" />
     <script>
       if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark");
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The rosette, turning until the page is ready to draw its own. -->
+      <style>
+        .boot { display: grid; min-height: 100svh; place-items: center; background: #f8f9fc; color: #4a62e0; }
+        .dark .boot { background: #0d0f16; color: #8197ff; }
+        .boot svg { width: 7rem; opacity: 0; animation: boot-in 0.4s 0.15s ease-out forwards; }
+        .boot g { transform-origin: center; animation: boot-turn 6s linear infinite; }
+        .boot g + g { animation-direction: reverse; }
+        @keyframes boot-in { to { opacity: 1; } }
+        @keyframes boot-turn { to { transform: rotate(30deg); } }
+        @media (prefers-reduced-motion: reduce) { .boot svg, .boot g { animation: none; opacity: 1; } }
+      </style>
+      <div class="boot" role="status" aria-label="Loading">
+        <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <defs><path id="line" d="M187 0L185 8L178 16L169 22L159 28L152 34L148 40L148 47L152 55L157 65L162 75L164 85L162 94L156 99L146 102L135 103L124 104L114 105L108 108L105 114L104 124L103 135L102 146L99 156L94 162L85 164L75 162L65 157L55 152L47 148L40 148L34 152L28 159L22 169L16 178L8 185L0 187L-8 185L-16 178L-22 169L-28 159L-34 152L-40 148L-47 148L-55 152L-65 157L-75 162L-85 164L-93 162L-99 156L-102 146L-103 135L-104 124L-105 114L-108 108L-114 105L-124 104L-135 103L-146 102L-156 99L-162 94L-164 85L-162 75L-157 65L-152 55L-148 47L-148 40L-152 34L-159 28L-169 22L-178 16L-185 8L-187 0L-185 -8L-178 -16L-169 -22L-159 -28L-152 -34L-148 -40L-148 -47L-152 -55L-157 -65L-162 -75L-164 -85L-162 -94L-156 -99L-146 -102L-135 -103L-124 -104L-114 -105L-108 -108L-105 -114L-104 -124L-103 -135L-102 -146L-99 -156L-94 -162L-85 -164L-75 -162L-65 -157L-55 -152L-47 -148L-40 -148L-34 -152L-28 -159L-22 -169L-16 -178L-8 -185L-0 -187L8 -185L16 -178L22 -169L28 -159L34 -152L40 -148L47 -148L55 -152L65 -157L75 -162L85 -164L94 -162L99 -156L102 -146L103 -135L104 -124L105 -114L108 -108L114 -105L124 -104L135 -103L146 -102L156 -99L162 -94L164 -85L162 -75L157 -65L152 -55L148 -47L148 -40L152 -34L159 -28L169 -22L178 -16L185 -8Z" /></defs>
+          <g><use href="#line" transform="rotate(0) scale(1)" /><use href="#line" transform="rotate(2.5) scale(0.94)" /><use href="#line" transform="rotate(5) scale(0.88)" /><use href="#line" transform="rotate(7.5) scale(0.82)" /><use href="#line" transform="rotate(10) scale(0.76)" /><use href="#line" transform="rotate(12.5) scale(0.7)" /></g>
+          <g><use href="#line" transform="rotate(0) scale(1)" /><use href="#line" transform="rotate(-2.5) scale(0.94)" /><use href="#line" transform="rotate(-5) scale(0.88)" /><use href="#line" transform="rotate(-7.5) scale(0.82)" /><use href="#line" transform="rotate(-10) scale(0.76)" /><use href="#line" transform="rotate(-12.5) scale(0.7)" /></g>
+        </svg>
+      </div>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

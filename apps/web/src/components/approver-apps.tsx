@@ -46,7 +46,7 @@ function PairPhone({ address }: { address: string }) {
   return (
     <div className="flex flex-col items-start gap-3">
       <Qr text={link} label="Pairing code" />
-      <p className="text-muted-foreground text-sm">Scan this in Seal, or another approver app. It works once, for ten minutes.</p>
+      <p className="text-muted-foreground text-sm">Scan this in your approver app. It works once, for ten minutes.</p>
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success("Code copied."), () => toast.error("Couldn't copy it."))}><CopyIcon /> Copy</Button>
         <Button size="sm" variant="ghost" onClick={() => setInvite(undefined)}>Hide</Button>

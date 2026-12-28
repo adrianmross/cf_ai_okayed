@@ -1,5 +1,5 @@
 import { getAgentByName, routeAgentRequest } from "agents";
-import { personOf, type JwtClaims } from "@okayed/core";
+import { authzenMetadata, authzenUser, personOf, type JwtClaims } from "@okayed/core";
 import { accessIdentity, ceilingFor, fromAccessIdentity, fromOidcClaims } from "@okayed/interop";
 import { issuersFor, type ApiReply } from "./agent.ts";
 import { consent } from "./consent.ts";
@@ -97,7 +97,7 @@ function newUserId(): string {
 
 const INFO = {
   name: "okayed",
-  what: "Scoped-authority approvals for AI agents: plain-language okays become exact, signed, expiring grants.",
+  what: "A new permission system for AI agents: plain-language okays become exact, signed, expiring grants.",
   docs: "https://github.com/adrianmross/okayed",
   api: {
     "POST /api/users": "create a user; returns userId and ownerToken (with Access: your user, no token)",
@@ -108,7 +108,7 @@ const INFO = {
     "POST /api/u/:user/cards/:card/challenge": "owner: { origin } → passkey options bound to this exact request",
     "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; without one, a plain okay",
     "POST /api/u/:user/cards/:card/deny": "owner",
-    "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up Face ID / Touch ID for approving",
+    "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up a passkey for approving",
     "POST /api/u/:user/approvers": "owner: { pubkey, name } pairs an approver app on another device",
     "POST /api/u/:user/approvers/invite": "owner: a one-time code, good for ten minutes, that lets one approver app pair itself",
     "POST /api/u/:user/approvers/join": "approver app, signed (NIP-98): { code, name } pairs the key that signed it",
@@ -118,6 +118,8 @@ const INFO = {
     "POST /api/u/:user/grants/:grant/revoke": "owner: { reason? }",
     "POST /api/u/:user/stop | /resume": "owner: take back every permission and pause rules / resume them",
     "POST /api/u/:user/agents": "owner: { name } → agent token (shown once)",
+    "POST /api/u/:user/gateways": "owner: { name, agents } → a token that may ask what those agents may do (shown once)",
+    "POST /api/u/:user/access/v1/evaluation": "gateway or agent: an AuthZEN question → { decision }; described at /.well-known/authzen-configuration/api/u/:user",
     "PUT /api/u/:user/targets": "owner: { repos?, sites? }",
     "PUT /api/u/:user/policy": "owner: { rules } replaces your rules",
     "PUT /api/u/:user/budgets": "owner: { budgets } limits shared across rules, global or scoped (none by default)",
@@ -165,6 +167,8 @@ export const app = {
       if (!env.SCIM_TOKEN) return json({ error: "SCIM isn't set up here (set SCIM_TOKEN)" }, 404);
       return env.OkayedDirectory.get(env.OkayedDirectory.idFromName("directory")).fetch(req);
     }
+    const pdp = req.method === "GET" ? authzenUser(url.pathname) : null;
+    if (pdp) return json(authzenMetadata(`${url.origin}/api/u/${pdp}`));
     if (url.pathname === "/api" || url.pathname === "/api/") return json(INFO);
     if (url.pathname.startsWith("/r/") && url.pathname.endsWith(".json") && env.ASSETS) return registryItem(req, url, env.ASSETS);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(req) : json(INFO);
