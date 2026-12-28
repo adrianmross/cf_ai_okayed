@@ -34,11 +34,14 @@ pnpm build:site
 pnpm dev:local        # the demo, on http://localhost:8787
 ```
 
-To run only the API, on Node and SQLite:
+Or in Docker, on your own server, with SQLite:
 
 ```bash
-OKAYED_SECRET=$(openssl rand -hex 32) node apps/node/src/main.ts      # http://localhost:8788/api
+echo "OKAYED_SECRET=$(openssl rand -hex 32)" > .env
+docker compose up --build      # http://localhost:8080
 ```
+
+[docs/self-hosting.md](docs/self-hosting.md) covers Postgres, plain Node and putting it on a public address.
 
 Neither command calls a model. A built-in parser reads your messages until you configure one.
 
@@ -57,12 +60,12 @@ deploying are in [docs/running.md](docs/running.md).
 
 ## Where it runs
 
-| | Cloudflare Worker | Node |
+| | Cloudflare Worker | Node or Docker |
 |---|---|---|
-| API, rules, passkeys, grants, SCIM | yes | yes |
-| Web app, playground, demo chat, remote MCP | yes | not yet |
-| State | a Durable Object per person | SQLite |
-| Expiry | Workflows | in-process timers |
+| API, web app, demo chat, remote MCP, SCIM | yes | yes |
+| Voice, archive of signed events | yes | not yet |
+| State | a Durable Object per person | SQLite or Postgres |
+| Expiry | Workflows | timers kept in the database |
 | Model | Workers AI or any OpenAI-compatible API | any OpenAI-compatible API |
 
 [docs/platform.md](docs/platform.md) covers adding a runtime, an action or a connector.
@@ -81,6 +84,7 @@ npm. The merges, deploys and purchases in the demo are fake, but the connectors 
 - [Letting a gateway ask okayed](docs/gateways.md), over AuthZEN
 - [OAuth, OIDC, SAML, SCIM and UCAN](docs/interop.md)
 - [Design system](docs/design-system.md), installable into a shadcn app
+- [Running it on your own servers](docs/self-hosting.md)
 - [The Cloudflare deployment](docs/cloudflare.md)
 - [Prompts](docs/prompts.md) used to build okayed with Claude Code
 

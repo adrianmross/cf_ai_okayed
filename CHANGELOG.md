@@ -21,4 +21,6 @@ This will be 0.1.0, the first release.
 - **Organizations:** limits by group from SCIM, OIDC, SAML attributes or Cloudflare Access.
 - **Design:** one look for the app, the playground and the home page, with a living figure that shows a request's risk
   and becomes its answer ([design system](docs/design-system.md)).
-- **Runtimes:** a Cloudflare Worker with the full demo, and the API on Node with SQLite.
+- **Runtimes:** a Cloudflare Worker, or your own server on Node or Docker with SQLite or Postgres
+  ([guide](docs/self-hosting.md)).
+- **Access for MCP clients:** a client can be held to certain actions when you connect it.

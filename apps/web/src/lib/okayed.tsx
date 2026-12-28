@@ -1,15 +1,17 @@
 import type { Card, GrantRecord, RequestRecord, Snapshot } from "@okayed/core";
 import { registerPack, registeredPacks } from "@okayed/engine";
-import { useAgent } from "agents/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { AgentLive, HttpLive } from "./live";
 import { PasskeyNoResponse, approveWithPasskey, passkeysSupported } from "./passkey";
-import { call, type Session } from "./session";
+import { call, serverInfo, type ServerInfo, type Session } from "./session";
 
 interface Okayed {
   session: Session;
+  /** What the server offers; null until it has said. */
+  server: ServerInfo | null;
   snap: Snapshot | null;
-  /** Calls the API; shows `ok` on success or the error; the snapshot arrives over the socket. */
+  /** Calls the API; shows `ok` on success or the error; the snapshot arrives by itself. */
   run: <T = unknown>(method: string, path: string, body?: unknown, ok?: string) => Promise<T | undefined>;
   call: <T = unknown>(method: string, path: string, body?: unknown) => Promise<T>;
   /** Approves a card: with a passkey where the browser has one, otherwise a plain okay. */
@@ -38,18 +40,23 @@ export function useOkayed(): Okayed {
   return v;
 }
 
-/** Keeps the person's snapshot live over the Agents SDK socket and offers the actions every view uses. */
+/** Keeps the person's snapshot live and offers the actions every view uses. */
 export function OkayedProvider({ session, onSignOut, onReset, children }: { session: Session; onSignOut: () => void; onReset: () => Promise<void>; children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
-  const url = new URL(session.api);
-  useAgent<Snapshot | null>({
-    agent: "okayed-agent",
-    name: session.userId,
-    host: url.host,
-    protocol: url.protocol === "https:" ? "wss" : "ws",
-    query: { token: session.ownerToken },
-    onStateUpdate: (state: Snapshot | null) => state && setSnap(adopt(state)),
-  } as never);
+  const [server, setServer] = useState<ServerInfo | null>(null);
+  const onSnapshot = useCallback((s: Snapshot) => setSnap(adopt(s)), []);
+
+  useEffect(() => {
+    let on = true;
+    const ask = (wait: number) => {
+      serverInfo(session.api).then(
+        (i) => on && setServer(i),
+        () => on && setTimeout(() => on && ask(Math.min(wait * 2, 15_000)), wait),
+      );
+    };
+    ask(500);
+    return () => void (on = false);
+  }, [session.api]);
 
   useEffect(() => {
     call<Snapshot>(session, "GET", "/state").then((s) => setSnap(adopt(s)), (e: Error) => toast.error(e.message));
@@ -73,6 +80,7 @@ export function OkayedProvider({ session, onSignOut, onReset, children }: { sess
   const value = useMemo<Okayed>(
     () => ({
       session,
+      server,
       snap,
       run,
       call: callApi,
@@ -94,7 +102,13 @@ export function OkayedProvider({ session, onSignOut, onReset, children }: { sess
       signOut: onSignOut,
       reset: onReset,
     }),
-    [session, snap, run, callApi, onSignOut, onReset],
+    [session, server, snap, run, callApi, onSignOut, onReset],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const Live = server?.http ? HttpLive : AgentLive;
+  return (
+    <Ctx.Provider value={value}>
+      {server && <Live session={session} onSnapshot={onSnapshot} />}
+      {children}
+    </Ctx.Provider>
+  );
 }

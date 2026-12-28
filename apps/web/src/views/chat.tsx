@@ -1,4 +1,3 @@
-import { useAgentChat } from "@cloudflare/ai-chat/react";
 import type { Card, RequestRecord } from "@okayed/core";
 import { Conversation, ConversationContent, ConversationKeepEnd, ConversationScrollButton } from "@okayed/design/ai/conversation";
 import { Message, MessageContent, MessageResponse } from "@okayed/design/ai/message";
@@ -14,12 +13,12 @@ import { Spinner } from "@okayed/design/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { describeRule } from "@okayed/engine";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { useAgent } from "agents/react";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuleFromCard, whyItAsks } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
+import { savedMessages, useCloudflareChat, useHttpChat, type Chat } from "../lib/chat";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
 import { passkeysSupported } from "../lib/passkey";
@@ -50,19 +49,38 @@ type View = "conversation" | "receipts" | "transcript";
 export const RESET_CHAT = "okayed:reset-chat";
 
 export function ChatView() {
+  const { server } = useOkayed();
+  if (!server) return null;
+  return server.http ? <HttpChat /> : <CloudflareChat />;
+}
+
+function CloudflareChat() {
   const { session } = useOkayed();
-  const url = new URL(session.api);
-  const agent = useAgent({
-    agent: "okayed-chat",
-    name: session.userId,
-    host: url.host,
-    protocol: url.protocol === "https:" ? "wss" : "ws",
-    query: { token: session.ownerToken },
-  } as never);
-  const chat = useAgentChat({ agent: agent as never });
-  // Settings clears the chat from another page; the chat's socket lives here.
-  const clear = useRef(chat.clearHistory);
-  clear.current = chat.clearHistory;
+  return <ChatPanel chat={useCloudflareChat(session)} />;
+}
+
+function HttpChat() {
+  const { session } = useOkayed();
+  const [saved, setSaved] = useState<UIMessage[] | null>(null);
+  useEffect(() => {
+    savedMessages(session).then(setSaved, (e: Error) => {
+      toast.error(e.message);
+      setSaved([]);
+    });
+  }, [session]);
+  return saved && <LoadedHttpChat saved={saved} />;
+}
+
+function LoadedHttpChat({ saved }: { saved: UIMessage[] }) {
+  const { session } = useOkayed();
+  const onError = useCallback((e: Error) => void toast.error(e.message), []);
+  return <ChatPanel chat={useHttpChat(session, saved, onError)} />;
+}
+
+function ChatPanel({ chat }: { chat: Chat }) {
+  // Settings clears the chat from another page; the chat itself lives here.
+  const clear = useRef(chat.clear);
+  clear.current = chat.clear;
   useEffect(() => {
     const on = () => clear.current();
     addEventListener(RESET_CHAT, on);
@@ -77,7 +95,7 @@ export function ChatView() {
   const thinking = chat.status === "submitted" || (chat.status === "streaming" && last?.role === "assistant" && !last.parts.some((p) => isToolUIPart(p) || (p.type === "text" && p.text.trim())));
   // Something is waiting for an answer: that comes first.
   const asking = !!last?.parts.some((p) => isToolUIPart(p) && p.state === "approval-requested");
-  const send = (text: string) => text.trim() && chat.sendMessage({ text: text.trim() });
+  const send = (text: string) => text.trim() && chat.send(text.trim());
 
   return (
     <div ref={whole} className="flex h-[calc(100svh-3rem)] min-h-0 shrink-0 flex-col bg-background md:h-[calc(100svh-1rem)]">
@@ -92,7 +110,7 @@ export function ChatView() {
           <ToggleGroupItem value="receipts">Receipts</ToggleGroupItem>
           <ToggleGroupItem value="transcript">Transcript</ToggleGroupItem>
         </ToggleGroup>
-        <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clearHistory()}>
+        <Button variant="ghost" size="sm" title="Clears the conversation. Rules, permissions and history stay." onClick={() => chat.clear()}>
           <SquarePenIcon /><span className="hidden sm:inline">Reset chat</span><span className="sr-only sm:hidden">Reset chat</span>
         </Button>
       </div>}
@@ -106,7 +124,7 @@ export function ChatView() {
       {view === "conversation" && (chat.messages.length > 0 || thinking) && (
         <Conversation className="min-h-0">
           <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-5 pt-6 pb-16 md:px-6">
-            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.addToolApprovalResponse} />)}
+            {chat.messages.map((m, i) => <ChatMessage key={m.id} message={m} latest={i === chat.messages.length - 1} respond={chat.respond} />)}
             {thinking && (
               <Message from="assistant">
                 <span className="flex items-center gap-2.5"><Figure mood="loading" lines={6} className="-ml-1 size-10" /><Shimmer className="text-sm">Thinking…</Shimmer></span>
@@ -234,14 +252,14 @@ function Composer({ busy, quiet, onSend, onStop }: { busy: boolean; quiet: boole
 }
 
 /**
- * Say it instead of typing it: Whisper on Workers AI hears it, and the words land in the box for you to read before
+ * Say it instead of typing it, where the server can listen: Whisper on Workers AI hears it, and the words land in the box for you to read before
  * sending. Nothing is sent or approved by voice alone.
  */
 function Mic({ onText }: { onText: (t: string) => void }) {
   const okayed = useOkayed();
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState(false);
-  if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
+  if (!okayed.server?.voice || typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
   const start = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
