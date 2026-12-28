@@ -152,7 +152,7 @@ else.
 Experimental, and okayed's service doesn't make these ([`group.ts`](../packages/proofs/src/group.ts)).
 
 A seal can say that someone in a group holds a permission that's good now, and not who. It's a seal of facts signed
-with a ring signature (Abe, Ohta and Okamoto's, over okayed's own keys): 32 bytes a member and 32 more, and no setup.
+with a ring signature (Abe, Ohkubo and Suzuki's, over okayed's own keys): 32 bytes a member and 32 more, and no setup.
 The reader brings the group's keys and learns that one of them signed. The grant's id is left out, since with it a
 reader could ask each member's okayed whose it is.
 
