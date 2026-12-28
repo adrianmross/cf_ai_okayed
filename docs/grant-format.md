@@ -168,13 +168,10 @@ signed within the last minute). The inbox lists `{card, binding, sentence, act, 
 
 ## Codes
 
-`packGrant` in [`@okayed/grant`](../packages/grant/src/pack.ts) makes a signed grant small enough for a QR code, so a camera
-can check it with no server. Nothing is signed again: unpacked, it's the same event with the same signature. Hashes and
+`packGrant` in [`@okayed/grant`](../packages/grant/src/pack.ts) makes a signed grant small enough for a code that a camera
+reads, so it can be checked with no server. Nothing is signed again: unpacked, it's the same event with the same signature. Hashes and
 keys are written as bytes, common words as one byte, and whatever follows from the rest is left out, such as ids, tags and
 most of the passkey's proof. A grant with a passkey's proof and a status takes under 600 bytes.
-
-As text, a code uses only characters that QR codes pack tightly and that can stand after the `#` of a link, so any phone's
-camera can open the page that checks it. What follows a `#` isn't sent to that page's server.
 
 A code can carry a status event (kind 4846), whose content is `{ v: 0, grant, status, used, at }`, signed by the grant's
 issuer. `status` is `active`, `used`, `expired` or `revoked`. `checkCode` then says:

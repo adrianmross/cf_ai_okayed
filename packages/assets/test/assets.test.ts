@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assets } from "../src/build.ts";
-import { codePath, sealArt, sealCodeArt, somePermissions } from "../src/seal.ts";
+import { sealArt, somePermissions } from "../src/seal.ts";
 import { ahap, CUE_NAMES, render, waveform } from "../src/sound.ts";
 
 const all = assets();
@@ -66,23 +66,6 @@ describe("a permission's seal", () => {
     expect(new Set(some.map((s) => sealArt(s))).size).toBe(some.length);
     const five = { act: "github.pr.comment", res: ["pr:1"], uses: 5 };
     expect(new Set([sealArt(five), sealArt({ ...five, used: 1 }), sealArt({ ...five, uses: null }), sealArt({ ...five, status: "used" }), sealArt({ ...five, status: "revoked" })]).size).toBe(5);
-  });
-});
-
-describe("a seal with a code", () => {
-  it("draws every dot of it, so a reader gets the text back", async () => {
-    const text = `HTTPS://OKAYED.EXAMPLE/#${"0AZ$*+-./:".repeat(70)}`;
-    const { d, size } = codePath(text);
-    const room = 4;
-    const scale = 4;
-    const wide = (size + room * 2) * scale;
-    const data = new Uint8Array(wide * wide * 3).fill(255);
-    for (const [, x, y, w] of d.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
-      for (let py = 0; py < scale; py++) for (let px = 0; px < Number(w) * scale; px++) data.fill(0, ((Number(y) + room) * scale + py) * wide * 3 + ((Number(x) + room) * scale + px) * 3, ((Number(y) + room) * scale + py) * wide * 3 + ((Number(x) + room) * scale + px + 1) * 3);
-    }
-    const { default: decodeQR } = await import("qr/decode.js");
-    expect(decodeQR({ width: wide, height: wide, data })).toBe(text);
-    expect(sealCodeArt(somePermissions(1)[0]!, text)).toContain(d);
   });
 });
 

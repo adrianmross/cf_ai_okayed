@@ -3,7 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { concatBytes, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { GrantDraft } from "@okayed/engine";
 import { describe, expect, it } from "vitest";
-import { buildGrant, checkCode, checkPasskey, fromCode, grantEvent, jcs, packGrant, publicKeyOf, sha256Hex, signEvent, statusEvent, toCode, unpackGrant, type Assurance, type Grant } from "../src/index.ts";
+import { buildGrant, checkCode, checkPasskey, grantEvent, jcs, packGrant, publicKeyOf, sha256Hex, signEvent, statusEvent, unpackGrant, type Assurance, type Grant } from "../src/index.ts";
 
 const SK = hexToBytes("22".repeat(32));
 const ISS = publicKeyOf(SK);
@@ -46,7 +46,7 @@ describe("a grant packed for a camera", () => {
       const e = make(a);
       expect(unpackGrant(packGrant(e)).event).toEqual(e);
       const said = status(e);
-      expect(unpackGrant(fromCode(toCode(packGrant(e, said))))).toEqual({ event: e, status: said });
+      expect(unpackGrant(packGrant(e, said))).toEqual({ event: e, status: said });
     }
     const odd = make({ method: "web-click", at: 1 }, { ...draft, when: [{ c: "x", v: -1.5 }], from: { utterance: "はい 🦊 \u0001 __proto__ abcdefabcdefabcdefabcdefabcdefabcd", request: null } });
     expect(unpackGrant(packGrant(odd)).event).toEqual(odd);
@@ -55,14 +55,6 @@ describe("a grant packed for a camera", () => {
   it("fits a code a phone reads, passkey and all", () => {
     expect(packGrant(signed, status()).length).toBeLessThan(600);
     expect(packGrant(signed).length).toBeLessThan(JSON.stringify(signed).length / 3);
-  });
-
-  it("uses only what a QR code packs tightly and a link can hold", () => {
-    const code = toCode(packGrant(signed));
-    expect(code).toMatch(/^[0-9A-Z$*+\-./:]+$/);
-    expect(new URL(`https://okayed.example/#${code}`).hash).toBe(`#${code}`);
-    expect(fromCode(toCode(Uint8Array.of(255, 255, 255)))).toEqual(Uint8Array.of(255, 255, 255));
-    for (const bad of ["a", "::::", ":::", "é00"]) expect(() => fromCode(bad)).toThrow();
   });
 });
 

@@ -298,42 +298,6 @@ export function unpackGrant(bytes: Uint8Array): { event: NostrEvent; status?: No
   return status ? { event, status } : { event };
 }
 
-// ---------- as text ----------
-
-/**
- * QR codes pack these characters tightest, and all of them can stand after the # of a link, so any phone's camera opens
- * the page that checks it. What's after a # is never sent to the page's server.
- */
-const LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:";
-const BASE = LETTERS.length;
-
-export function toCode(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 2) {
-    const two = i + 1 < bytes.length;
-    let n = two ? bytes[i]! * 256 + bytes[i + 1]! : bytes[i]!;
-    for (let k = two ? 3 : 2; k > 0; k--) {
-      s += LETTERS[n % BASE];
-      n = Math.floor(n / BASE);
-    }
-  }
-  return s;
-}
-
-export function fromCode(code: string): Uint8Array {
-  if (code.length > MOST * 2 || code.length % 3 === 1) throw new Error("not a code");
-  const out: number[] = [];
-  for (let i = 0; i < code.length; i += 3) {
-    const part = [...code.slice(i, i + 3)].map((c) => LETTERS.indexOf(c));
-    if (part.includes(-1)) throw new Error("not a code");
-    const n = part.reduceRight((sum, d) => sum * BASE + d, 0);
-    if (n > (part.length === 3 ? 65535 : 255)) throw new Error("not a code");
-    if (part.length === 3) out.push(n >> 8);
-    out.push(n & 255);
-  }
-  return Uint8Array.from(out);
-}
-
 // ---------- checking ----------
 
 export type PasskeyCheck = { ok: true; rpID: string; publicKey: string } | { ok: false; reason: string };
