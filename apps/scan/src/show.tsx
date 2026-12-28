@@ -5,8 +5,8 @@ import { Input } from "@okayed/design/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { readChallenge, type Challenge } from "@okayed/grant";
 import { ScanLineIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { PERMISSIONS, sealBytes, type Holds, type Stands } from "./data";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PERMISSIONS, sealBytes, unlinkedBytes, type Holds, type Stands } from "./data";
 
 /** A stamp is signed again this often, in seconds: a picture of an old one is only a picture. */
 const RENEW = 15;
@@ -17,6 +17,7 @@ const SAYS: Record<Holds, string> = {
   grant: "The whole signed permission. It moves, since one still seal can't hold it.",
   fact: "Only what it allows. Where, for whom and how often stay hidden.",
   group: "One of three signed it. It doesn't say which.",
+  unlinked: "Only what it allows, and new every time. Two of these can't be matched.",
 };
 
 export function Show({ onCheck }: { onCheck: () => void }) {
@@ -38,8 +39,21 @@ export function Show({ onCheck }: { onCheck: () => void }) {
       return undefined;
     }
   }, [code]);
-  const bytes = useMemo(() => sealBytes(p, holds, stands, challenge), [p, holds, stands, challenge, tick]);
-  const hides = (holds === "fact" || holds === "group") && !challenge;
+  const drawn = useMemo(() => sealBytes(p, holds === "unlinked" ? "stamp" : holds, stands, challenge), [p, holds, stands, challenge, tick]);
+  // One that can't be matched takes a moment to make. Until it's there the seal keeps the lines it had.
+  const [made, setMade] = useState<Uint8Array>();
+  useEffect(() => {
+    if (holds !== "unlinked") return setMade(undefined);
+    let stale = false;
+    void unlinkedBytes(p, stands, challenge).then((bytes) => stale || setMade(bytes));
+    return () => {
+      stale = true;
+    };
+  }, [p, holds, stands, challenge, tick]);
+  const last = useRef(drawn);
+  const bytes = holds === "unlinked" ? (made ?? last.current) : drawn;
+  last.current = bytes;
+  const hides = holds === "unlinked" || ((holds === "fact" || holds === "group") && !challenge);
 
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-5 pt-4 pb-8">
@@ -75,12 +89,13 @@ export function Show({ onCheck }: { onCheck: () => void }) {
         </p>
       ) : (
         <>
-          <ToggleGroup type="single" variant="outline" value={holds} aria-label="What the seal holds" onValueChange={(v) => v && setHolds(v as Holds)}>
-            <ToggleGroupItem value="mark">Mark</ToggleGroupItem>
-            <ToggleGroupItem value="stamp">Stamp</ToggleGroupItem>
-            <ToggleGroupItem value="grant">All</ToggleGroupItem>
-            <ToggleGroupItem value="fact">Part</ToggleGroupItem>
-            <ToggleGroupItem value="group">Group</ToggleGroupItem>
+          <ToggleGroup type="single" variant="outline" size="sm" className="max-w-full overflow-x-auto" value={holds} aria-label="What the seal holds" onValueChange={(v) => v && setHolds(v as Holds)}>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="mark">Mark</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="stamp">Stamp</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="grant">All</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="fact">Part</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="group">Group</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="unlinked">Private</ToggleGroupItem>
           </ToggleGroup>
           <p className="-mt-2 max-w-xs text-center text-sm text-muted-foreground">{SAYS[holds]}</p>
         </>

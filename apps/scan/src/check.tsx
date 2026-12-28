@@ -2,10 +2,10 @@ import { actionMeta } from "@okayed/design/actions";
 import { SealCheck, type SealChecked, type Verdict } from "@okayed/design/okayed";
 import { Switch } from "@okayed/design/ui/switch";
 import { checkFacts, checkProof, newChallenge, type Challenge, type FactsCheck, type ProofCheck } from "@okayed/grant";
-import { checkGroup, type GroupCheck } from "@okayed/proofs";
+import { checkGroup, checkUnlinked, type GroupCheck, type UnlinkedCheck } from "@okayed/proofs";
 import { BadgeCheckIcon, CheckIcon, MinusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { GROUP, ISSUER, PERMISSIONS } from "./data";
+import { GROUP, ISSUER, PERMISSIONS, UNLINKED_ISSUER } from "./data";
 
 interface Checked extends SealChecked {
   proof: ProofCheck;
@@ -13,7 +13,7 @@ interface Checked extends SealChecked {
 
 /** A seal that shows single facts of a permission and keeps the rest back, from okayed or from one of a group. */
 interface CheckedFacts extends SealChecked {
-  facts: FactsCheck | GroupCheck;
+  facts: FactsCheck | GroupCheck | UnlinkedCheck;
 }
 
 /** Which of the four a check comes to. A signature by a key this device doesn't know proves nothing, so it's bad. */
@@ -94,7 +94,7 @@ function Result({ checked }: { checked: Checked }) {
 
 function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
   const meta = facts.ok && typeof facts.shown.act === "string" ? actionMeta(facts.shown.act) : undefined;
-  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? (/group/.test(facts.reason) ? "Not from this group" : "Not what okayed signed") : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
+  const title = verdict === "good" ? "Still good" : verdict === "old" ? "Too old to go by" : !facts.ok ? (/reader's challenge|reader set none/.test(facts.reason) ? "Not an answer to you" : /group/.test(facts.reason) ? "Not from this group" : "Not what okayed signed") : facts.now.good === false ? (WHY[facts.now.reason] ?? "No longer good") : "Not good";
   return (
     <div>
       <p className={verdict === "good" ? "text-2xl font-semibold tracking-tight text-allow" : verdict === "bad" ? "text-2xl font-semibold tracking-tight text-deny" : "text-2xl font-semibold tracking-tight"}>{title}</p>
@@ -110,8 +110,14 @@ function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
         <ul className="mt-4 space-y-2">
           <Line mark="yes">{"group" in facts ? `Signed by one of ${facts.group} you know` : "Signed by okayed"}</Line>
           {"group" in facts && <Line mark="none">It doesn't say which</Line>}
+          {"answered" in facts && <Line mark={facts.answered ? "yes" : "none"}>{facts.answered ? "Made just now, for you" : "Can't be matched with another showing"}</Line>}
           <Line mark="none">{facts.hidden} other details kept back</Line>
           {facts.now.good === undefined && <Line mark="no">Signed over a minute ago. It may be a picture.</Line>}
+        </ul>
+      )}
+      {!facts.ok && /challenge/.test(facts.reason) && (
+        <ul className="mt-4 space-y-2">
+          <Line mark="no">You asked first, and this is to someone else or no one</Line>
         </ul>
       )}
     </div>
@@ -124,8 +130,13 @@ export function Check({ onShow }: { onShow: () => void }) {
   asked.current = challenge;
   const id = useId();
 
-  const check = (bytes: Uint8Array): Checked | CheckedFacts => {
+  const check = async (bytes: Uint8Array): Promise<Checked | CheckedFacts> => {
     const now = Math.floor(Date.now() / 1000);
+    if (bytes[0] === 8) {
+      const facts = await checkUnlinked(bytes, { now, trusted: [await UNLINKED_ISSUER], ...(asked.current ? { challenge: asked.current } : {}) });
+      if (asked.current) setChallenge(newChallenge());
+      return { facts, verdict: !facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old" };
+    }
     if ((bytes[0] === 6 || bytes[0] === 7) && !asked.current) {
       const facts = bytes[0] === 6 ? checkFacts(bytes, { now, trusted: [ISSUER] }) : checkGroup(bytes, { now, ring: GROUP });
       return { facts, verdict: !facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old" };

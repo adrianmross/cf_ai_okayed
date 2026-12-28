@@ -28,7 +28,7 @@ import {
   type NostrEvent,
 } from "@okayed/grant";
 import type { GrantDraft } from "@okayed/engine";
-import { groupSeal } from "@okayed/proofs";
+import { groupSeal, unlinkedKey, unlinkedSeal, vouchUnlinked } from "@okayed/proofs";
 
 const KEY = hexToBytes("5e".repeat(32));
 const STRANGER = hexToBytes("7a".repeat(32));
@@ -83,7 +83,7 @@ export const PERMISSIONS: Permission[] = DRAFTS.map(({ title, where, draft: d })
 });
 
 /** What the seal carries, and how the permission stands: good, taken back, signed a while ago, or signed by a stranger. */
-export type Holds = "mark" | "stamp" | "grant" | "fact" | "group";
+export type Holds = "mark" | "stamp" | "grant" | "fact" | "group" | "unlinked";
 export type Stands = "good" | "revoked" | "old" | "forged";
 
 /** A seal's bytes for a permission, signed just now. With a challenge it's an answer to it, whatever `holds` says. */
@@ -102,4 +102,19 @@ export function sealBytes(p: Permission, holds: Holds, stands: Stands, challenge
   }
   const status = statusEvent(said, key);
   return holds === "stamp" ? stampOf(status) : grantProof(p.event, status);
+}
+
+/** This site's second key, for seals that can't be matched with one another, and a stranger's. */
+const UNLINKED_KEY = unlinkedKey(sha256(concatBytes(KEY, utf8ToBytes("unlinked"))));
+const UNLINKED_STRANGER = unlinkedKey(sha256(concatBytes(STRANGER, utf8ToBytes("unlinked"))));
+export const UNLINKED_ISSUER = UNLINKED_KEY.then((key) => key.publicKey);
+
+/**
+ * A seal that shows what a permission allows and can't be matched with the last one. It takes a moment to make, and
+ * it answers a challenge by itself.
+ */
+export async function unlinkedBytes(p: Permission, stands: Stands, challenge?: Challenge): Promise<Uint8Array> {
+  const now = Math.floor(Date.now() / 1000);
+  const vouching = await vouchUnlinked(await (stands === "forged" ? UNLINKED_STRANGER : UNLINKED_KEY), p.grant, { status: stands === "revoked" ? "revoked" : "active", at: stands === "old" ? now - 300 : now });
+  return unlinkedSeal(vouching, ["act"], challenge);
 }
