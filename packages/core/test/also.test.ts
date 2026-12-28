@@ -35,7 +35,9 @@ describe("an issuer with other keys", () => {
     if (record.ok) expect(checkAlso(signedOf(grant), { keys: record.keys, need: "all" })).toMatchObject({ ok: true, algs: ["bip340", "p256", "ml-dsa-44"] });
 
     // The same event still packs into a seal and is used as before.
-    expect(checkProof(grantProof(signedOf(grant).event), { now: NOW, trusted: [issuer] })).toMatchObject({ ok: true, known: true });
+    const status = await svc.stamp(signedOf(grant).event.tags.find((t) => t[0] === "x")![1]!);
+    expect((status as EventWithAlso).also).toHaveLength(2);
+    expect(checkProof(grantProof(grant, status), { now: NOW, trusted: [issuer] })).toMatchObject({ ok: true, known: true, now: { good: true } });
     expect(await svc.verify({ event: grant, aud: agent, act: "github.pr.merge", res: PR, consume: true })).toMatchObject({ ok: true, left: 0 });
   });
 

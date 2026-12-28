@@ -255,7 +255,12 @@ const STATUS = ["active", "used", "expired", "revoked"] as const;
 // ---------- packing ----------
 
 /** A signed grant as bytes, and what its issuer last said about it. Throws if it isn't one okayed could have made. */
-export function packGrant(event: NostrEvent, status?: NostrEvent): Uint8Array {
+export function packGrant(signed: NostrEvent, signedStatus?: NostrEvent): Uint8Array {
+  // Signatures by the issuer's other keys ride beside an event as `also` and don't fit a code. The event without them
+  // is the same event.
+  const bare = (e: NostrEvent): NostrEvent => ({ kind: e.kind, pubkey: e.pubkey, created_at: e.created_at, tags: e.tags, content: e.content, id: e.id, sig: e.sig });
+  const event = bare(signed);
+  const status = signedStatus && bare(signedStatus);
   const { id: _id, ...grant } = JSON.parse(event.content) as Grant;
   const proof = grant.assurance.method === "webauthn" ? slim(grant, grant.assurance.proof as PasskeyProof) : undefined;
   const w = writer();
