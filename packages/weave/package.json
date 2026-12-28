@@ -1,0 +1,18 @@
+{
+  "name": "@okayed/weave",
+  "version": "0.1.0",
+  "private": true,
+  "description": "okayed's own code for a camera: bytes carried by where the figure's lines run, with nothing else drawn.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}
