@@ -4,3 +4,4 @@ export * from "./scopes.ts";
 export * from "./rar.ts";
 export * from "./ucan.ts";
 export * from "./scim.ts";
+export * from "./vc.ts";

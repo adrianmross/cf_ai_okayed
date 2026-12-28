@@ -6,4 +6,7 @@ export * from "./pack.ts";
 export * from "./proof.ts";
 export * from "./facts.ts";
 export * from "./quorum.ts";
+export * from "./suite.ts";
+export * from "./also.ts";
+export * from "./jwk.ts";
 export { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";

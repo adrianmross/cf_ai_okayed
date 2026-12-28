@@ -18,9 +18,13 @@ clients that know nothing about okayed still drop it once it expires.
 | 4845 | approval | `ApprovalAnswer` | A paired approver app's answer to one card, signed by the app's own key. |
 | 4846 | status | `GrantStatus` | What the issuer says about a grant at one moment, for a [code](#codes). |
 | 34840 | policy | `Policy` | Addressable (`d` = `"policy"`); the newest revision wins. |
+| 34841 | keys | `KeyRecord` | Addressable (`d` = `"keys"`); the issuer's other keys. See [crypto-agility.md](crypto-agility.md). |
 
 Every event's `content` is the [JCS](https://www.rfc-editor.org/rfc/rfc8785) serialization of its object, and its
 `pubkey` is the issuer key (`iss`).
+
+An event can carry signatures by the issuer's other keys beside its own, in other algorithms:
+[crypto-agility.md](crypto-agility.md).
 
 ## Grant
 

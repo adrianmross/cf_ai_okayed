@@ -8,6 +8,7 @@ export const KIND = {
   approval: 4845,
   status: 4846,
   policy: 34840,
+  keys: 34841,
 } as const;
 
 export type Kind = (typeof KIND)[keyof typeof KIND];

@@ -4,7 +4,10 @@
   "description": "okayed grant format v0: JCS ids, Nostr events, BIP-340 signatures.",
   "license": "MIT",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./pq": "./src/pq.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p ."
@@ -12,6 +15,7 @@
   "dependencies": {
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.8.1",
     "@okayed/engine": "workspace:*"
   },
   "devDependencies": {
