@@ -130,6 +130,16 @@ try {
   await page.waitForSelector('button:has-text("Open the demo")', { timeout: 20000 });
   check(new URL(page.url()).pathname === "/", "going back shows the home page again");
 
+  await page.goto(`${WEB}/playground/#components`);
+  const no = page.getByRole("button", { name: "Not now", exact: true }).first();
+  await no.waitFor({ timeout: 20000 });
+  for (const key of ["Enter", "Space"]) {
+    await no.focus();
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+  }
+  check(await page.getByText("SwipeDecide (row): onBack()").count() === 2 && await page.getByText("SwipeDecide (row): onAllow()").count() === 0, "Enter and Space on Not now answer no, never yes");
+
   await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');
   await page.waitForSelector("text=/^[0-9a-f]{8}…[0-9a-f]{4}$/", { timeout: 10000 });
