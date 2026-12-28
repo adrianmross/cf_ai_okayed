@@ -1,4 +1,4 @@
-import type { EventTemplate, NostrEvent, OtherKey } from "@okayed/grant";
+import type { Attestation, EventTemplate, NostrEvent, OtherKey } from "@okayed/grant";
 import type { Condition, Effect, Targets } from "@okayed/engine";
 
 /**
@@ -27,6 +27,8 @@ export interface Signer {
   sign(template: EventTemplate): Promise<NostrEvent>;
   /** The issuer's other keys, when it has any. */
   keys?: OtherKey[];
+  /** What the hardware a key lives in says about it, for the key record (docs/attestation.md). Called on each read, so cache it. */
+  attest?(key: OtherKey): Promise<Attestation | undefined>;
 }
 
 export interface Randomness {

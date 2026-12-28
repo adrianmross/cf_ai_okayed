@@ -64,7 +64,9 @@ protects memory from being changed.
 
 ## Running okayed this way
 
-Not built. It needs the Node runtime, and these are the parts that differ from [an ordinary server]:
+Partly there: `KeySigner` takes keys held anywhere and, as its third argument, `enclaveAttest()`, which puts a token
+beside each key in the record that `GET /issuer` returns. Starting the Node runtime this way isn't built. What
+differs from [an ordinary server]:
 
 1. **The secret can't be an environment variable.** Google's token lists the variables the operator set, with their
    values, and a key record is public. `OKAYED_SECRET` set that way would be published. okayed should read it from
@@ -74,7 +76,7 @@ Not built. It needs the Node runtime, and these are the parts that differ from [
 3. **After a restart there is a new key.** Permissions still in force carry the old key's signature. okayed would
    check that signature against the old key record, then sign them again with the new key. The old token has expired
    by then, so this needs Google's certificate form of the token, which outlives its published keys.
-4. **The key record is published again** every 30 minutes or so, because a token lasts an hour. If okayed stops, its
+4. **The key record is written again** with a new token every 30 minutes, because a token lasts an hour. If okayed stops, its
    key stops being vouched for within the hour.
 5. **One token covers one issuer's key.** Every person on an okayed server is an issuer, and Google allows five
    tokens a second for a project in a region. That suits thousands of people, not millions.

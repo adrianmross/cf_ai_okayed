@@ -1,4 +1,4 @@
-import { deriveIssuerKey, deriveOtherKey, hexToBytes, holderOf, publicKeyOf, signEvent, suiteOf, toB64, withAlso, type EventTemplate, type KeyHolder, type NostrEvent, type OtherKey } from "@okayed/grant";
+import { deriveIssuerKey, deriveOtherKey, hexToBytes, holderOf, publicKeyOf, signEvent, suiteOf, toB64, withAlso, type Attestation, type EventTemplate, type KeyHolder, type NostrEvent, type OtherKey } from "@okayed/grant";
 import { runGrantFlow, type FlowRuntime, type FlowTarget } from "./flow.ts";
 import type { Clock, FlowEvent, FlowParams, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
 
@@ -101,13 +101,15 @@ export class KeySigner implements Signer {
   readonly pubkey: string;
   private readonly sk: Uint8Array;
   readonly keys?: OtherKey[];
+  readonly attest?: Signer["attest"];
   private readonly holders: KeyHolder[];
   /** `holders` are the issuer's other keys, wherever they live. Each signs every event beside the BIP-340 key. */
-  constructor(sk: Uint8Array, holders: KeyHolder[] = []) {
+  constructor(sk: Uint8Array, holders: KeyHolder[] = [], attest?: (iss: string, key: OtherKey) => Promise<Attestation | undefined>) {
     this.sk = sk;
     this.pubkey = publicKeyOf(sk);
     this.holders = holders;
     if (holders.length) this.keys = holders.map((h) => ({ alg: h.alg, key: toB64(h.key) }));
+    if (attest) this.attest = (key) => attest(this.pubkey, key);
   }
   /** `also` names suites to sign with as well, such as `["p256", "ml-dsa-44"]`. Their keys come from the same secret. */
   static forUser(serviceSecretHex: string, userId: string, also: readonly string[] = []): KeySigner {

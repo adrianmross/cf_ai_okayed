@@ -1,5 +1,5 @@
 import "@okayed/grant/pq";
-import { alsoSign, checkAlso, checkProof, grantProof, holderOf, openKeys, signedOf, type EventWithAlso } from "@okayed/grant";
+import { alsoSign, attestBinding, checkAlso, checkProof, grantProof, holderOf, openKeys, signedOf, toB64, type EventWithAlso } from "@okayed/grant";
 import { describe, expect, it } from "vitest";
 import { HeuristicDrafter, InlineLifecycle, KeySigner, ManualClock, MemoryStore, OkayedService, cryptoRandom, handleApi, settle, suitesIn } from "../src/index.ts";
 
@@ -48,6 +48,21 @@ describe("an issuer with other keys", () => {
     expect(await svc.verify({ ...use, event: { ...event, also: [{ ...grant.also![0]!, sig: strangers[0]!.sig }] } })).toMatchObject({ ok: false, code: "bad_event" });
     // With the extra signature taken off it's the grant okayed has always issued.
     expect(await svc.verify({ ...use, event })).toMatchObject({ ok: true });
+  });
+
+  it("puts what the hardware says beside a key, and lists the key without it when there is none", async () => {
+    const recordWith = async (signer: KeySigner) => {
+      const clock = new ManualClock(NOW);
+      const svc = new OkayedService({ userId: "u1", store: new MemoryStore(), clock, signer, drafter: new HeuristicDrafter(), lifecycle: new InlineLifecycle(clock), random: cryptoRandom });
+      // A stand-in for a document from hardware: the evidence is the bound field itself.
+      return openKeys((await svc.keyRecord())!, { now: NOW, attesters: { test: (evidence) => ({ bound: evidence }) } });
+    };
+    const sk = new Uint8Array(32).fill(7);
+    const holders = [holderOf("p256", new Uint8Array(32).fill(2))];
+    const good = await recordWith(new KeySigner(sk, holders, async (iss, key) => ({ format: "test", evidence: toB64(attestBinding(iss, key)) })));
+    expect(good).toMatchObject({ ok: true, keys: [{ alg: "p256", attested: { format: "test" } }] });
+    const none = await recordWith(new KeySigner(sk, holders, async () => Promise.reject(new Error("no launcher"))));
+    expect(none.ok && none.keys).toEqual([{ alg: "p256", key: toB64(holders[0]!.key) }]);
   });
 
   it("is as before with no other keys", async () => {

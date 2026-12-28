@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { alsoSign, attestBinding, holderOf, keysTemplate, openKeys, publicKeyOf, signEvent, toB64 } from "@okayed/grant";
 import { ATTEST_AUDIENCE, CONFIDENTIAL_SPACE, confidentialSpace, googleSigningKeys, type SigningKey } from "../src/index.ts";
-import { attestedKeyRecord } from "../src/enclave.ts";
+import { attestedKeyRecord, enclaveAttest } from "../src/enclave.ts";
 
 // These tokens are made up here, in the shape Google documents and signed by a key of our own. They show that the
 // checker refuses what it should; a token from a real VM is what shows that it reads Google's.
@@ -147,6 +147,16 @@ describe("a key record with a token", () => {
     expect(asked[0]).toEqual({ audience: ATTEST_AUDIENCE, nonces: [nonce], token_type: "OIDC" });
     expect(await openKeys(record, { now, attesters: attesters() })).toMatchObject({ ok: true, iss, keys: [{ ...listed, attested: { format: CONFIDENTIAL_SPACE, measured: { image } } }] });
     expect(await openKeys(record, { now: now + 7200, attesters: attesters() })).toMatchObject({ ok: false });
+  });
+
+  it("asks once for a token it can still use, and again after a failure", async () => {
+    const before = asked.length;
+    const attest = enclaveAttest({ socket });
+    expect(await attest(iss, listed)).toEqual(await attest(iss, listed));
+    expect(asked.length).toBe(before + 1);
+    const broken = enclaveAttest({ socket: `${socket}.gone` });
+    await expect(broken(iss, listed)).rejects.toThrow();
+    await expect(broken(iss, listed)).rejects.toThrow();
   });
 
   it("can't be moved to another issuer", async () => {

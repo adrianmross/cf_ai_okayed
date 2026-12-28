@@ -1,5 +1,5 @@
 import { request } from "node:http";
-import { alsoSign, attestBinding, keysTemplate, publicKeyOf, signEvent, toB64, type KeyHolder, type ListedKey, type Signed } from "@okayed/grant";
+import { alsoSign, attestBinding, keysTemplate, publicKeyOf, signEvent, toB64, type Attestation, type KeyHolder, type ListedKey, type OtherKey, type Signed } from "@okayed/grant";
 import { ATTEST_AUDIENCE, CONFIDENTIAL_SPACE } from "./confidential-space.ts";
 
 // The half that runs inside the confidential VM. It asks for tokens and writes the key record.
@@ -32,14 +32,34 @@ export function attestationToken({ nonce, audience = ATTEST_AUDIENCE, type = "OI
   });
 }
 
+/**
+ * What `KeySigner` takes to put a token beside each key in the issuer's key record. A token is kept for `ttl` seconds,
+ * since they last an hour and anyone can ask for the record.
+ */
+export function enclaveAttest({ socket, ttl = 1800, max = 1000 }: { socket?: string; ttl?: number; max?: number } = {}): (iss: string, key: OtherKey) => Promise<Attestation> {
+  const had = new Map<string, { token: Promise<Attestation>; until: number }>();
+  return (iss, key) => {
+    const nonce = toB64(attestBinding(iss, key));
+    const old = had.get(nonce);
+    if (old && Date.now() < old.until) return old.token;
+    const token = attestationToken({ nonce, socket }).then((t) => ({ format: CONFIDENTIAL_SPACE, evidence: toB64(new TextEncoder().encode(t)) }));
+    had.delete(nonce);
+    had.set(nonce, { token, until: Date.now() + ttl * 1000 });
+    if (had.size > max) had.delete(had.keys().next().value!);
+    // A failure isn't kept, so the next read asks again.
+    token.catch(() => had.get(nonce)?.token === token && had.delete(nonce));
+    return token;
+  };
+}
+
 /** An issuer's key record in which each key comes with a fresh token. Publish it again within the hour. */
 export async function attestedKeyRecord(issuerKey: Uint8Array, holders: readonly KeyHolder[], at: number, socket?: string): Promise<Signed> {
   const iss = publicKeyOf(issuerKey);
+  const attest = enclaveAttest({ socket });
   const keys: ListedKey[] = [];
   for (const h of holders) {
     const key = { alg: h.alg, key: toB64(h.key) };
-    const token = await attestationToken({ nonce: toB64(attestBinding(iss, key)), socket });
-    keys.push({ ...key, attest: { format: CONFIDENTIAL_SPACE, evidence: toB64(new TextEncoder().encode(token)) } });
+    keys.push({ ...key, attest: await attest(iss, key) });
   }
   return alsoSign(signEvent(keysTemplate(keys, at), issuerKey), holders);
 }

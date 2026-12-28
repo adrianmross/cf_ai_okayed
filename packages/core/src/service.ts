@@ -121,7 +121,14 @@ export class OkayedService implements FlowTarget {
   async keyRecord(): Promise<Signed | undefined> {
     const keys = this.d.signer.keys;
     if (!keys?.length) return undefined;
-    return signedOf(await this.d.signer.sign(keysTemplate(keys, this.d.clock.now())));
+    const listed = await Promise.all(
+      keys.map(async (k) => {
+        // With no statement to be had the key is still listed; a reader that wants hardware sees there is none.
+        const attest = await this.d.signer.attest?.(k).catch(() => undefined);
+        return attest ? { ...k, attest } : k;
+      }),
+    );
+    return signedOf(await this.d.signer.sign(keysTemplate(listed, this.d.clock.now())));
   }
 
   async now(): Promise<number> {
