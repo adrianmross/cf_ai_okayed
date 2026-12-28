@@ -106,6 +106,18 @@ describe("reading a weave from a photograph", () => {
     }
   });
 
+  it.each([
+    ["a screen that flickers in bands", { bands: { every: 46, depth: 0.5 } }],
+    ["a screen's own grid of pixels", { grid: { pitch: 2.3, turn: 0.21, depth: 0.66 } }],
+  ])("finds the seal on %s, which is busy all over", (_, over) => {
+    // The whole picture is as busy as a weave is, and the seal still has to be told from the rest of it.
+    const layout = layoutOf(open, cut("rings"));
+    for (const look of ["seal", "paper"]) {
+      const reading = readWeave(seal(layout, streamOf(layout, message).frame(0), look, shot({ width: 640, height: 480, x: 314, y: 246, r: 150, turn: 0.9, tilt: 0.15, blur: 0.8, noise: 3, ...over })));
+      expect(whole(reading)).toEqual(message);
+    }
+  });
+
   it("finds nothing where there's no weave", () => {
     const next = numbers(5);
     const data = new Uint8ClampedArray(320 * 300 * 4);
