@@ -61,9 +61,9 @@ beforeAll(async () => {
 describe("a Confidential Space token", () => {
   it("gives the bound field and what was measured", async () => {
     const got = await read(await token(claims()));
-    expect(toB64(got!.bound)).toBe(nonce);
+    expect(toB64(got!.bound!)).toBe(nonce);
     expect(got!.measured).toEqual({ image, hardware: "GCP_AMD_SEV", os: "261100", project: "a-project" });
-    expect(toB64((await read(await token(claims({ eat_nonce: [nonce] }))))!.bound)).toBe(nonce);
+    expect(toB64((await read(await token(claims({ eat_nonce: [nonce] }))))!.bound!)).toBe(nonce);
   });
 
   it("refuses a signature that isn't Google's", async () => {
