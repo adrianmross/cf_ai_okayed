@@ -186,7 +186,8 @@ A code shows that a permission exists. It doesn't show that whoever holds it is 
 enough to act on by itself: a use still goes through [the checks below](#verifying-a-use). Whoever reads a code can read
 the whole grant, including `from.utterance`.
 
-okayed doesn't show codes or sign statuses yet.
+okayed doesn't show codes or sign statuses yet. A seal's own lines can carry one, or a shorter mark or stamp of it:
+[weave.md](weave.md).
 
 ## Other objects
 

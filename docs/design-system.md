@@ -85,6 +85,10 @@ It stands in for the action's tile, never beside it. It helps someone recognize 
 does that. `Sealing` is the whole way there in one place: the question turns with the seal's own number of petals, its lines
 become the check, the check bursts back into lines, and those settle as the seal's engraving, which fills in under them. `seal-model.ts` has the shapes and draws nothing.
 
+A seal can also carry a proof that a camera reads, in the same lines: which permission it is, its issuer's fresh signature,
+or the whole signed grant. `ProofSeal` draws it, `Proving` is `Sealing` for a proof, and `SealScanner` is the camera.
+It's experimental, and [weave.md](weave.md) has the format, what can be restyled and what a camera needs left alone.
+
 ### A pattern of your own
 
 An app can keep the motion and change the rest. `pattern` sets the lines and end icons, `colors` the colours:
@@ -374,6 +378,7 @@ Each deployment also serves the same items at `/r/`, for an app that installs fr
 | `swipe-model`, `figure-model` | The rules of the swipe and of the rosette, with nothing drawn: no React, no dependencies. |
 | `figure` | The living rosette, its loader and the okayed mark. |
 | `permission-seal` | A permission's own seal, and the figure becoming it. |
+| `proof-seal`, `okayed-weave` | A seal with a proof in its lines, the camera that reads it, and the code itself with nothing drawn. Experimental. |
 | `money-card`, `done-mark` | The payment card, and a small decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |
