@@ -1,6 +1,7 @@
 // The demo in a real browser, end to end: node scripts/e2e-web.mjs [web-url]
-// Needs a server that also serves the web app: the Worker (wrangler dev --env local), or okayed on Node. A virtual platform authenticator
-// stands in for the passkey, so the passkey ceremony is the real WebAuthn one.
+// Needs a server that also serves the web app: the Worker (wrangler dev --env local), or okayed on Node with a higher
+// CHAT_LIMIT, as this sends more than ten messages a minute. A virtual platform authenticator stands in for the
+// passkey, so the passkey ceremony is the real WebAuthn one.
 import { chromium } from "playwright";
 
 const WEB = process.argv[2] ?? "http://localhost:5173";
@@ -190,7 +191,7 @@ try {
   await sheet.getByRole("button", { name: "coffee", exact: true }).click();
   await sheet.getByRole("button", { name: "Add rule", exact: true }).click();
   await sheet.waitFor({ state: "detached" });
-  check(await page.locator('button[data-tone="amber"]', { hasText: "Small treats" }).count() === 1, "a rule keeps the name, color and icon it was given");
+  check(await page.locator('button[data-tone="amber"]', { hasText: "Small treats" }).waitFor({ timeout: 10000 }).then(() => true, () => false), "a rule keeps the name, color and icon it was given");
 
   await page.goto(`${WEB}/chat`);
   await say("Buy example.net for $40");
