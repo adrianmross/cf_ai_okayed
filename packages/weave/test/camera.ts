@@ -48,6 +48,21 @@ export interface Shot {
   /** Light falling off to one side, 0 to 1, and a glare spot: where, how wide and how strong. */
   shade?: number;
   glare?: { x: number; y: number; r: number; strength: number };
+  /** The hand moved while the shutter was open: smeared this many pixels along a direction, in radians. */
+  streak?: { by: number; toward: number };
+  /**
+   * A screen that flickers, seen by a shutter that reads a row at a time: darker bands every so many rows, by up to
+   * this share, leaning a little.
+   */
+  bands?: { every: number; depth: number; lean?: number };
+  /**
+   * A screen's own grid of pixels against the camera's: a fine lattice, `pitch` pixels apart and turned, that takes
+   * up to this share of the light. Near two pixels apart it beats into slow ripples, as it does on a real photo.
+   */
+  grid?: { pitch: number; turn: number; depth: number };
+  /** Less of the light, and a grey veil over what's left, as through a smeared lens: 1 and 0 leave it alone. */
+  dim?: number;
+  veil?: number;
   /** Something in front of it: a disc of the ground's colour. */
   cover?: { x: number; y: number; r: number };
   seed?: number;
@@ -165,6 +180,28 @@ function blurred(a: Float32Array, w: number, h: number, sigma: number): Float32A
   return pass(pass(a, 1, w, h, w), w, h, w, 1);
 }
 
+/** A plane as a moving hand leaves it: each pixel the mean of those along the way it moved. */
+function smeared(a: Float32Array, w: number, h: number, streak: Shot["streak"]): Float32Array {
+  if (!streak || streak.by <= 0) return a;
+  const steps = Math.max(2, Math.ceil(streak.by * 2));
+  const dx = Math.cos(streak.toward);
+  const dy = Math.sin(streak.toward);
+  const out = new Float32Array(a.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      for (let k = 0; k < steps; k++) {
+        const t = (k / (steps - 1) - 0.5) * streak.by;
+        const px = Math.min(w - 1, Math.max(0, Math.round(x + t * dx)));
+        const py = Math.min(h - 1, Math.max(0, Math.round(y + t * dy)));
+        v += a[py * w + px]!;
+      }
+      out[y * w + x] = v / steps;
+    }
+  }
+  return out;
+}
+
 /** A picture of a weave, as `shot` sees it, in a `look`. */
 export function photograph(layout: Layout, signs: Signs, look: Look, shot: Shot): Picture {
   const { width: w, height: h } = shot;
@@ -195,16 +232,23 @@ export function photograph(layout: Layout, signs: Signs, look: Look, shot: Shot)
       if (cover) v += (look.ground[c]! - v) * cover[i]!;
       plane[i] = v;
     }
-    return blurred(plane, w, h, shot.blur ?? 0);
+    return blurred(smeared(plane, w, h, shot.streak), w, h, shot.blur ?? 0);
   });
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      const light = 1 - (shot.shade ?? 0) * (x / w);
+      let light = (1 - (shot.shade ?? 0) * (x / w)) * (shot.dim ?? 1);
+      if (shot.bands) light *= 1 - shot.bands.depth * (0.5 + 0.5 * Math.sin((2 * Math.PI * (y + (shot.bands.lean ?? 0) * x)) / shot.bands.every));
+      if (shot.grid) {
+        const u = (x * Math.cos(shot.grid.turn) + y * Math.sin(shot.grid.turn)) / shot.grid.pitch;
+        const v = (-x * Math.sin(shot.grid.turn) + y * Math.cos(shot.grid.turn)) / shot.grid.pitch;
+        light *= 1 - shot.grid.depth * (0.5 + 0.25 * Math.cos(2 * Math.PI * u) + 0.25 * Math.cos(2 * Math.PI * v));
+      }
       const g = shot.glare ? shot.glare.strength * Math.exp(-((x - shot.glare.x) ** 2 + (y - shot.glare.y) ** 2) / (2 * shot.glare.r ** 2)) : 0;
       // Grain is the same in every colour, near enough, as a sensor's is.
       const grain = shot.noise ? shot.noise * Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random()) : 0;
-      for (let c = 0; c < 3; c++) data[i * 4 + c] = planes[c]![i]! * light + g * 255 + grain;
+      const veil = (shot.veil ?? 0) * 150;
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = (planes[c]![i]! * (1 - (shot.veil ?? 0)) + veil) * light + g * 255 + grain;
       data[i * 4 + 3] = 255;
     }
   }

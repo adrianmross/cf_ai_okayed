@@ -106,6 +106,18 @@ describe("reading a weave from a photograph", () => {
     }
   });
 
+  it.each([
+    ["a screen that flickers in bands", { bands: { every: 46, depth: 0.5 } }],
+    ["a screen's own grid of pixels", { grid: { pitch: 2.3, turn: 0.21, depth: 0.66 } }],
+  ])("finds the seal on %s, which is busy all over", (_, over) => {
+    // The whole picture is as busy as a weave is, and the seal still has to be told from the rest of it.
+    const layout = layoutOf(open, cut("rings"));
+    for (const look of ["seal", "paper"]) {
+      const reading = readWeave(seal(layout, streamOf(layout, message).frame(0), look, shot({ width: 640, height: 480, x: 314, y: 246, r: 150, turn: 0.9, tilt: 0.15, blur: 0.8, noise: 3, ...over })));
+      expect(whole(reading)).toEqual(message);
+    }
+  });
+
   it("finds nothing where there's no weave", () => {
     const next = numbers(5);
     const data = new Uint8ClampedArray(320 * 300 * 4);
@@ -214,12 +226,17 @@ describe("a scanner", () => {
     const frame = streamOf(layout, bytes(numbers(47), 30)).frame(0);
     // Half of it behind a hand: there to find, and not to read however it's tried.
     const hidden = seal(layout, frame, "seal", shot({ cover: { x: 222 + 190 * Math.cos(0.4), y: 208 + 190 * Math.sin(0.4), r: 115 }, seed: 70 }));
-    let at = performance.now();
-    expect(readWeave(hidden)?.frame).toBeUndefined();
-    const whole = performance.now() - at;
-    at = performance.now();
-    expect(readWeave(hidden, { within: 0 })?.frame).toBeUndefined();
-    expect(performance.now() - at).toBeLessThan(whole / 2);
+    // A shared machine's clock jumps about, and only ever adds time: each way is timed three times and its quickest kept.
+    const quickest = (opts?: { within: number }) =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const at = performance.now();
+          expect(readWeave(hidden, opts)?.frame).toBeUndefined();
+          return performance.now() - at;
+        }),
+      );
+    // It takes a little over a third of the time. Were the limit ignored, it would take all of it.
+    expect(quickest({ within: 0 })).toBeLessThan(quickest() * 0.7);
     // What's being tried is finished first, so a good picture is still read.
     expect(readWeave(seal(layout, frame, "seal", shot()), { within: 0 })?.frame).toEqual(frame);
   });

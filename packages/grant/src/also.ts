@@ -1,4 +1,5 @@
 import { p256 } from "@noble/curves/nist.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { jcs } from "./jcs.ts";
@@ -153,6 +154,43 @@ export function checkAlso(signed: Signed, { keys, need = [] }: AlsoOptions = {})
   }
 }
 
+/**
+ * A signed event with the other signatures on it, as okayed stores and returns one: the same JSON with an `also` field.
+ * Anything that reads Nostr events ignores the field; a relay may drop it, so `Signed` is the form to send elsewhere.
+ */
+export type EventWithAlso = NostrEvent & { also?: Also[] };
+
+export async function withAlso(event: NostrEvent, holders: Iterable<KeyHolder>): Promise<EventWithAlso> {
+  const { also } = await alsoSign(event, holders);
+  return also.length ? { ...event, also } : event;
+}
+
+/** Takes the signatures beside an event back off it. An event with none gives an empty list. */
+export function signedOf(event: EventWithAlso): Signed {
+  const { also, ...rest } = event;
+  return { event: rest, also: Array.isArray(also) ? also : [] };
+}
+
+/**
+ * A user's other issuer key in one suite, from the same service secret as the BIP-340 one and unrelated to it:
+ * HKDF-SHA256(service secret, salt "okayed/v0/issuer/<alg>", info user id). For a key that lives in hardware, write a
+ * `KeyHolder` in place of this.
+ */
+export function deriveOtherKey(serviceSecret: Uint8Array, userId: string, alg: string): Uint8Array {
+  const suite = suiteOf(alg);
+  if (!suite) throw new Error(`no suite called ${alg}`);
+  for (let i = 0; i < 16; i++) {
+    const secret = hkdf(sha256, serviceSecret, utf8ToBytes(`okayed/v0/issuer/${alg}`), utf8ToBytes(`${userId}#${i}`), suite.secretBytes);
+    try {
+      suite.publicKey(secret);
+      return secret;
+    } catch {
+      // not a key in this suite; try the next counter
+    }
+  }
+  throw new Error("could not derive a key");
+}
+
 // ---------- an issuer's key record ----------
 //
 // An addressable event (`d` = "keys"), signed by the issuer's BIP-340 key and by every key it lists, so each key is
@@ -195,8 +233,16 @@ export function keysTemplate(keys: ListedKey[], at: number): EventTemplate {
 
 /** What a reader's own code found in an attestation document, having checked its signatures back to the maker. */
 export interface Attested {
-  /** The caller's field of the document, to be matched with `attestBinding`. */
-  bound: Uint8Array;
+  /**
+   * The caller's field of the document, to be matched with `attestBinding`: an enclave's or a confidential VM's way,
+   * where the running code asks for a document about a key it already has.
+   */
+  bound?: Uint8Array;
+  /**
+   * Or the key the document itself names: a phone's key attestation, whose certificate is for the key and whose
+   * challenge was given before the key existed. Possession is shown by the key signing the record.
+   */
+  key?: OtherKey;
   /** What the hardware measured: the code's hash, the boot chain, the app's id. The reader decides if it's the right one. */
   measured?: Record<string, string>;
 }
@@ -246,7 +292,8 @@ export async function openKeys(signed: Signed, { now, attesters = {} }: { now: n
         found = undefined;
       }
       if (!found) return { ok: false, reason: `the ${k.attest.format} attestation of the ${k.alg} key doesn't check` };
-      if (!same(found.bound, attestBinding(e.pubkey, k))) return { ok: false, reason: `the ${k.attest.format} attestation is for another key` };
+      const names = found.bound ? same(found.bound, attestBinding(e.pubkey, k)) : !!found.key && found.key.alg === k.alg && found.key.key === k.key;
+      if (!names) return { ok: false, reason: `the ${k.attest.format} attestation is for another key` };
       listed.attested = { format: k.attest.format, measured: found.measured ?? {} };
     }
     keys.push(listed);

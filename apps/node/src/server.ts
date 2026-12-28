@@ -30,6 +30,8 @@ import { SqliteStore } from "./sqlite.ts";
 export interface NodeOptions {
   /** 64 hex characters: per-person signing keys derive from it. */
   secret: string;
+  /** Suites to sign with beside BIP-340: `p256`, `ed25519`, `ml-dsa-44` (docs/crypto-agility.md). */
+  also?: string[];
   /** SQLite file, or ":memory:". */
   db?: string;
   /** Other origins the web app is served from; passkeys bind to them. */
@@ -74,7 +76,7 @@ export function okayedServer(o: NodeOptions): Server {
         userId,
         store: new SqliteStore(db, userId),
         clock,
-        signer: KeySigner.forUser(o.secret, userId),
+        signer: KeySigner.forUser(o.secret, userId, o.also),
         drafter: o.model ? new FallbackDrafter(new OpenAICompatibleDrafter(o.model), heuristic) : heuristic,
         lifecycle,
         random: cryptoRandom,

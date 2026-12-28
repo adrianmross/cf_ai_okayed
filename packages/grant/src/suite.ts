@@ -15,7 +15,7 @@ export interface Suite {
   /** Bytes of a secret key, or of the seed one is made from. */
   secretBytes: number;
   keyBytes: number;
-  /** Bytes of a signature. */
+  /** Bytes of a signature, or 0 where it varies. */
   sigBytes: number;
   publicKey(secret: Uint8Array): Uint8Array;
   sign(message: Uint8Array, secret: Uint8Array): Uint8Array;
