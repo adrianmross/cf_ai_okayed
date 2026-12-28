@@ -99,13 +99,20 @@ async function picture(type = "png") {
   return { shot, url: `data:image/${type};base64,${shot.toString("base64")}` };
 }
 
+/** What a reader says about the seal it read, once its lines have run into the answer and the words have come up. */
+async function wordsOf(page) {
+  const words = page.locator('[data-slot="sheet-content"] [role="status"]');
+  await page.waitForFunction((el) => el.querySelector("li"), await words.elementHandle(), { timeout: 5000 }).catch(() => {});
+  return (await words.innerText()).replace(/\s+/g, " ");
+}
+
 /** Holds the holder's seal up to the reader's camera until the reader has made something of it. */
 async function show(seconds = 25) {
   const until = Date.now() + seconds * 1000;
   const done = sheet(reader).getByRole("button", { name: "Check another" });
   while (Date.now() < until) {
     await reader.page.evaluate((url) => window.__show(url), (await picture()).url);
-    if (await done.isVisible()) return (await sheet(reader).innerText()).replace(/\s+/g, " ");
+    if (await done.isVisible()) return wordsOf(reader.page);
     await reader.page.waitForTimeout(60);
   }
   return "";
@@ -173,7 +180,7 @@ await reader.page.waitForFunction((was) => document.querySelector('[data-slot="s
 const third = await code();
 await reader.page.evaluate((url) => window.__show(url), answer.url);
 await sheet(reader).getByRole("button", { name: "Check another" }).waitFor({ timeout: 20000 });
-said = (await sheet(reader).innerText()).replace(/\s+/g, " ");
+said = await wordsOf(reader.page);
 check(/to another challenge/.test(said), "the same answer doesn't pass a reader that asked something else");
 
 // Typed, for a holder with no camera.
@@ -225,7 +232,7 @@ const watches = await device(filmed, false);
 await watches.page.click('button:has-text("Check a seal")');
 const result = watches.page.locator('[data-slot="sheet-content"]');
 await result.getByRole("button", { name: "Check another" }).waitFor({ timeout: 30000 }).catch(() => {});
-said = (await result.innerText()).replace(/\s+/g, " ");
+said = await wordsOf(watches.page);
 check(/Merge PR #183/.test(said) && /Still good, with 1 use left/.test(said), "the browser's own camera, playing a recording of the seal, reads it too");
 check(watches.errors.length === 0, "no page errors with the browser's camera");
 await filmed.close();

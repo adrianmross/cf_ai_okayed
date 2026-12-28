@@ -345,7 +345,7 @@ export function SealCheck<T extends SealChecked>({ check, children, asking, clas
       <SealScanner round={round} onRead={onRead} onSeen={(s) => setSeen({ found: !!s.reading && s.reading.match > 0.5, progress: s.progress })} className="absolute inset-0 aspect-auto rounded-none" />
       {/* Where to hold a seal, and how much of a moving one is in. */}
       <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 grid place-items-center transition-opacity duration-300", step !== "looking" && "opacity-0")}>
-        <svg viewBox="-52 -52 104 104" className={cn("w-[62%] max-w-80 -translate-y-[14%] overflow-visible transition-transform duration-300", seen.found && "scale-95")} fill="none" stroke="white" strokeLinecap="round">
+        <svg viewBox="-52 -52 104 104" className={cn("w-[62%] max-w-80 overflow-visible transition-transform duration-300", asking ? "translate-y-[12%]" : "-translate-y-[14%]", seen.found && "scale-95")} fill="none" stroke="white" strokeLinecap="round">
           <circle r="50" strokeWidth="0.6" opacity={seen.found ? 0.9 : 0.5} strokeDasharray={seen.found ? undefined : "1.5 5"} />
           {seen.progress > 0 && seen.progress < 1 && <circle r="50" strokeWidth="2.2" pathLength={100} strokeDasharray={`${seen.progress * 100} 100`} transform="rotate(-90)" className="transition-[stroke-dasharray] duration-200" />}
         </svg>

@@ -1,5 +1,5 @@
 import type { GrantRecord } from "@okayed/core";
-import { PlainSeal, ProofSeal, SealScanner } from "@okayed/design/okayed";
+import { PlainSeal, ProofSeal, SealCheck, SealScanner, type SealChecked, type Verdict } from "@okayed/design/okayed";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
@@ -8,7 +8,7 @@ import { Switch } from "@okayed/design/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { answerOf, challengeSeal, checkProof, grantProof, markOf, newChallenge, readChallenge, stampOf, type Challenge, type NostrEvent, type ProofCheck } from "@okayed/grant";
 import { CheckIcon, MinusIcon, ScanLineIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOkayed } from "../lib/okayed";
 
 // A permission's seal as a proof, and the camera that checks one (docs/weave.md).
@@ -161,27 +161,36 @@ function Checked({ check, title }: { check: ProofCheck; title: string | undefine
   );
 }
 
+/** Which of the four a check comes to, for the mark its lines run into. A signer this okayed doesn't know proves nothing. */
+function verdictOf(c: ProofCheck): Verdict {
+  if (!c.ok) return "bad";
+  if (!c.found) return "named";
+  if (!c.known || c.now.good === false) return "bad";
+  if (c.now.good) return "good";
+  return c.kind === "mark" ? "named" : "old";
+}
+
 /** A camera that checks a seal against the person's own permissions. It can ask first, so a filmed seal won't do. */
 export function CheckSeal({ titleOf }: { titleOf: (g: GrantRecord) => string }) {
   const okayed = useOkayed();
   const [open, setOpen] = useState(false);
   const [asks, setAsks] = useState(false);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [check, setCheck] = useState<ProofCheck | null>(null);
-  const [round, setRound] = useState(0);
+  const ask = () => newChallenge(location.host.slice(0, 34));
+  useEffect(() => setChallenge(open && asks ? ask() : null), [open, asks]);
 
-  // A challenge is for one seal. The next check gets a new one.
-  useEffect(() => setChallenge(open && asks ? newChallenge(location.host.slice(0, 34)) : null), [open, asks, round]);
-  useEffect(() => {
-    if (!open) setCheck(null);
-  }, [open]);
-
-  const snap = okayed.snap;
-  const onRead = (bytes: Uint8Array) => {
-    if (!snap) return;
-    setCheck(checkProof(bytes, { now: Math.floor(Date.now() / 1000), trusted: [snap.issuer], approvers: (snap.approvers ?? []).map((a) => a.pubkey), held: snap.grants.map((g) => g.event), ...(challenge ? { challenge } : {}) }));
+  // The camera's callback outlives a render, so it reads what's current from here.
+  const now = useRef({ snap: okayed.snap, challenge });
+  now.current = { snap: okayed.snap, challenge };
+  const check = (bytes: Uint8Array): SealChecked & { proof: ProofCheck } => {
+    const { snap, challenge } = now.current;
+    const proof: ProofCheck = snap
+      ? checkProof(bytes, { now: Math.floor(Date.now() / 1000), trusted: [snap.issuer], approvers: (snap.approvers ?? []).map((a) => a.pubkey), held: snap.grants.map((g) => g.event), ...(challenge ? { challenge } : {}) })
+      : { ok: false, reason: "this okayed hasn't loaded yet" };
+    // A challenge is for one seal. The next check gets a new one.
+    if (challenge) setChallenge(ask());
+    return { verdict: verdictOf(proof), proof };
   };
-  const mine = check?.ok && check.found ? snap?.grants.find((g) => g.grant.id === check.grant.id) : undefined;
   const shown = useMemo(() => challenge && challengeSeal(challenge), [challenge]);
 
   return (
@@ -189,34 +198,39 @@ export function CheckSeal({ titleOf }: { titleOf: (g: GrantRecord) => string }) 
       <SheetTrigger asChild>
         <Button variant="outline"><ScanLineIcon />Check a seal</Button>
       </SheetTrigger>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
+      <SheetContent className="dark w-full gap-0 overflow-hidden bg-black text-white sm:max-w-md">
+        <SheetHeader className="sr-only">
           <SheetTitle>Check a seal</SheetTitle>
           <SheetDescription>Point the camera at a permission's seal. Nothing leaves this device.</SheetDescription>
         </SheetHeader>
-        <div className="space-y-4 px-4 pb-6">
-          {check ? (
-            <>
-              <Checked check={check} title={mine && titleOf(mine)} />
-              <Button variant="secondary" onClick={() => (setCheck(null), setRound((r) => r + 1))}>Check another</Button>
-            </>
-          ) : (
-            <>
-              {open && <SealScanner key={round} onRead={onRead} />}
-              <label className="flex items-center justify-between gap-3 text-sm">
-                <span>Ask first, so a filmed seal won't do</span>
-                <Switch checked={asks} onCheckedChange={setAsks} aria-label="Ask first" />
-              </label>
-              {challenge && shown && (
-                <div className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4">
-                  <PlainSeal bytes={shown} className="size-48" />
-                  <p className="font-mono font-semibold text-2xl tracking-wider">{spaced(challenge.code)}</p>
-                  <p className="text-center text-muted-foreground text-sm">Show this to the other device, or read it out.</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+        {open && (
+          <SealCheck
+            className="h-full"
+            check={check}
+            asking={
+              <div className="flex flex-col gap-3 bg-linear-to-b from-black/80 to-transparent px-4 pt-4 pb-10">
+                <label className="mr-10 flex items-center gap-3 text-sm">
+                  <Switch checked={asks} onCheckedChange={setAsks} aria-label="Ask first" />
+                  <span>Ask first, so a filmed seal won't do</span>
+                </label>
+                {challenge && shown && (
+                  <div className="flex items-center gap-4 rounded-2xl bg-neutral-950 p-3">
+                    <PlainSeal bytes={shown} className="size-36 sm:size-48" />
+                    <div className="min-w-0">
+                      <p className="font-mono font-semibold text-2xl tracking-wider">{spaced(challenge.code)}</p>
+                      <p className="text-sm text-white/70">Show or read this to the other device.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            }
+          >
+            {({ proof }) => {
+              const mine = proof.ok && proof.found ? okayed.snap?.grants.find((g) => g.grant.id === proof.grant.id) : undefined;
+              return <Checked check={proof} title={mine && titleOf(mine)} />;
+            }}
+          </SealCheck>
+        )}
       </SheetContent>
     </Sheet>
   );
