@@ -1,5 +1,5 @@
 import { readFrame, type Frame } from "./frame.ts";
-import { bearing, CUTS, HUB, layoutOf, PROFILES, type Cut, type Layout, type Profile } from "./layout.ts";
+import { bearing, CUTS, HUB, INNER, layoutOf, OUTER, PROFILES, type Cut, type Layout, type Profile } from "./layout.ts";
 
 // Reads a weave out of a picture: finds a seal, works out how it's lying in front of the camera, and for each cell of
 // each line measures whether the line runs where "out" would put it or where "in" would. It knows nothing of colours,
@@ -47,6 +47,11 @@ export interface ReadOptions {
   last?: Reading;
   /** How many places and ways to try in full before giving up: 8 unless said. */
   tries?: number;
+  /**
+   * Milliseconds to spend on this picture, for a camera: once that's gone it's left for the next one. What's being
+   * tried is finished first, so a slow device still gets somewhere.
+   */
+  within?: number;
 }
 
 // ---------- pictures ----------
@@ -112,33 +117,89 @@ function shrunk(p: Plane, by: number): Plane {
   return { v, w, h };
 }
 
+/** Part of a picture: `w` by `h` pixels from (`x0`, `y0`). */
+function part(p: Plane, x0: number, y0: number, w: number, h: number): Plane {
+  const v = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) v.set(p.v.subarray((y0 + y) * p.w + x0, (y0 + y) * p.w + x0 + w), y * w);
+  return { v, w, h };
+}
+
+/**
+ * Larger by `up`, which needn't be whole. Each new pixel lies on a curve through the four old ones nearest it, across
+ * and then down, so a line a pixel or two wide keeps its place between pixels instead of being smeared over them.
+ */
+function enlarged(p: Plane, up: number): Plane {
+  if (up === 1) return p;
+  // For each new pixel along a side: the four old ones it's made from, and how much of each.
+  const taps = (n: number, to: number) => {
+    const at = new Int32Array(to * 4);
+    const share = new Float32Array(to * 4);
+    for (let j = 0; j < to; j++) {
+      const x = (j + 0.5) / up - 0.5;
+      const i = Math.floor(x);
+      const t = x - i;
+      share.set([(((2 - t) * t - 1) * t) / 2, ((3 * t - 5) * t * t) / 2 + 1, (((4 - 3 * t) * t + 1) * t) / 2, ((t - 1) * t * t) / 2], j * 4);
+      for (let k = 0; k < 4; k++) at[j * 4 + k] = Math.max(0, Math.min(n - 1, i - 1 + k));
+    }
+    return { at, share };
+  };
+  const w = Math.round(p.w * up);
+  const h = Math.round(p.h * up);
+  const across = taps(p.w, w);
+  const wide = new Float32Array(w * p.h);
+  for (let y = 0; y < p.h; y++) {
+    const row = y * p.w;
+    const { at, share } = across;
+    for (let x = 0, k = 0; x < w; x++, k += 4) {
+      wide[y * w + x] = share[k]! * p.v[row + at[k]!]! + share[k + 1]! * p.v[row + at[k + 1]!]! + share[k + 2]! * p.v[row + at[k + 2]!]! + share[k + 3]! * p.v[row + at[k + 3]!]!;
+    }
+  }
+  const down = taps(p.h, h);
+  const v = new Float32Array(w * h);
+  for (let y = 0, k = 0; y < h; y++, k += 4) {
+    const [r0, r1, r2, r3] = [down.at[k]! * w, down.at[k + 1]! * w, down.at[k + 2]! * w, down.at[k + 3]! * w];
+    const [s0, s1, s2, s3] = [down.share[k]!, down.share[k + 1]!, down.share[k + 2]!, down.share[k + 3]!];
+    for (let x = 0; x < w; x++) v[y * w + x] = s0 * wide[r0 + x]! + s1 * wide[r1 + x]! + s2 * wide[r2 + x]! + s3 * wide[r3 + x]!;
+  }
+  return { v, w, h };
+}
+
 /** A box blur, `times` over: near enough a Gaussian of deviation sqrt(times * ((2 * reach + 1)^2 - 1) / 12). */
 function soften(p: Plane, reach: number, times = 3): Plane {
   if (reach < 1) return p;
-  let from = p.v;
   const { w, h } = p;
-  const line = new Float32Array(Math.max(w, h) + 1);
+  // Each pixel is the average of those up to `reach` either side, first across and then down. A sum is kept and
+  // moved along, one pixel in and one out, a row at a time both ways: down a column at a time is far slower.
+  const mid = new Float32Array(w * h);
+  const turn = [new Float32Array(w * h), times > 1 ? new Float32Array(w * h) : undefined];
+  const col = new Float64Array(w);
+  let from = p.v;
   for (let t = 0; t < times; t++) {
-    const to = new Float32Array(from.length);
     for (let y = 0; y < h; y++) {
-      line[0] = 0;
-      for (let x = 0; x < w; x++) line[x + 1] = line[x]! + from[y * w + x]!;
+      const row = y * w;
+      let a = 0;
+      let b = Math.min(w, reach + 1);
+      let sum = 0;
+      for (let i = 0; i < b; i++) sum += from[row + i]!;
       for (let x = 0; x < w; x++) {
-        const a = Math.max(0, x - reach);
-        const b = Math.min(w, x + reach + 1);
-        to[y * w + x] = (line[b]! - line[a]!) / (b - a);
+        mid[row + x] = sum / (b - a);
+        if (x + 1 + reach < w) sum += from[row + b++]!;
+        if (x - reach >= 0) sum -= from[row + a++]!;
       }
     }
-    from = new Float32Array(to.length);
-    for (let x = 0; x < w; x++) {
-      line[0] = 0;
-      for (let y = 0; y < h; y++) line[y + 1] = line[y]! + to[y * w + x]!;
-      for (let y = 0; y < h; y++) {
-        const a = Math.max(0, y - reach);
-        const b = Math.min(h, y + reach + 1);
-        from[y * w + x] = (line[b]! - line[a]!) / (b - a);
-      }
+    const to = turn[t & 1]!;
+    let a = 0;
+    let b = Math.min(h, reach + 1);
+    col.fill(0);
+    for (let i = 0; i < b; i++) for (let x = 0, row = i * w; x < w; x++) col[x]! += mid[row + x]!;
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const each = 1 / (b - a);
+      for (let x = 0; x < w; x++) to[row + x] = col[x]! * each;
+      if (y + 1 + reach < h) for (let x = 0, add = b++ * w; x < w; x++) col[x]! += mid[add + x]!;
+      if (y - reach >= 0) for (let x = 0, drop = a++ * w; x < w; x++) col[x]! -= mid[drop + x]!;
     }
+    from = to;
   }
   return { v: from, w, h };
 }
@@ -310,12 +371,13 @@ function modelOf(profile: Profile, cut: Cut): Model {
  * For each cell of each line, how much more there is of a line where "out" would be than where "in" would be
  * (`lean`), and how much line there is in the better of the two (`found`).
  */
-function measure(m: Model, ridge: Plane, pose: Pose, scale: number, lean: Float32Array, lines = m.layout.lines.length, every = 1): number {
+function measure(m: Model, ridge: Plane, pose: Pose, scale: number, lean: Float32Array, lines = m.layout.lines.length, every = 1, both?: { dark: number }): number {
   const [a, b, x0, c, d, y0, g, h] = pose;
   const looks = LOOKS.length;
   const cells = m.layout.cells;
   const p = m.points;
   let found = 0;
+  let least = 0;
   for (let j = 0; j < lines; j++) {
     for (let k = 0; k < cells; k += every) {
       let i = (j * cells + k) * looks * 4;
@@ -331,8 +393,11 @@ function measure(m: Model, ridge: Plane, pose: Pose, scale: number, lean: Float3
       }
       lean[j * cells + k] = out - inn;
       found += Math.max(out, inn);
+      least += Math.min(out, inn);
     }
   }
+  // Dark lines are light ones with the picture turned over, so what they'd have found comes at no cost.
+  if (both) both.dark = -least;
   return found;
 }
 
@@ -381,14 +446,26 @@ const turned = (p: Pose, by: number): Pose => {
  */
 function hubs(g: Plane, guess: Guess): Pose[] {
   const r = Math.sqrt(Math.abs(guess.a * guess.d - guess.b * guess.c));
+  // Only round the guess, where the edge can be. A small seal is made larger first: its middle's edge and its first
+  // line are a pixel or two apart, and softened they'd be one edge.
+  const x0 = Math.max(0, Math.floor(guess.x - r * 1.2));
+  const y0 = Math.max(0, Math.floor(guess.y - r * 1.2));
+  const x1 = Math.min(g.w, Math.ceil(guess.x + r * 1.2));
+  const y1 = Math.min(g.h, Math.ceil(guess.y + r * 1.2));
+  if (x1 - x0 < 16 || y1 - y0 < 16) return [];
+  const up = r < 140 ? Math.min(3, Math.ceil(320 / r) / 2) : 1;
   const by = Math.max(1, Math.floor(r / 180));
-  const small = soften(shrunk(g, by), 1, 2);
+  const small = soften(up > 1 ? enlarged(part(g, x0, y0, x1 - x0, y1 - y0), up) : shrunk(part(g, x0, y0, x1 - x0, y1 - y0), by), 1, 2);
   const { w, h } = small;
+  // The guess as it lies in that part, and what's found there as it lies in the picture.
+  guess = { ...guess, x: (guess.x - x0) * up, y: (guess.y - y0) * up, a: guess.a * up, b: guess.b * up, c: guess.c * up, d: guess.d * up };
+  const back = (e: Ellipse): Ellipse => ({ x: e.x / up + x0, y: e.y / up + y0, a: e.a / up, b: e.b / up, d: e.d / up, rough: e.rough });
   const edge: Plane = { v: new Float32Array(w * h), w, h };
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
-      edge.v[i] = Math.hypot(small.v[i + 1]! - small.v[i - 1]!, small.v[i + w]! - small.v[i - w]!);
+      // Per pixel of the picture, whatever size this part was made.
+      edge.v[i] = Math.hypot(small.v[i + 1]! - small.v[i - 1]!, small.v[i + w]! - small.v[i - w]!) * up;
     }
   }
   // Roughly first, from a middle that may be well off; then again from the middle of what that found, where a circle
@@ -401,14 +478,15 @@ function hubs(g: Plane, guess: Guess): Pose[] {
   const out: Pose[] = [];
   const centres: Guess[] = [];
   for (const e of rough) {
-    if (centres.some((c) => Math.hypot(c.x - e.x, c.y - e.y) < r * 0.012)) continue;
+    if (centres.some((c) => Math.hypot(c.x - e.x, c.y - e.y) < r * up * 0.012)) continue;
     // The same middle and tip, at the guess's size.
-    const grow = r / Math.sqrt(e.a * e.d - e.b * e.b);
+    const grow = (r * up) / Math.sqrt(e.a * e.d - e.b * e.b);
     centres.push({ x: e.x, y: e.y, a: e.a * grow, b: e.b * grow, c: e.b * grow, d: e.d * grow, weight: 0, colour: guess.colour });
   }
   for (const centre of centres.slice(0, 4)) {
-    for (const e of rings(edge, by, centre, 0.2, 0.62, 0.006, 0.7, false)) {
-      if (e.rough > 0.012) continue;
+    for (const seen of rings(edge, by, centre, 0.2, 0.62, 0.006, 0.7, false)) {
+      if (seen.rough > 0.012) continue;
+      const e = back(seen);
       // The ellipse is the circle 0.4 out; the whole seal is that much larger.
       const pose: Pose = [e.a / HUB, e.b / HUB, e.x, e.b / HUB, e.d / HUB, e.y, 0, 0];
       const size = Math.sqrt(e.a * e.d - e.b * e.b);
@@ -647,12 +725,18 @@ interface Ground {
   scale: number;
   x0: number;
   y0: number;
-  /** How far apart the lines are, in the ground's pixels, and how strong a line is. */
-  gap: number;
+  /** The corner across from that one, and how far the coarser blur reached: what another seal would need the same. */
+  x1: number;
+  y1: number;
+  reach: number;
+  /** How strong a line is. */
   strength: number;
   /** The same with light and dark changed over, for lines darker than their ground. */
   other: Plane;
 }
+
+/** Lines nearer each other than this many pixels of the picture aren't looked for: there's nothing of them to read. */
+const CLOSEST = 2.2;
 
 /** A pose in a picture as the same pose in a ground cut from it, and back. */
 const within = (p: Pose, g: Ground, back = false): Pose => {
@@ -661,32 +745,27 @@ const within = (p: Pose, g: Ground, back = false): Pose => {
   return [p[0] + dx * p[6], p[1] + dx * p[7], p[2] + dx, p[3] + dy * p[6], p[4] + dy * p[7], p[5] + dy, p[6], p[7]];
 };
 
-function groundOf(g: Plane, start: Pose, layout: Layout, kept: Map<string, Ground>): Ground | undefined {
+function groundOf(g: Plane, start: Pose, layout: Layout, kept: Ground[]): Ground | undefined {
   const r = Math.sqrt(Math.abs(start[0] * start[4] - start[1] * start[3]));
-  // Work at a size where the lines are about seven pixels apart: larger only costs time.
-  const gapPx = layout.gap * r;
-  if (gapPx < 3.2) return undefined;
+  if (layout.gap * r < CLOSEST) return undefined;
+  // One ground does for every cut of a profile, and for a seal a little larger or smaller: making one is most of the
+  // work of a look, and the same middle is tried many ways. So its size goes by the profile and by steps of a tenth.
+  const gapPx = ((OUTER - INNER) / layout.lines.length) * 1.1 ** Math.round(Math.log(r) / Math.log(1.1));
+  // Work at a size where the lines are about seven pixels apart. Larger only costs time. Smaller, a line leans by a
+  // pixel or two, and the steps from here on look at whole pixels: so a small seal is made larger first.
   const by = Math.max(1, Math.floor(gapPx / 7));
-  const grid = 16 * by;
-  const x0 = Math.max(0, Math.floor((start[2] - r * 1.3) / grid) * grid);
-  const y0 = Math.max(0, Math.floor((start[5] - r * 1.3) / grid) * grid);
-  const x1 = Math.min(g.w, Math.ceil((start[2] + r * 1.3) / grid) * grid);
-  const y1 = Math.min(g.h, Math.ceil((start[5] + r * 1.3) / grid) * grid);
-  const reach = Math.max(2, Math.round((gapPx / by) * 0.45));
-  const key = [by, reach, x0, y0, x1, y1].join();
-  let ground = kept.get(key);
+  const up = gapPx < 6 ? Math.min(3, Math.ceil(13 / gapPx) / 2) : 1;
+  const scale = up / by;
+  const reach = Math.max(2, Math.round(gapPx * scale * 0.45));
+  const edge = (out: number) => [Math.max(0, Math.floor(start[2] - r * out)), Math.max(0, Math.floor(start[5] - r * out)), Math.min(g.w, Math.ceil(start[2] + r * out)), Math.min(g.h, Math.ceil(start[5] + r * out))] as const;
+  const need = edge(1.3);
+  let ground = kept.find((k) => k.scale === scale && k.reach === reach && k.x0 <= need[0] && k.y0 <= need[1] && k.x1 >= need[2] && k.y1 >= need[3]);
   if (ground) return ground;
-  const w = Math.floor((x1 - x0) / by);
-  const h = Math.floor((y1 - y0) / by);
-  if (w < 16 || h < 16) return undefined;
-  const small: Plane = { v: new Float32Array(w * h), w, h };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let sum = 0;
-      for (let j = 0; j < by; j++) for (let i = 0; i < by; i++) sum += g.v[(y0 + y * by + j) * g.w + x0 + x * by + i]!;
-      small.v[y * w + x] = sum / (by * by);
-    }
-  }
+  // A little more than this one needs, so the next one near it fits inside.
+  const [x0, y0, x1, y1] = edge(1.42);
+  if (x1 - x0 < 16 * by || y1 - y0 < 16 * by) return undefined;
+  const small = up > 1 ? enlarged(part(g, x0, y0, x1 - x0, y1 - y0), up) : shrunk(part(g, x0, y0, x1 - x0, y1 - y0), by);
+  const { w, h } = small;
   // Lines stand out from what's a little wider than they are: a fine blur less a coarser one.
   const fine = soften(small, 1, 1);
   const coarse = soften(small, reach, 3);
@@ -696,8 +775,8 @@ function groundOf(g: Plane, start: Pose, layout: Layout, kept: Map<string, Groun
     ridge.v[i] = fine.v[i]! - coarse.v[i]!;
     power += ridge.v[i]! ** 2;
   }
-  ground = { ridge, scale: 1 / by, x0, y0, gap: gapPx / by, strength: Math.sqrt(power / ridge.v.length), other: { v: ridge.v.map((v) => -v), w, h } };
-  kept.set(key, ground);
+  ground = { ridge, scale, x0, y0, x1, y1, reach, strength: Math.sqrt(power / ridge.v.length), other: { v: ridge.v.map((v) => -v), w, h } };
+  kept.push(ground);
   return ground;
 }
 
@@ -716,6 +795,9 @@ interface Start {
   quality: number;
 }
 
+/** How many ways a seal is turned within one cell when its lines are first looked for. */
+const TURNS = 6;
+
 /** Far sides to try: square on and nearly, then every way a hand might tip it. */
 const NEAR: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 const WIDE: readonly (readonly [number, number])[] = [-2, -1, 0, 1, 2].flatMap((gi) => [-2, -1, 0, 1, 2].filter((hi) => gi * gi + hi * hi <= 5).map((hi) => [gi, hi] as const));
@@ -727,33 +809,39 @@ const WIDE: readonly (readonly [number, number])[] = [-2, -1, 0, 1, 2].flatMap((
  * inner lines, which are nearest the edge and move least with the far side, with the lines taken as light and as
  * dark, and returns the best few of each, best first.
  */
-function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Map<string, Ground>, far = WIDE, dark?: boolean): Start[] {
+function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Ground[], far = WIDE, dark?: boolean): Start[] {
   const m = modelOf(profile, cut);
   const { layout } = m;
   const ground = groundOf(g, start, layout, kept);
   if (!ground || ground.strength < 0.4) return [];
   const count = layout.lines.length;
-  const r = Math.sqrt(Math.abs(start[0] * start[4] - start[1] * start[3]));
   const hub: Hub = { x: start[2] - ground.x0, y: start[5] - ground.y0, a: start[0] * HUB, b: start[1] * HUB, d: start[4] * HUB };
   const inner = Math.max(4, count >> 2);
+  // A sixth of a cell at a time: `follow` takes it from there. Every other cell is plenty to tell a fit from none.
   const period = TAU / (cut.swing ? cut.petals : layout.cells);
-  const turns = Math.max(8, Math.round((period * layout.lines[inner]!.base * r * ground.scale) / 1.3));
+  const turns = Math.round((period / (TAU / layout.cells)) * TURNS);
+  const every = 2;
   const lean = new Float32Array(count * layout.cells);
   const looks = m.weights.reduce((sum, w) => sum + w, 0);
-  const out: Start[] = [];
-  for (const ridge of dark === undefined ? [ground.ridge, ground.other] : [dark ? ground.other : ground.ridge]) {
-    const tried: Start[] = [];
-    for (const [gi, hi] of far) {
-      let top: Start | undefined;
-      for (let t = 0; t < turns; t++) {
-        const at: At = [gi * 0.09, hi * 0.09, (t / turns) * period, 1];
-        const score = measure(m, ridge, posed(hub, at[0], at[1], at[2], at[3]), ground.scale, lean, inner);
-        if (!top || score > top.score) top = { m, ground, ridge, hub, at, score, quality: score / (inner * layout.cells * looks * ground.strength) };
-      }
-      tried.push(top!);
+  const full = (inner * Math.ceil(layout.cells / every) * looks * ground.strength);
+  const light: Start[] = [];
+  const darker: Start[] = [];
+  const other = { dark: 0 };
+  for (const [gi, hi] of far) {
+    let top: Start | undefined;
+    let under: Start | undefined;
+    for (let t = 0; t < turns; t++) {
+      const at: At = [gi * 0.09, hi * 0.09, (t / turns) * period, 1];
+      const score = measure(m, ground.ridge, posed(hub, at[0], at[1], at[2], at[3]), ground.scale, lean, inner, every, other);
+      if (!top || score > top.score) top = { m, ground, ridge: ground.ridge, hub, at, score, quality: score / full };
+      if (!under || other.dark > under.score) under = { m, ground, ridge: ground.other, hub, at, score: other.dark, quality: other.dark / full };
     }
-    out.push(...tried.sort((p, q) => q.score - p.score).slice(0, 3));
+    light.push(top!);
+    darker.push(under!);
   }
+  const out: Start[] = [];
+  if (dark !== true) out.push(...light.sort((p, q) => q.score - p.score).slice(0, 3));
+  if (dark !== false) out.push(...darker.sort((p, q) => q.score - p.score).slice(0, 3));
   return out.filter((t) => t.score > 0).sort((p, q) => q.quality - p.quality);
 }
 
@@ -774,14 +862,16 @@ function follow(start: Start): Pose {
   for (let lines = from; ; lines = Math.min(count, lines + by)) {
     const far = layout.lines[lines - 1]!.base;
     const steps = [(0.3 * layout.gap) / far ** 2, (0.3 * layout.gap) / far ** 2, (0.3 * layout.gap) / far, 0.2 * layout.gap];
-    let top = measure(m, ridge, posed(hub, at[0], at[1], at[2], at[3]), scale, lean, lines);
+    // Every other cell is enough to steer by until the last lines are in.
+    const every = lines === count ? 1 : 2;
+    let top = measure(m, ridge, posed(hub, at[0], at[1], at[2], at[3]), scale, lean, lines, every);
     for (let round = 0; round < (lines === count ? 10 : 4); round++) {
       let moved = false;
       for (let i = 0; i < 4; i++) {
         for (const way of [1, -1]) {
           const next = at.slice() as At;
           next[i]! += way * steps[i]!;
-          const score = measure(m, ridge, posed(hub, next[0], next[1], next[2], next[3]), scale, lean, lines);
+          const score = measure(m, ridge, posed(hub, next[0], next[1], next[2], next[3]), scale, lean, lines, every);
           if (score > top) {
             top = score;
             at[i] = next[i]!;
@@ -850,7 +940,7 @@ function chase(m: Model, ground: Ground, ridge: Plane, from: Pose): Pose {
 function polish(m: Model, ground: Ground, ridge: Plane, pose: Pose, step: number, rounds: number): Pose {
   const lean = new Float32Array(m.layout.lines.length * m.layout.cells);
   const r = Math.sqrt(Math.abs(pose[0] * pose[4] - pose[1] * pose[3]));
-  const px = (ground.gap / ground.scale) * step;
+  const px = m.layout.gap * r * step;
   const far = px / r;
   return settle((p) => measure(m, ridge, p, ground.scale, lean), pose, [px, px, px, px, px, px, far * 0.5, far * 0.5], rounds).pose;
 }
@@ -924,8 +1014,9 @@ function finish(m: Model, ground: Ground, ridge: Plane, fit: Pose, opts: ReadOpt
 export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | undefined {
   // The picture in each colour it's needed in, and the grounds cut from each, made once.
   const planes: (Plane | undefined)[] = [];
-  const kept = [0, 1, 2, 3].map(() => new Map<string, Ground>());
+  const kept: Ground[][] = [[], [], [], []];
   const seenIn = (colour: number) => (planes[colour] ??= plane(picture, colour));
+  const until = opts.within === undefined ? Infinity : Date.now() + opts.within;
   let best: Try | undefined;
   const take = (t: Try, colour: number) => {
     t.reading.colour = colour;
@@ -966,7 +1057,7 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
         if (seen.size > 3) break;
         for (const start of begin(g, hub, one.m.layout.profile, one.m.layout.cut, grounds, WIDE, one.ridge === one.ground.other).slice(0, 2)) {
           if (take(finish(start.m, start.ground, start.ridge, follow(start), opts), guess.colour)) return best!.reading;
-          if (++tries >= (opts.tries ?? 8)) return best?.reading;
+          if (++tries >= (opts.tries ?? 8) || Date.now() > until) return best?.reading;
         }
       }
     }

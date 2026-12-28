@@ -46,6 +46,20 @@ describe("reading a weave from a photograph", () => {
     expect(whole(reading)).toEqual(long);
   });
 
+  it.each([
+    ["open", "rings", 33, 85],
+    ["even", "flower", 79, 110],
+  ])("reads the %s size small in a camera's picture", (size, name, length, r) => {
+    // A seal held at arm's length: a fifth of the way across what the camera sees, its lines three pixels apart.
+    const layout = layoutOf(size === "open" ? open : even, cut(name));
+    const short = bytes(numbers(13), length);
+    for (const seed of [1, 2]) {
+      const reading = readWeave(seal(layout, streamOf(layout, short).frame(0), seed === 1 ? "seal" : "night", shot({ width: 640, height: 400, x: 250 + seed * 11.3, y: 190 + seed * 3.7, r, turn: 0.3 * seed, tilt: 0.12, toward: seed, blur: 0.8, seed })));
+      expect(reading?.profile.name).toBe(size);
+      expect(whole(reading)).toEqual(short);
+    }
+  });
+
   it("reads it turned, tipped well away and off to one side", () => {
     const layout = layoutOf(open, cut("flower"));
     const s = shot({ width: 560, height: 460, x: 330, y: 250, turn: 4.1, tilt: 0.5, toward: 1.1, blur: 1, noise: 5, shade: 0.4 });
@@ -167,6 +181,47 @@ describe("a scanner", () => {
     expect(seen.progress).toBeCloseTo(1 / stream.pieces);
     for (let k = 8; !seen.message && k < 20; k++) seen = scanner.see(seal(layout, stream.frame(k), "seal", shot({ x: 222 + k - 7, seed: k })));
     expect(seen.message).toEqual(long);
+  });
+
+  it("reads a still seal from two pictures when neither shows all of it", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const message = bytes(numbers(45), 30);
+    const frame = streamOf(layout, message).frame(0);
+    const hidden = (k: number) => shot({ cover: { x: 222 + 190 * Math.cos(0.4 + 2.2 * k), y: 208 + 190 * Math.sin(0.4 + 2.2 * k), r: 115 }, seed: 50 + k });
+    const scanner = new Scanner();
+    const first = scanner.see(seal(layout, frame, "seal", hidden(0)));
+    // Found, so it's outlined and followed, and not read.
+    expect(first.reading?.match).toBeGreaterThan(0.5);
+    expect(first.message).toBeUndefined();
+    expect(scanner.see(seal(layout, frame, "seal", hidden(1))).message).toEqual(message);
+  });
+
+  it("doesn't make a message out of a moving seal's pictures added together", () => {
+    const layout = layoutOf(open, cut("flower"));
+    const long = bytes(numbers(46), 120);
+    const stream = streamOf(layout, long);
+    const hidden = (k: number) => shot({ cover: { x: 222 + 190 * Math.cos(0.4 + 2.2 * k), y: 208 + 190 * Math.sin(0.4 + 2.2 * k), r: 115 }, seed: 60 + k });
+    const scanner = new Scanner();
+    for (let k = 0; k < 4; k++) {
+      const seen = scanner.see(seal(layout, stream.frame(k), "ember", hidden(k)));
+      expect(seen.reading?.frame).toBeUndefined();
+      expect(seen.progress).toBe(0);
+    }
+  });
+
+  it("leaves a picture for the next one once its time is up", () => {
+    const layout = layoutOf(open, cut("lattice"));
+    const frame = streamOf(layout, bytes(numbers(47), 30)).frame(0);
+    // Half of it behind a hand: there to find, and not to read however it's tried.
+    const hidden = seal(layout, frame, "seal", shot({ cover: { x: 222 + 190 * Math.cos(0.4), y: 208 + 190 * Math.sin(0.4), r: 115 }, seed: 70 }));
+    let at = performance.now();
+    expect(readWeave(hidden)?.frame).toBeUndefined();
+    const whole = performance.now() - at;
+    at = performance.now();
+    expect(readWeave(hidden, { within: 0 })?.frame).toBeUndefined();
+    expect(performance.now() - at).toBeLessThan(whole / 2);
+    // What's being tried is finished first, so a good picture is still read.
+    expect(readWeave(seal(layout, frame, "seal", shot()), { within: 0 })?.frame).toEqual(frame);
   });
 
   it("starts over when it's shown another seal", () => {
