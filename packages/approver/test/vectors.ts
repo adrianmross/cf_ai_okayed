@@ -1,6 +1,6 @@
 /** The published test vectors. Fixed keys, times and signing randomness, so they never vary. */
-import { bytesToHex, publicKeyOf, signEvent } from "@okayed/grant";
-import { answerTemplate, bindingFor, challengeHex, checkApproval, type PushedApproval, type Verdict } from "../src/index.ts";
+import { alsoMessage, bytesToHex, holderOf, publicKeyOf, signEvent, toB64 } from "@okayed/grant";
+import { answerTemplate, bindingFor, challengeHex, checkApproval, pairChallenge, type PushedApproval, type Verdict } from "../src/index.ts";
 
 export function vectors() {
   const now = 1_761_735_600;
@@ -27,18 +27,32 @@ export function vectors() {
   ];
 
   const answer = (verdict: Verdict) => signEvent(answerTemplate({ v: 0, binding: item.binding, verdict }, now + 5), key, aux);
+  const allow = answer("allow");
+  // A second key that signs beside the app's own (section 8). RFC 6979 keeps the signature the same each time.
+  const chipSecret = new Uint8Array(32).fill(8);
+  const chip = holderOf("p256", chipSecret);
+  const join = { url: "https://okayed.example/api/u/0123456789abcdef0123456789abcdef/approvers/join", pubkey: publicKeyOf(key), code: "5b0e6f1a2c3d4e5f5b0e6f1a2c3d4e5f" };
+  const message = alsoMessage(allow, "p256");
   return {
     about: "Test vectors for docs/approver-standard.md. The key is public: never use it for anything else.",
     now,
     secretKey: bytesToHex(key),
     publicKey: publicKeyOf(key),
     challenge: challengeHex(item.binding),
-    answers: { allow: answer("allow"), deny: answer("deny") },
+    answers: { allow, deny: answer("deny") },
     inboxAuth: signEvent({ kind: 27235, created_at: now, tags: [["u", "https://okayed.example/api/u/0123456789abcdef0123456789abcdef/approvers/inbox"], ["method", "GET"]], content: "" }, key, aux),
     checks: cases.map((c) => {
       const r = checkApproval(c.item, now);
       return { ...c, expect: r.ok ? { ok: true, sentence: r.sentence, risk: r.risk, also: r.also, wordingDiffers: r.okayedSays !== undefined } : { ok: false } };
     }),
+    secondKey: {
+      alg: "p256",
+      secretKey: bytesToHex(chipSecret),
+      key: toB64(chip.key),
+      pair: { ...join, challenge: { p256: bytesToHex(pairChallenge({ ...join, alg: "p256" })), "webauthn-p256": bytesToHex(pairChallenge({ ...join, alg: "webauthn-p256" })) } },
+      allowMessage: new TextDecoder().decode(message),
+      also: [{ alg: "p256", key: toB64(chip.key), sig: toB64(chip.sign(message) as Uint8Array) }],
+    },
   };
 }
 

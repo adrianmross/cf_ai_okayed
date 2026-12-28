@@ -1,4 +1,4 @@
-import { jcs, KIND, sha256Hex, signEvent, type EventTemplate } from "@okayed/grant";
+import { hexToBytes, jcs, KIND, sha256Hex, signEvent, type EventTemplate, type ListedKey } from "@okayed/grant";
 import type { GrantDraft, Risk, Rule } from "@okayed/engine";
 
 /** The approver protocol's messages (docs/approver-standard.md). okayed and approver apps share this file. */
@@ -63,8 +63,32 @@ export function answerTemplate(a: ApprovalAnswer, at: number): EventTemplate {
   };
 }
 
-/** The Authorization header for a signed request (NIP-98), good for this URL and method for a minute. */
-export function httpAuth(url: string, method: string, key: Uint8Array, at: number): string {
-  const e = signEvent({ kind: 27235, created_at: at, tags: [["u", url], ["method", method]], content: "" }, key);
+/** The Authorization header for a signed request (NIP-98), good for this URL and method for a minute. Covers `body` if given. */
+export function httpAuth(url: string, method: string, key: Uint8Array, at: number, body?: string): string {
+  const e = signEvent({ kind: 27235, created_at: at, tags: [["u", url], ["method", method], ...(body === undefined ? [] : [["payload", sha256Hex(body)]])], content: "" }, key);
   return `Nostr ${btoa(JSON.stringify(e))}`;
+}
+
+// ---------- a second key, in the phone's hardware or behind a face ----------
+
+/**
+ * The second keys an app may pair: a P-256 key the app holds itself (a Secure Enclave's or a StrongBox's), or a
+ * passkey. Once one is paired, an allow counts only if it signed too.
+ */
+export const SECOND_KEYS = ["p256", "webauthn-p256"] as const;
+export type SecondKey = ListedKey & { alg: (typeof SECOND_KEYS)[number] };
+
+/** What an app sends to pair itself with a code. */
+export interface JoinBody {
+  code: string;
+  name?: string;
+  keys?: SecondKey[];
+}
+
+/**
+ * The challenge to make a second key with, so that what the phone says about the key can't be used for another
+ * pairing. It doesn't name the key: Android wants the challenge before there is one.
+ */
+export function pairChallenge(o: { url: string; pubkey: string; code: string; alg: string }): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(hexToBytes(sha256Hex(`okayed/v0/pair\n${o.url}\n${o.pubkey}\n${o.code}\n${o.alg}`)));
 }

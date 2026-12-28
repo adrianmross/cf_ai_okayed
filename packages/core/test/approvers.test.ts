@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { checkApproval } from "@okayed/approver";
-import { openGrantEvent, publicKeyOf, sha256Hex, signEvent, verifyEvent } from "@okayed/grant";
+import { checkApproval, httpAuth } from "@okayed/approver";
+import { alsoSign, checkAlso, holderOf, openGrantEvent, publicKeyOf, sha256Hex, signEvent, toB64, verifyEvent, type KeyHolder, type Signed } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -125,6 +125,73 @@ describe("approver apps: approvals pushed to another device", () => {
     await expect(t.svc.inbox(signedGet(STRANGER), INBOX)).rejects.toThrow(/isn't paired/);
     await expect(t.svc.inbox(signedGet(PHONE, "https://evil.example/inbox"), INBOX)).rejects.toThrow(/another URL/);
     await expect(t.svc.inbox(signedGet(PHONE, INBOX, NOW - 600), INBOX)).rejects.toThrow(/too old/);
+  });
+
+  describe("with a second key", () => {
+    const JOIN = "https://okayed.example/api/u/u1/approvers/join";
+    const APP = new Uint8Array(32).fill(5);
+    const chip = holderOf("p256", new Uint8Array(32).fill(8));
+    const second = { alg: chip.alg, key: toB64(chip.key) };
+
+    async function join(keys?: unknown) {
+      const { code } = await t.svc.inviteApprover();
+      const body = JSON.stringify({ code, name: "My phone", keys });
+      return t.svc.joinApprover(httpAuth(JOIN, "POST", APP, NOW, body), JOIN, body);
+    }
+    async function allowed(holders: KeyHolder[]) {
+      const { r, item } = await pending();
+      const { event, also } = await alsoSign(answer(item, "allow", APP), holders);
+      return { r, item, event, also };
+    }
+
+    it("counts an allow only when both keys signed it, and keeps both on the permission", async () => {
+      await join([second]);
+      const { r, event, also } = await allowed([chip]);
+      await expect(t.svc.answer(event)).rejects.toThrow(/needs its signature too/);
+      await expect(t.svc.answer(event, (await alsoSign(event, [holderOf("p256", STRANGER)])).also)).rejects.toThrow(/needs its signature too/);
+      // The request is still open after those, and a stranger's extra signature isn't kept.
+      await t.svc.answer(event, [...(await alsoSign(event, [holderOf("p256", STRANGER)])).also, ...also]);
+      await settle();
+      const g = openGrantEvent((await t.svc.requestStatus(agent, r.request.id))!.grant!);
+      const proof = (g.ok ? g.grant.assurance.proof : null) as Signed;
+      expect(proof.also).toEqual(also);
+      expect(checkAlso(proof, { keys: [second], need: "all" }).ok).toBe(true);
+    });
+
+    it("refuses a second signature made for another answer", async () => {
+      await join([second]);
+      const { event, item } = await allowed([]);
+      const no = answer(item, "deny", APP);
+      await expect(t.svc.answer(event, (await alsoSign(no, [chip])).also)).rejects.toThrow(/doesn't check/);
+    });
+
+    it("takes a deny without it", async () => {
+      await join([second]);
+      const { r, item } = await pending();
+      await t.svc.answer(answer(item, "deny", APP));
+      await settle();
+      expect((await t.svc.requestStatus(agent, r.request.id))?.status).toBe("denied");
+    });
+
+    it("can't be dropped by pairing the same app again, only by unpairing it", async () => {
+      await join([second]);
+      await expect(join()).rejects.toThrow(/remove it in Settings/);
+      await expect(t.svc.pairApprover(publicKeyOf(APP), "Phone")).rejects.toThrow(/remove it in Settings/);
+      expect((await t.svc.snapshot()).approvers.at(-1)).toMatchObject({ name: "My phone", keys: [second] });
+      await t.svc.unpairApprover(publicKeyOf(APP));
+      await join();
+      expect((await t.svc.snapshot()).approvers.at(-1)!.keys).toBeUndefined();
+    });
+
+    it("leaves the code good when the key can't be taken", async () => {
+      const { code } = await t.svc.inviteApprover();
+      const send = (keys?: unknown) => {
+        const body = JSON.stringify({ code, keys });
+        return t.svc.joinApprover(httpAuth(JOIN, "POST", APP, NOW, body), JOIN, body);
+      };
+      await expect(send([{ alg: "rot13", key: "AA" }])).rejects.toMatchObject({ status: 400 });
+      await send([second]);
+    });
   });
 
   describe("pairing by code", () => {

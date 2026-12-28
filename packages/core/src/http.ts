@@ -108,7 +108,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /approvers/join") return changed(svc.joinApprover(req.headers.get("authorization"), req.url, await req.text()), 201);
   if (r === "POST /approvals") {
     const b = await readBody(req);
-    return changed(svc.answer(b.event ?? b));
+    return changed(svc.answer(b.event ?? b, b.also));
   }
 
   // Agents: an okayed agent token, or a trusted workload's identity token.

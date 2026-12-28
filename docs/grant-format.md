@@ -163,6 +163,9 @@ are `["x", sha256(JCS(binding))]`, `["card", <card id>]` and `["verdict", "allow
 2. `x` equals `sha256(JCS(binding))`, and `verdict` is `allow`.
 3. `binding.draft` matches the grant, as for a passkey.
 
+If the app was paired with a [second key](approver-standard.md#8-a-second-key-in-hardware), `proof` also has
+`"also": [{ "alg", "key", "sig" }]`, that key's signature on the same event. The issuer checked that it was the paired key.
+
 The app reads what's waiting from the issuer's inbox with a NIP-98 signed `GET` (kind 27235, tags `u` and `method`,
 signed within the last minute). For each open card, the inbox gives the binding and the whole draft it hashes, so the app can check what it signs.
 [approver-standard.md](approver-standard.md) has the messages and what an app must check.

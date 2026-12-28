@@ -1,15 +1,18 @@
 import { bytesToHex, hexToBytes, publicKeyOf } from "@okayed/grant";
 import { Approver } from "@okayed/approver";
+import { passkeyHolder, type Passkey } from "@okayed/approver/passkey";
 
 /**
  * The okayeds this app is paired with. Each gets its own key, so no two of them can tell it's the same app.
  *
- * This sample keeps keys in the browser's storage, where anyone holding the unlocked device can use them. An app you
- * rely on should keep them in the system keychain and ask for a fingerprint or face before it signs.
+ * This sample keeps those keys in the browser's storage, where anyone holding the unlocked device can use them. With a
+ * passkey beside it, that isn't enough to allow anything: okayed wants the passkey's signature too, and the phone asks
+ * for a face or a fingerprint before it gives one.
  */
 export interface Pairing {
   address: string;
   key: string;
+  passkey?: Passkey;
 }
 
 const PAIRINGS = "approver:pairings";
@@ -43,4 +46,4 @@ export function replaceNextKey(): string {
 }
 
 export const publicKey = (key: string) => publicKeyOf(hexToBytes(key));
-export const approverFor = (p: Pairing) => new Approver({ address: p.address, key: hexToBytes(p.key) });
+export const approverFor = (p: Pairing) => new Approver({ address: p.address, key: hexToBytes(p.key), ...(p.passkey ? { also: [passkeyHolder(p.passkey)] } : {}) });

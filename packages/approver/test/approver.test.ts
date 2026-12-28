@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { hexToBytes, publicKeyOf, verifyEvent } from "@okayed/grant";
+import { checkAlso, fromB64, hexToBytes, holderOf, publicKeyOf, sha256Hex, verifyEvent } from "@okayed/grant";
 import committed from "../vectors.json" with { type: "json" };
 import { vectors } from "./vectors.ts";
-import { Approver, ApproverError, bindingFor, checkApproval, readAddress, signAnswer, type CheckedApproval } from "../src/index.ts";
+import { Approver, ApproverError, bindingFor, checkApproval, readAddress, readPairingLink, signAnswer, type CheckedApproval } from "../src/index.ts";
 
 const NOW = committed.now;
 const KEY = hexToBytes(committed.secretKey);
@@ -35,6 +35,41 @@ describe("the published vectors", () => {
       "no resources": false,
     });
     expect(verifyEvent(committed.answers.allow) && verifyEvent(committed.answers.deny) && verifyEvent(committed.inboxAuth)).toBe(true);
+  });
+});
+
+describe("a second key", () => {
+  const { secondKey } = committed;
+  const chip = holderOf("p256", hexToBytes(secondKey.secretKey));
+
+  it("signs an allow beside the app's own key, as the vectors have it", () => {
+    expect(checkAlso({ event: committed.answers.allow, also: secondKey.also }, { keys: [secondKey], need: ["p256"] }).ok).toBe(true);
+    expect(fromB64(secondKey.key)).toHaveLength(33);
+  });
+
+  it("goes with an allow and never with a deny", async () => {
+    const sent: any[] = [];
+    const a = new Approver({ address: ADDRESS, key: KEY, also: [chip], now: () => NOW, fetch: async (_, i) => (sent.push(JSON.parse(i!.body as string)), Response.json({})) });
+    await a.answer(checked(item), "allow");
+    await a.answer(checked(item), "deny");
+    expect(checkAlso(sent[0], { keys: [secondKey], need: "all" }).ok).toBe(true);
+    expect(Object.keys(sent[1])).toEqual(["event"]);
+  });
+
+  it("is sent when joining, in a request the app's own key signs whole", async () => {
+    const calls: [string, RequestInit][] = [];
+    const { address, code } = readPairingLink(` ${ADDRESS}#pair=${secondKey.pair.code}\n`);
+    const a = new Approver({ address, key: KEY, now: () => NOW, fetch: async (u, i) => (calls.push([String(u), i!]), Response.json({}, { status: 201 })) });
+    await a.join(code, { name: "Phone", keys: [{ alg: "p256", key: secondKey.key }] });
+    const [url, init] = calls[0]!;
+    expect(url).toBe(secondKey.pair.url);
+    expect(JSON.parse(init.body as string)).toEqual({ code, name: "Phone", keys: [{ alg: "p256", key: secondKey.key }] });
+    const auth = JSON.parse(atob((init.headers as Record<string, string>).authorization!.slice(6)));
+    expect(auth.tags).toContainEqual(["payload", sha256Hex(init.body as string)]);
+  });
+
+  it("needs a whole pairing link", () => {
+    for (const bad of ["", ADDRESS, `${ADDRESS}#pair=12`, `https://okayed.example#pair=${secondKey.pair.code}`]) expect(() => readPairingLink(bad)).toThrow(ApproverError);
   });
 });
 

@@ -15,7 +15,9 @@ This will be 0.1.0, the first release.
   ([guide](docs/gateways.md)).
 - **Grants:** signed, expiring and revocable, with atomic use counts and signed receipts
   ([format](docs/grant-format.md)).
-- **Approvals:** passkeys bound to the exact request, paired approver apps, and swipe, hold and money cards.
+- **Approvals:** passkeys bound to the exact request, paired approver apps, and swipe, hold and money cards. An
+  approver app can pair a second key, in the phone's secure hardware or behind a face or fingerprint, that every allow
+  then needs ([standard](docs/approver-standard.md#8-a-second-key-in-hardware)).
 - **Agents:** remote MCP over OAuth, MCP over stdio, an HTTP API and a TypeScript client.
 - **Connectors:** GitHub merges, Cloudflare Pages and DNS, and Slack posts, plus capability packs for other actions.
 - **Organizations:** limits by group from SCIM, OIDC, SAML attributes or Cloudflare Access.

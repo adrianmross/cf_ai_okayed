@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./passkey": "./src/passkey.ts",
     "./vectors.json": "./vectors.json"
   },
   "scripts": {

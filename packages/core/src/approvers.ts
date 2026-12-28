@@ -1,5 +1,7 @@
 import { challengeHex, type ApprovalAnswer, type ApprovalBinding } from "@okayed/approver";
-import { hexToBytes, jcs, KIND, sha256Hex, tag, verifyEvent, type NostrEvent } from "@okayed/grant";
+import { checkAlso, fromB64, hexToBytes, jcs, KIND, sha256Hex, tag, verifyEvent, type Also, type NostrEvent } from "@okayed/grant";
+import { readAssertion } from "@okayed/grant/webauthn";
+import type { PinnedKey } from "./attest.ts";
 
 /**
  * Approvers: where the person says yes. Every approver signs the same thing, a card's binding, whose JCS hash is the
@@ -26,6 +28,8 @@ export interface PairedApprover {
   createdAt: number;
   /** Where to nudge the app when something waits (an empty POST), if it wants waking. */
   wake?: string;
+  /** Its second keys. When it has any, each must sign an allow beside the app's own key. */
+  keys?: PinnedKey[];
 }
 
 /**
@@ -37,10 +41,14 @@ export interface Notifier {
   notify(approver: PairedApprover): Promise<void>;
 }
 
-export type AnswerCheck = { ok: true; answer: ApprovalAnswer; approver: PairedApprover } | { ok: false; reason: string };
+/** `also` has the second keys' signatures on an allow, when the app has second keys. */
+export type AnswerCheck = { ok: true; answer: ApprovalAnswer; approver: PairedApprover; also?: Also[] } | { ok: false; reason: string };
 
-/** Checks an approval event against the paired approvers and the binding okayed is waiting on. */
-export function readAnswer(e: unknown, approvers: PairedApprover[], expected: ApprovalBinding): AnswerCheck {
+/**
+ * Checks an approval event against the paired approvers and the binding okayed is waiting on, and an allow against
+ * the app's second keys. A deny doesn't need them: saying no should never wait for a fingerprint.
+ */
+export function readAnswer(e: unknown, approvers: PairedApprover[], expected: ApprovalBinding, also?: unknown): AnswerCheck {
   if (!verifyEvent(e) || e.kind !== KIND.approval) return { ok: false, reason: "not a signed approval event" };
   const approver = approvers.find((a) => a.pubkey === e.pubkey);
   if (!approver) return { ok: false, reason: "that approver isn't paired" };
@@ -52,7 +60,22 @@ export function readAnswer(e: unknown, approvers: PairedApprover[], expected: Ap
   }
   if (answer.v !== 0 || (answer.verdict !== "allow" && answer.verdict !== "deny")) return { ok: false, reason: "unknown approval format" };
   if (jcs(answer.binding) !== jcs(expected) || tag(e, "x") !== challengeHex(expected)) return { ok: false, reason: "the approval is for something else" };
-  return { ok: true, answer, approver };
+  if (answer.verdict === "deny" || !approver.keys?.length) return { ok: true, answer, approver };
+  const second = readSecond(e, approver.keys, also);
+  return second.ok ? { ok: true, answer, approver, also: second.also } : second;
+}
+
+function readSecond(event: NostrEvent, keys: PinnedKey[], also: unknown): { ok: true; also: Also[] } | { ok: false; reason: string } {
+  const given = Array.isArray(also) ? (also as Also[]) : [];
+  // One signature by each paired key, and nothing else that came along.
+  const ours = keys.flatMap((k) => given.find((a) => a?.alg === k.alg && a.key === k.key) ?? []);
+  if (ours.length < keys.length) return { ok: false, reason: "this app was paired with a second key, and an allow needs its signature too" };
+  const check = checkAlso({ event, also: ours }, { keys, need: "all" });
+  if (!check.ok) return { ok: false, reason: `the second key's signature doesn't check: ${check.reason}` };
+  for (const k of keys) {
+    if (k.origin && readAssertion(fromB64(ours.find((a) => a.key === k.key)!.sig)).origin !== k.origin) return { ok: false, reason: "the passkey was used on another site" };
+  }
+  return { ok: true, also: ours.map(({ alg, key, sig }) => ({ alg, key, sig })) };
 }
 
 /**
