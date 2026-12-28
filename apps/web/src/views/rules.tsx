@@ -4,8 +4,8 @@ import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { YOU, describeBudget, ruleParts, type Rule, type SharedBudget } from "@okayed/engine";
-import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, ScanFaceIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
+import { CATALOG, YOU, agentLimitName, describeBudget, ruleParts, type Rule, type SharedBudget } from "@okayed/engine";
+import { BuildingIcon, CalendarClockIcon, PlugIcon, PlusIcon, RotateCcwIcon, ScanFaceIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { useEditorWorld, useRules } from "../components/always-allow";
 import { Page, Section } from "../components/page";
@@ -110,6 +110,23 @@ const ORG_SAYS = { allow: "Up to you", ask: "Always asks you", deny: "Blocked" }
 /** "Allow merging pull requests in acme" → "Merging pull requests in acme": the pill says what it means for you. */
 const orgText = (text: string) => text.replace(/^(Allow|Ask before|Block) /, "").replace(/^./, (c) => c.toUpperCase());
 
+function AgentAccess({ agent, acts }: { agent: string; acts: string[] }) {
+  return (
+    <Section title={`What ${agentName(agent)} can ask for`} description="You chose this when you connected it, and it comes before your rules. To change it, disconnect it in Settings and connect it again.">
+      <div className="divide-y rounded-2xl border bg-card">
+        {acts.map((act) => (
+          <div key={act} className="flex items-center gap-3 p-3 text-sm">
+            <PlugIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">{(CATALOG[act]?.noun ?? act).replace(/^./, (c) => c.toUpperCase())}</span>
+            <VerdictPill verdict="allow">{ORG_SAYS.allow}</VerdictPill>
+          </div>
+        ))}
+        <div className="p-3 text-muted-foreground text-sm">Anything else is refused.</div>
+      </div>
+    </Section>
+  );
+}
+
 /**
  * Limits from outside you: your organization's, set from its directory or your sign-in. They sit above your rules,
  * so they can only narrow them, and only the organization changes them.
@@ -118,6 +135,9 @@ function OrganizationLimits() {
   const { snap } = useOkayed();
   const layers = snap!.policy.layers.filter((l) => l.name !== YOU);
   return layers.map((l) => {
+    // What one connected client may ask for, chosen on its Connect screen, rather than an organization's limits.
+    const agent = snap!.agents.find((a) => agentLimitName(a.id) === l.name);
+    if (agent) return <AgentAccess key={l.name} agent={agent.id} acts={l.rules.filter((r) => r.effect === "allow").map((r) => r.act)} />;
     const rules = snap!.policy.described.find((d) => d.layer === l.name)?.rules ?? [];
     const rest = l.default === "deny" ? "Anything not listed is blocked." : l.default === "abstain" ? "Everything else is up to your rules." : `Anything else: ${l.default}.`;
     return (
