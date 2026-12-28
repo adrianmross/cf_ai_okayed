@@ -1,3 +1,8 @@
 packages:
   - packages/*
   - apps/*
+
+# miniflare pins ws exactly, so the lockfile alone can't move it off a vulnerable version (GHSA-37g9-w4hg-h9qr).
+# Drop this once wrangler is on a miniflare that pins ws 8.23.0 or later.
+overrides:
+  miniflare>ws: 8.23.0
