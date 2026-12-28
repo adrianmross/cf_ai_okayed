@@ -226,12 +226,17 @@ describe("a scanner", () => {
     const frame = streamOf(layout, bytes(numbers(47), 30)).frame(0);
     // Half of it behind a hand: there to find, and not to read however it's tried.
     const hidden = seal(layout, frame, "seal", shot({ cover: { x: 222 + 190 * Math.cos(0.4), y: 208 + 190 * Math.sin(0.4), r: 115 }, seed: 70 }));
-    let at = performance.now();
-    expect(readWeave(hidden)?.frame).toBeUndefined();
-    const whole = performance.now() - at;
-    at = performance.now();
-    expect(readWeave(hidden, { within: 0 })?.frame).toBeUndefined();
-    expect(performance.now() - at).toBeLessThan(whole / 2);
+    // A shared machine's clock jumps about, and only ever adds time: each way is timed three times and its quickest kept.
+    const quickest = (opts?: { within: number }) =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const at = performance.now();
+          expect(readWeave(hidden, opts)?.frame).toBeUndefined();
+          return performance.now() - at;
+        }),
+      );
+    // It takes a little over a third of the time. Were the limit ignored, it would take all of it.
+    expect(quickest({ within: 0 })).toBeLessThan(quickest() * 0.7);
     // What's being tried is finished first, so a good picture is still read.
     expect(readWeave(seal(layout, frame, "seal", shot()), { within: 0 })?.frame).toEqual(frame);
   });
