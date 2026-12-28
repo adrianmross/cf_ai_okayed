@@ -680,11 +680,12 @@
       "name": "proof-seal",
       "type": "registry:component",
       "title": "Proof seal",
-      "description": "A permission's seal whose lines are a proof a camera reads: its id, its issuer's fresh signature, or the whole signed grant in a seal that moves. Plus the figure's lines settling into it, and the camera that reads it.",
+      "description": "A permission's seal whose lines are a proof a camera reads: its id, its issuer's fresh signature, or the whole signed grant in a seal that moves. Plus the figure's lines settling into it, the camera that reads it, and the check from camera to answer.",
       "dependencies": [
         "lucide-react"
       ],
       "registryDependencies": [
+        "button",
         "adrianmross/okayed/okayed-tokens",
         "adrianmross/okayed/okayed-engine",
         "adrianmross/okayed/okayed-weave",

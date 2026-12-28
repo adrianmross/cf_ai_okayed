@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
-import { advance, arriving, mix, trace, type Feel, type Lie, type Mood, type Pen, type Rgb, type FigureTone, type Pattern, type Tones } from "@/components/okayed/figure-model";
+import { advance, arriving, mix, poseOf, trace, type Feel, type Lie, type Mood, type Pen, type Rgb, type FigureTone, type Pattern, type Tones } from "@/components/okayed/figure-model";
 
 export type { Feel, Mood };
 
@@ -69,6 +69,8 @@ export interface FigureProps {
   petals?: number;
   /** Once it's `sealed`, what its lines settle into (`sealLie`), and the CSS variable with the colour they take. */
   into?: { lie: Lie; colour: string };
+  /** It's there, whole, when it mounts, instead of drawing itself in: for lines that are taking over from a picture of them. */
+  arrived?: boolean;
   /** Where it is on its canvas; the middle, filling it, by default. Read on every frame: it glides to wherever this says. */
   place?: (width: number, height: number) => Place | null;
   className?: string;
@@ -95,7 +97,8 @@ export function Figure({ className, ...props }: FigureProps) {
     let tones = readTones(el, now.current.colors, now.current.into?.colour);
     let w = 0;
     let h = 0;
-    const at = arriving(now.current.from ?? now.current.mood, tones, now.current);
+    const first = now.current.from ?? now.current.mood;
+    const at = now.current.arrived ? { ...poseOf(first, tones, now.current.pattern), ...(now.current.ink ? { rgb: [...now.current.ink] as Rgb } : {}) } : arriving(first, tones, now.current);
     const spot = { x: 0, y: 0, r: 0 };
     let placed = false;
 

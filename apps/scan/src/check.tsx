@@ -1,0 +1,128 @@
+import { actionMeta } from "@okayed/design/actions";
+import { SealCheck, type SealChecked, type Verdict } from "@okayed/design/okayed";
+import { Switch } from "@okayed/design/ui/switch";
+import { checkProof, newChallenge, type Challenge, type ProofCheck } from "@okayed/grant";
+import { BadgeCheckIcon, CheckIcon, MinusIcon, XIcon } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ISSUER, PERMISSIONS } from "./data";
+
+interface Checked extends SealChecked {
+  proof: ProofCheck;
+}
+
+/** Which of the four a check comes to. A signature by a key this device doesn't know proves nothing, so it's bad. */
+function verdictOf(c: ProofCheck): Verdict {
+  if (!c.ok) return "bad";
+  if (!c.found) return "named";
+  if (!c.known) return "bad";
+  if (c.now.good) return "good";
+  if (c.now.good === false) return "bad";
+  return c.kind === "mark" ? "named" : "old";
+}
+
+const WHY: Record<string, string> = {
+  revoked: "Taken back",
+  expired: "Run out",
+  used: "Used up",
+};
+
+function headline({ verdict, proof }: Checked): string {
+  if (verdict === "good") return "Still good";
+  if (verdict === "named") return "Named, not proved";
+  if (verdict === "old") return "Too old to go by";
+  if (!proof.ok) return /challenge/.test(proof.reason) ? "Not an answer to you" : /issuer/.test(proof.reason) ? "Not its issuer's signature" : "Not a seal okayed made";
+  if (proof.found && !proof.known) return "Signed by a stranger";
+  return proof.found && proof.now.good === false ? (WHY[proof.now.reason] ?? "No longer good") : "Not good";
+}
+
+function Line({ mark, children }: { mark: "yes" | "no" | "none"; children: ReactNode }) {
+  const Icon = mark === "yes" ? CheckIcon : mark === "no" ? XIcon : MinusIcon;
+  return (
+    <li className="flex items-center gap-2.5 text-sm">
+      <Icon className={mark === "yes" ? "size-4 text-allow" : mark === "no" ? "size-4 text-deny" : "size-4 text-muted-foreground"} strokeWidth={2.6} />
+      {children}
+    </li>
+  );
+}
+
+function Result({ checked }: { checked: Checked }) {
+  const { verdict, proof } = checked;
+  const permission = proof.ok && proof.found ? PERMISSIONS.find((p) => p.grant.id === proof.grant.id) : undefined;
+  const meta = proof.ok && proof.found ? actionMeta(proof.grant.act) : undefined;
+  return (
+    <div>
+      <p className={verdict === "good" ? "text-2xl font-semibold tracking-tight text-allow" : verdict === "bad" ? "text-2xl font-semibold tracking-tight text-deny" : "text-2xl font-semibold tracking-tight"}>{headline(checked)}</p>
+      {meta && (
+        <div className="mt-3 flex items-center gap-3">
+          <span data-tone={meta.tone} className="okayed-tile grid size-10 shrink-0 place-items-center rounded-xl text-white">
+            <meta.icon className="size-5" strokeWidth={2.2} />
+          </span>
+          <span>
+            <span className="block font-medium">{permission?.title ?? meta.title}</span>
+            {permission && <span className="block text-sm text-muted-foreground">{permission.where}</span>}
+          </span>
+        </div>
+      )}
+      <ul className="mt-4 space-y-2">
+        {proof.ok && proof.found && (
+          <>
+            <Line mark={proof.known ? "yes" : "no"}>{proof.known ? "Signed by okayed" : "Signed by a key this device doesn't know"}</Line>
+            {proof.passkey.ok && <Line mark="yes">Approved with a passkey</Line>}
+            {proof.kind === "answer" && <Line mark="yes">Signed just now, for you</Line>}
+            {proof.now.good ? (
+              <Line mark="yes">{proof.now.left} {proof.now.left === 1 ? "use" : "uses"} left</Line>
+            ) : proof.now.good === false ? null : proof.kind === "mark" ? (
+              <Line mark="none">A mark doesn't say if it's still good</Line>
+            ) : (
+              <Line mark="no">Signed over a minute ago. It may be a picture.</Line>
+            )}
+          </>
+        )}
+        {proof.ok && !proof.found && <Line mark="none">This device doesn't hold that permission</Line>}
+        {!proof.ok && /challenge/.test(proof.reason) && <Line mark="no">You asked first, and this is to someone else or no one</Line>}
+      </ul>
+    </div>
+  );
+}
+
+export function Check({ onShow }: { onShow: () => void }) {
+  const [challenge, setChallenge] = useState<Challenge>();
+  const asked = useRef(challenge);
+  asked.current = challenge;
+  const id = useId();
+
+  const check = (bytes: Uint8Array): Checked => {
+    const proof = checkProof(bytes, { now: Math.floor(Date.now() / 1000), trusted: [ISSUER], held: PERMISSIONS.map((p) => p.event), ...(asked.current ? { challenge: asked.current } : {}) });
+    // A challenge is good for one answer: the next seal gets a new one.
+    if (asked.current) setChallenge(newChallenge());
+    return { verdict: verdictOf(proof), proof };
+  };
+
+  return (
+    <SealCheck
+      className="h-dvh"
+      check={check}
+      asking={
+        <div className="flex flex-col items-center gap-3 bg-linear-to-b from-black/70 to-transparent px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-10 text-white">
+          <div className="flex w-full items-center justify-between">
+            <button type="button" onClick={onShow} aria-label="Show a seal" className="grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
+              <BadgeCheckIcon className="size-5" />
+            </button>
+            <label htmlFor={id} className="flex items-center gap-2 rounded-full bg-white/15 py-2 pr-2.5 pl-3.5 text-sm backdrop-blur">
+              Ask first
+              <Switch id={id} checked={!!challenge} onCheckedChange={(on) => setChallenge(on ? newChallenge() : undefined)} />
+            </label>
+          </div>
+          {challenge && (
+            <p className="text-center text-sm text-white/80">
+              <span className="block font-mono text-3xl tracking-widest text-white">{challenge.code.slice(0, 4)} {challenge.code.slice(4)}</span>
+              Type this on the other screen
+            </p>
+          )}
+        </div>
+      }
+    >
+      {(checked) => <Result checked={checked} />}
+    </SealCheck>
+  );
+}
