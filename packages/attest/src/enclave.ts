@@ -1,0 +1,45 @@
+import { request } from "node:http";
+import { alsoSign, attestBinding, keysTemplate, publicKeyOf, signEvent, toB64, type KeyHolder, type ListedKey, type Signed } from "@okayed/grant";
+import { ATTEST_AUDIENCE, CONFIDENTIAL_SPACE } from "./confidential-space.ts";
+
+// The half that runs inside the confidential VM. It asks for tokens and writes the key record.
+
+/** Where Confidential Space's launcher listens inside the container. */
+export const LAUNCHER_SOCKET = "/run/container_launcher/teeserver.sock";
+
+export interface TokenRequest {
+  nonce: string;
+  audience?: string;
+  /** `OIDC` is checked with Google's published keys; `PKI` carries certificates up to Google's root. */
+  type?: "OIDC" | "PKI";
+  socket?: string;
+}
+
+/** Asks the launcher for a token. Google allows five a second for a project in a region. */
+export function attestationToken({ nonce, audience = ATTEST_AUDIENCE, type = "OIDC", socket = LAUNCHER_SOCKET }: TokenRequest): Promise<string> {
+  const body = JSON.stringify({ audience, nonces: [nonce], token_type: type });
+  return new Promise((resolve, reject) => {
+    const req = request({ socketPath: socket, path: "/v1/token", method: "POST", timeout: 30_000, headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, (res) => {
+      let out = "";
+      res.setEncoding("utf8");
+      res.on("data", (d: string) => (out += d));
+      res.on("error", reject);
+      res.on("end", () => (res.statusCode === 200 ? resolve(out.trim()) : reject(new Error(`the launcher answered ${res.statusCode}: ${out.slice(0, 300)}`))));
+    });
+    req.on("timeout", () => req.destroy(new Error("the launcher didn't answer")));
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/** An issuer's key record in which each key comes with a fresh token. Publish it again within the hour. */
+export async function attestedKeyRecord(issuerKey: Uint8Array, holders: readonly KeyHolder[], at: number, socket?: string): Promise<Signed> {
+  const iss = publicKeyOf(issuerKey);
+  const keys: ListedKey[] = [];
+  for (const h of holders) {
+    const key = { alg: h.alg, key: toB64(h.key) };
+    const token = await attestationToken({ nonce: toB64(attestBinding(iss, key)), socket });
+    keys.push({ ...key, attest: { format: CONFIDENTIAL_SPACE, evidence: toB64(new TextEncoder().encode(token)) } });
+  }
+  return alsoSign(signEvent(keysTemplate(keys, at), issuerKey), holders);
+}

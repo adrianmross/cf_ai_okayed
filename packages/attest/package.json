@@ -1,0 +1,25 @@
+{
+  "name": "@okayed/attest",
+  "version": "0.1.0",
+  "description": "Checks that an okayed issuer's key lives in a confidential machine (Google Confidential Space).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./enclave": "./src/enclave.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "build:probe": "esbuild probe/probe.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/probe.mjs"
+  },
+  "dependencies": {
+    "@okayed/grant": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}
