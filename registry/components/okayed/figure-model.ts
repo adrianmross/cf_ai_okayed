@@ -7,7 +7,10 @@ import type { Mode } from "@/components/okayed/swipe-model";
 export type Working = "loading" | "thinking" | "checking" | "waiting" | "signing" | "working" | "paused";
 
 /** What the figure is doing: something under way, asking at a risk, or how it was answered. */
-export type Mood = Working | Risk | "allowed" | "always" | "denied" | "expired";
+export type Mood = Working | Risk | "allowed" | "always" | "denied" | "expired" | "sealed";
+
+/** Where a line lies in some other shape: the radius, from 0 to 1, of line `share` of a weave (1 or -1) at the angle `t`. */
+export type Lie = (weave: number, share: number, t: number) => number;
 
 /** A swipe under way: which answer it's going for, and how far along it is (0 to 1). */
 export interface Feel {
@@ -125,6 +128,8 @@ export const LOOKS: Record<Mood, Look> = {
   always: { swell: 0.1, thorn: 0, tremble: 0, spin: 0.06, size: 0.92, alpha: 1, tone: "allow", glyph: "forever" },
   denied: { swell: 0.02, thorn: 0, tremble: 0, spin: 0, size: 0.84, alpha: 0.9, tone: "quiet", glyph: "cross" },
   expired: { swell: 0.02, thorn: 0, tremble: 0, spin: 0, size: 0.8, alpha: 0.45, tone: "quiet" },
+  // Its lines come to rest as something else's: a permission's seal (`into`).
+  sealed: { swell: 0.08, thorn: 0, tremble: 0, spin: 0, size: 1, alpha: 0.95, tone: "calm" },
 };
 
 /** Everything about the figure at one instant. */
@@ -160,6 +165,9 @@ export interface Pose {
   /** How many petals and thorns, when it stands for one permission and so has that seal's own number. */
   petals?: number;
   thorns?: number;
+  /** What its lines settle into once it's sealed, and how far they have. */
+  into?: Lie;
+  set: number;
 }
 
 export type Tones = Record<FigureTone, Rgb>;
@@ -172,7 +180,7 @@ export const DARK_TONES: Tones = { calm: [105, 147, 250], danger: [250, 104, 101
 /** A mood at rest, with nothing before it: for a still picture, or to start from. */
 export function poseOf(mood: Mood, tones: Tones = LIGHT_TONES): Pose {
   const look = LOOKS[mood];
-  return { mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, burst: false, rgb: [...tones[look.tone]], turn: 0, clock: 0, born: 9, breath: 0, depth: look.breath ?? 0, wave: look.wave ?? 0, comb: look.comb ?? 0, flow: look.flow ?? 0, beat: 0, sway: 0 };
+  return { mood, swell: look.swell, thorn: look.thorn, tremble: look.tremble, spin: look.spin, size: look.size, alpha: look.alpha, form: look.glyph ? 1 : 0, glyph: look.glyph ?? "check", pulse: 0, burst: false, rgb: [...tones[look.tone]], turn: 0, clock: 0, born: 9, breath: 0, depth: look.breath ?? 0, wave: look.wave ?? 0, comb: look.comb ?? 0, flow: look.flow ?? 0, beat: 0, sway: 0, set: mood === "sealed" ? 1 : 0 };
 }
 
 /** A pose from which it arrives: smaller, unseen and about to draw itself. */
@@ -236,6 +244,10 @@ export function advance(at: Pose, p: Moving, dt: number, jump = false): void {
     at.form = jump ? goal : answered ? Math.min(1, at.form + dt * (0.9 + 2.6 * at.form)) : near(at.form, goal, 10);
   }
 
+  // Out of its lines, not out of a mark: they settle once the mark has come apart.
+  const settles = mood === "sealed" && !at.burst;
+  at.set = jump ? (settles ? 1 : 0) : settles ? Math.min(1, at.set + dt * 1.7) : Math.max(0, at.set - dt * 4);
+
   const tone = p.ink ?? p.tones[look.tone];
   const pull = Math.max(yes, no, hold);
   const toward = p.ink ?? p.tones[yes > 0 ? "allow" : "quiet"];
@@ -288,6 +300,7 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
   const crowd = smooth((o.r - 34) / 60);
   // Nearly all apart most of the time, and as one for a moment.
   const combed = 1 - at.comb * (0.5 + 0.5 * Math.cos(at.sway)) ** 2;
+  const set = at.into ? smooth(at.set) : 0;
   for (const weave of [1, -1]) {
     for (let i = 0; i < n; i++) {
       const spare = i % 3 !== 0;
@@ -296,7 +309,8 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
       const base = mix(mix(0.62, 1, share) * (1 - at.breath * at.depth * (1 - share)), mix(0.4, 1.06, on), at.flow) * r;
       const fades = mix(1, Math.sin(Math.PI * on) ** 0.7, at.flow);
       const phase = weave * share * Math.PI * combed;
-      const spun = weave * at.turn * 0.5;
+      // Settling, it turns the last bit of the way to where the other shape stands.
+      const spun = weave * at.turn * 0.5 * (1 - set);
       // One weave becomes the answer, line after line; the other goes.
       const f = weave > 0 ? clamp(at.form * 1.5 - share * 0.5) ** 1.5 : 0;
       const swell = weave < 0 ? mix(at.swell, 0.1, at.form) : at.swell;
@@ -312,7 +326,8 @@ export function trace(at: Pose, o: TraceOptions, pen: Pen): void {
         const t = (k / points) * TAU;
         // The wave lifts the petals on one side and lets them lie on the other.
         const lift = at.wave > 0.001 ? 1 + at.wave * 1.15 * Math.cos(t - weave * at.sway) : 1;
-        const rad = base * lineRadius(t, phase, swell * lift, at.thorn, at.tremble, at.clock, at.petals, at.thorns);
+        let rad = base * lineRadius(t, phase, swell * lift, at.thorn, at.tremble, at.clock, at.petals, at.thorns);
+        if (set > 0) rad = mix(rad, r * at.into!(weave, i / Math.max(1, n - 1), t), set);
         const a = t + spun * (1 - f);
         let x = rad * Math.cos(a);
         let y = rad * Math.sin(a);

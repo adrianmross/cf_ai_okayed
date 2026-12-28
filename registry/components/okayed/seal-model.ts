@@ -8,7 +8,7 @@
 //
 // It helps a person recognize a permission. It proves nothing: the signature does that.
 import type { Risk } from "@/lib/okayed/engine";
-import type { Point } from "@/components/okayed/figure-model";
+import type { Lie, Point } from "@/components/okayed/figure-model";
 
 const TAU = Math.PI * 2;
 
@@ -75,11 +75,24 @@ const ring = (points: number, at: (t: number) => number): Point[] =>
 
 /** Its outline, a closed run of points round (0, 0) no further out than `r`. */
 export function sealEdge(s: SealShape, r = 100): Point[] {
-  return ring(s.petals * 12, (t) => r * edgeAt(s, t));
+  return ring(s.petals * 24, (t) => r * edgeAt(s, t));
 }
 
 /** Where the engraving ends and the middle begins, for the icon and the ring of uses. */
 export const SEAL_MIDDLE = 0.5;
+
+/** How far out one engraved line is at an angle: `share` is 0 for the innermost and 1 for the outermost of its weave. */
+function lineAt(s: SealShape, way: number, share: number, t: number): number {
+  const base = SEAL_MIDDLE + 0.13 + (0.94 - SEAL_MIDDLE - 0.13) * share;
+  // The outer lines follow the edge; further in, they're this permission's own.
+  const own = s.fold * (1 - share) ** 0.6;
+  return base * (1 + (edgeAt(s, t) - 1) * share + own * Math.cos(s.ripple * t + way * (share * Math.PI * s.twist + 0.6)));
+}
+
+/** The engraving as somewhere for the figure's lines to settle (`into`). The figure counts its angles from the right. */
+export function sealLie(s: SealShape): Lie {
+  return (way, share, t) => lineAt(s, way, share, t + Math.PI / 2);
+}
 
 /** The lines engraved between the middle and the edge: two weaves, `lines` in each. */
 export function sealWeave(s: SealShape, r = 100, lines = 7): Point[][] {
@@ -87,10 +100,7 @@ export function sealWeave(s: SealShape, r = 100, lines = 7): Point[][] {
   for (const way of [1, -1]) {
     for (let i = 0; i < lines; i++) {
       const share = i / Math.max(1, lines - 1);
-      const base = SEAL_MIDDLE + 0.13 + (0.94 - SEAL_MIDDLE - 0.13) * share;
-      // The outer lines follow the edge; further in, they're this permission's own.
-      const own = s.fold * (1 - share) ** 0.6;
-      out.push(ring(s.ripple * 12, (t) => r * base * (1 + (edgeAt(s, t) - 1) * share + own * Math.cos(s.ripple * t + way * (share * Math.PI * s.twist + 0.6)))));
+      out.push(ring(s.ripple * 12, (t) => r * lineAt(s, way, share, t)));
     }
   }
   return out;

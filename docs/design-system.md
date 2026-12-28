@@ -83,7 +83,7 @@ Every permission has a seal, and every part of it says something:
 
 It stands in for the action's tile, never beside it. It helps someone recognize a permission and proves nothing; the signature
 does that. `Sealing` is the whole way there in one place: the question turns with the seal's own number of petals, its lines
-become the check, and the seal opens from the check. `seal-model.ts` has the shapes and draws nothing.
+become the check, the check bursts back into lines, and those settle as the seal's engraving, which fills in under them. `seal-model.ts` has the shapes and draws nothing.
 
 ## Colour
 

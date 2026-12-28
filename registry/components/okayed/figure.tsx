@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
-import { advance, arriving, mix, trace, type Feel, type Mood, type Pen, type Rgb, type FigureTone, type Tones } from "@/components/okayed/figure-model";
+import { advance, arriving, mix, trace, type Feel, type Lie, type Mood, type Pen, type Rgb, type FigureTone, type Tones } from "@/components/okayed/figure-model";
 
 export type { Feel, Mood };
 
@@ -12,7 +12,7 @@ const density = (width: number) => Math.min(width <= 240 ? 3 : 2, devicePixelRat
 const TONES = { calm: "--seal", danger: "--deny", allow: "--allow", quiet: "--muted-foreground" } as const satisfies Record<FigureTone, string>;
 
 /** The theme's colours as RGB, whatever notation they're written in: painted on one pixel and read back. */
-function readTones(el: Element): Tones {
+function readTones(el: Element, sealed?: string): Tones & { sealed?: Rgb } {
   const c = document.createElement("canvas");
   c.width = c.height = 1;
   const ctx = c.getContext("2d", { willReadFrequently: true });
@@ -25,7 +25,7 @@ function readTones(el: Element): Tones {
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     return [r!, g!, b!];
   };
-  return { calm: read(TONES.calm), danger: read(TONES.danger), allow: read(TONES.allow), quiet: read(TONES.quiet) };
+  return { calm: read(TONES.calm), danger: read(TONES.danger), allow: read(TONES.allow), quiet: read(TONES.quiet), ...(sealed ? { sealed: read(sealed) } : {}) };
 }
 
 export interface Place {
@@ -53,6 +53,8 @@ export interface FigureProps {
   lines?: number;
   /** The number of petals and thorns, when it stands for one permission: `petals` from `sealShape`. */
   petals?: number;
+  /** Once it's `sealed`, what its lines settle into (`sealLie`), and the CSS colour they take. */
+  into?: { lie: Lie; colour: string };
   /** Where it is on its canvas; the middle, filling it, by default. Read on every frame: it glides to wherever this says. */
   place?: (width: number, height: number) => Place | null;
   className?: string;
@@ -75,7 +77,7 @@ export function Figure({ className, ...props }: FigureProps) {
     const ctx = el?.getContext("2d");
     if (!el || !ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    let tones = readTones(el);
+    let tones = readTones(el, now.current.into?.colour);
     let w = 0;
     let h = 0;
     const at = arriving(now.current.from ?? now.current.mood, tones, now.current);
@@ -85,7 +87,9 @@ export function Figure({ className, ...props }: FigureProps) {
     const step = (dt: number, jump: boolean) => {
       const p = now.current;
       at.petals = at.thorns = p.petals;
-      advance(at, { ...p, feel: p.feel?.current, tones }, dt, jump);
+      at.into = p.into?.lie;
+      const ink = p.mood === "sealed" && tones.sealed ? tones.sealed : p.ink;
+      advance(at, { ...p, ink, feel: p.feel?.current, tones }, dt, jump);
       const near = (from: number, to: number) => (jump || !placed ? to : mix(from, to, 1 - Math.exp(-7.5 * dt)));
       const place = p.place?.(w, h) ?? { x: w / 2, y: h / 2, r: Math.min(w, h) / 2.76 };
       spot.x = near(spot.x, place.x);
@@ -156,7 +160,7 @@ export function Figure({ className, ...props }: FigureProps) {
     });
     view.observe(el);
     const theme = new MutationObserver(() => {
-      tones = readTones(el);
+      tones = readTones(el, now.current.into?.colour);
       redraw.current?.();
     });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });

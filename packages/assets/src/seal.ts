@@ -2,6 +2,7 @@ import { actionMeta, type Tone } from "@okayed/design/actions";
 import { pathOf, SEAL_MIDDLE, sealChain, sealEdge, sealRing, sealShape, sealWeave, type SealOf, type SealStatus } from "@okayed/design/seal";
 import type { Point } from "@okayed/design/figure";
 import { createElement } from "react";
+import encodeQR from "qr";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // A permission's seal without a page: the one receipts show (`PermissionSeal`), as SVG for a picture, a sticker or a film.
@@ -84,4 +85,34 @@ export function somePermissions(count: number): SealArt[] {
     (i) => ({ act: "github.pr.comment", res: [`pr:${i + 400}`], uses: 3, used: 1 }),
   ];
   return Array.from({ length: count }, (_, i) => kinds[(i * 5 + Math.floor(i / 6)) % kinds.length]!(i));
+}
+
+/** A QR code as one path, in units of its own dots, and how many of them it's across. */
+export function codePath(text: string): { d: string; size: number } {
+  // The least error correction: it's read off a clean screen, and fewer dots means larger ones.
+  const dots = encodeQR(text, "raw", { ecc: "low", border: 1 }).slice(1, -1).map((row) => row.slice(1, -1));
+  let d = "";
+  dots.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (!row[x]) continue;
+      const from = x;
+      while (row[x + 1]) x++;
+      d += `M${from} ${y}h${x + 1 - from}v1H${from}z`;
+    }
+  });
+  return { d, size: dots.length };
+}
+
+/**
+ * A seal that a camera reads: its petals or thorns round a code that holds the whole signed permission (`packGrant` in
+ * @okayed/grant). The code is dark on white in either theme, or some cameras won't read it.
+ */
+export function sealCodeArt(seal: SealArt, text: string): string {
+  const { d, size } = codePath(text);
+  // Four empty dots all round, as the code's own standard asks.
+  const side = 138;
+  const dot = side / (size + 8);
+  const [from, to] = SEAL_TONES[actionMeta(seal.act).tone];
+  const shape = sealShape(seal);
+  return `<g fill="none"><path d="${pathOf(sealEdge(shape))}" fill="${from}"/><path d="${sealWeave(shape, 100, 9).map((l: Point[]) => pathOf(l)).join("")}" stroke="#fff" stroke-width=".7" opacity=".55"/><rect x="${-side / 2}" y="${-side / 2}" width="${side}" height="${side}" rx="9" fill="#fff" stroke="${to}" stroke-width="1.6"/><path transform="translate(${-side / 2 + dot * 4} ${-side / 2 + dot * 4}) scale(${dot})" d="${d}" fill="#0b1020" shape-rendering="crispEdges"/></g>`;
 }

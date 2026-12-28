@@ -17,7 +17,8 @@ The star pattern from the web app, as files you can use anywhere. They're all dr
 | `files/print` | Stickers with a `CutContour` layer, and single-line art for a two-pen plotter. |
 
 `src/seal.ts` draws a permission's seal as SVG, the same one [receipts show](../../docs/design-system.md). It helps someone
-recognize a permission and proves nothing about it; check the signature for that.
+recognize a permission and proves nothing about it. `sealCodeArt` puts a code in its middle that does: the whole signed
+permission, for a camera ([how](../../docs/grant-format.md#codes)).
 
 For a terminal, see [`packages/terminal`](../terminal).
 

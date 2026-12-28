@@ -16,6 +16,7 @@ clients that know nothing about okayed still drop it once it expires.
 | 4843 | use receipt | `UseReceipt` | One use of a grant was spent. |
 | 4844 | emergency stop | `Stop` | Revokes every live grant and pauses auto-approval. |
 | 4845 | approval | `ApprovalAnswer` | A paired approver app's answer to one card, signed by the app's own key. |
+| 4846 | status | `GrantStatus` | What the issuer says about a grant at one moment, for a [code](#codes). |
 | 34840 | policy | `Policy` | Addressable (`d` = `"policy"`); the newest revision wins. |
 
 Every event's `content` is the [JCS](https://www.rfc-editor.org/rfc/rfc8785) serialization of its object, and its
@@ -164,6 +165,31 @@ are `["x", sha256(JCS(binding))]`, `["card", <card id>]` and `["verdict", "allow
 
 The app reads what's waiting from the issuer's inbox with a NIP-98 signed `GET` (kind 27235, tags `u` and `method`,
 signed within the last minute). The inbox lists `{card, binding, sentence, act, res, risk, exp}` for each open card.
+
+## Codes
+
+`packGrant` in [`@okayed/grant`](../packages/grant/src/pack.ts) makes a signed grant small enough for a QR code, so a camera
+can check it with no server. Nothing is signed again: unpacked, it's the same event with the same signature. Hashes and
+keys are written as bytes, common words as one byte, and whatever follows from the rest is left out, such as ids, tags and
+most of the passkey's proof. A grant with a passkey's proof and a status takes under 600 bytes.
+
+As text, a code uses only characters that QR codes pack tightly and that can stand after the `#` of a link, so any phone's
+camera can open the page that checks it. What follows a `#` isn't sent to that page's server.
+
+A code can carry a status event (kind 4846), whose content is `{ v: 0, grant, status, used, at }`, signed by the grant's
+issuer. `status` is `active`, `used`, `expired` or `revoked`. `checkCode` then says:
+
+1. The grant is intact and signed by its `iss`, and whether that's a key the reader already knew. Anyone can make a key,
+   so an unknown one proves little.
+2. If a passkey approved it, that its signature is right, that it verified its owner, and that it approved this draft
+   (above). It says nothing about whose passkey it is.
+3. Whether it's still good. A status older than a minute doesn't count, so a picture of a code goes stale.
+
+A code shows that a permission exists. It doesn't show that whoever holds it is the agent it's for, and it must never be
+enough to act on by itself: a use still goes through [the checks below](#verifying-a-use). Whoever reads a code can read
+the whole grant, including `from.utterance`.
+
+okayed doesn't show codes or sign statuses yet.
 
 ## Other objects
 

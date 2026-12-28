@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { advance, LIGHT_TONES, poseOf, trace, type Mood, type Point } from "../src/okayed/figure-model";
-import { SEAL_MIDDLE, sealEdge, sealRing, sealShape, sealWeave } from "../src/okayed/seal-model";
+import { SEAL_MIDDLE, sealEdge, sealLie, sealRing, sealShape, sealWeave } from "../src/okayed/seal-model";
 
 const merge = (pr: number) => ({ act: "github.pr.merge", res: ["repo:adrianmross/okayed", `pr:${pr}`] });
+
+/** How far out each point of a line is. */
+const out = (line: Point[]) => line.map(([x, y]) => Math.hypot(x, y));
 
 describe("a permission's seal", () => {
   it("is the same for the same action on the same target, and its own for any other", () => {
@@ -21,9 +24,6 @@ describe("a permission's seal", () => {
       expect(sealShape({ ...merge(i), risk: "low" }).petals).toBeLessThanOrEqual(14);
     }
   });
-
-  /** How far out each point of a line is. */
-  const out = (line: Point[]) => line.map(([x, y]) => Math.hypot(x, y));
 
   it("closes, stays inside its circle, and leaves its middle clear, for any words", () => {
     for (const res of [[], [""], ["🦊"], ["x".repeat(500)], ...Array.from({ length: 40 }, (_, i) => [`pr:${i}`])]) {
@@ -81,5 +81,27 @@ describe("one answer becoming another", () => {
     const at = poseOf("allowed");
     advance(at, { mood: "denied", tones: LIGHT_TONES }, 0, true);
     expect([at.form, at.glyph]).toEqual([1, "cross"]);
+  });
+});
+
+describe("a check becoming its seal", () => {
+  it("bursts into lines first, and those end where the engraving is", () => {
+    const shape = sealShape({ ...merge(182), risk: "high" });
+    const at = { ...poseOf("allowed"), petals: shape.petals, thorns: shape.petals, into: sealLie(shape) };
+    for (let t = 0; t < 0.2; t += 1 / 60) advance(at, { mood: "sealed", tones: LIGHT_TONES }, 1 / 60);
+    // Still coming apart: nothing settles until there's no mark left.
+    expect(at.set).toBe(0);
+    for (let t = 0; t < 1.6; t += 1 / 60) advance(at, { mood: "sealed", tones: LIGHT_TONES }, 1 / 60);
+    expect(at.form).toBeCloseTo(0);
+    expect(at.set).toBe(1);
+    const lines: Point[][] = [];
+    trace({ ...at, size: 1, pulse: 0 }, { x: 0, y: 0, r: 100, lines: 7, whole: true }, { begin: () => lines.push([]), to: (x, y) => lines.at(-1)!.push([x, y]), end() {} });
+    const engraved = sealWeave(shape, 100, 7);
+    expect(lines).toHaveLength(engraved.length);
+    lines.forEach((line, i) => {
+      const [far, near] = [Math.max(...out(line)), Math.min(...out(line))];
+      expect(Math.abs(far - Math.max(...out(engraved[i]!)))).toBeLessThan(0.5);
+      expect(Math.abs(near - Math.min(...out(engraved[i]!)))).toBeLessThan(0.5);
+    });
   });
 });
