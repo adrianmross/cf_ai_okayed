@@ -147,6 +147,7 @@ function Checked({ check, title }: { check: ProofCheck; title: string | undefine
       <ul className="space-y-2">
         {check.known ? <Line mark="yes">Signed by your okayed.</Line> : <Line mark="none">Signed by a key this okayed doesn't know.</Line>}
         {check.passkey.ok && <Line mark="yes">Approved with a passkey.</Line>}
+        {check.approver.ok && (check.approver.known ? <Line mark="yes">Approved in a paired app.</Line> : <Line mark="none">Approved in an app this okayed hasn't paired.</Line>)}
         {check.kind === "answer" && <Line mark="yes">Answered this reader's challenge.</Line>}
         {n.good === true ? (
           <Line mark="yes">Still good, with {n.left} {n.left === 1 ? "use" : "uses"} left.</Line>
@@ -178,7 +179,7 @@ export function CheckSeal({ titleOf }: { titleOf: (g: GrantRecord) => string }) 
   const snap = okayed.snap;
   const onRead = (bytes: Uint8Array) => {
     if (!snap) return;
-    setCheck(checkProof(bytes, { now: Math.floor(Date.now() / 1000), trusted: [snap.issuer], held: snap.grants.map((g) => g.event), ...(challenge ? { challenge } : {}) }));
+    setCheck(checkProof(bytes, { now: Math.floor(Date.now() / 1000), trusted: [snap.issuer], approvers: (snap.approvers ?? []).map((a) => a.pubkey), held: snap.grants.map((g) => g.event), ...(challenge ? { challenge } : {}) }));
   };
   const mine = check?.ok && check.found ? snap?.grants.find((g) => g.grant.id === check.grant.id) : undefined;
   const shown = useMemo(() => challenge && challengeSeal(challenge), [challenge]);

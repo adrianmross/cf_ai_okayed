@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { openGrantEvent, publicKeyOf, signEvent, verifyEvent } from "@okayed/grant";
+import { checkApprover, checkProof, grantProof, openGrantEvent, publicKeyOf, signEvent, verifyEvent } from "@okayed/grant";
 import {
   HeuristicDrafter,
   InlineLifecycle,
@@ -75,6 +75,26 @@ describe("approver apps: approvals pushed to another device", () => {
     expect(proof.approver).toBe(publicKeyOf(PHONE));
     expect(verifyEvent(proof.event)).toBe(true);
     expect(await t.svc.inbox(signedGet(PHONE), INBOX)).toEqual([]);
+  });
+
+  it("lets a seal show that the app approved exactly this permission", async () => {
+    const { r, item } = await pending();
+    // Some seconds pass between the request and the answer: the grant runs from when it's answered.
+    t.clock.advance(40);
+    await t.svc.answer(signEvent(answerTemplate({ v: 0, binding: item.binding, verdict: "allow" }, NOW + 40), PHONE));
+    await settle();
+    const st = await t.svc.requestStatus(agent, r.request.id);
+    const g = openGrantEvent(st!.grant!);
+    if (!g.ok) throw new Error(g.reason);
+    const phone = publicKeyOf(PHONE);
+    expect(checkApprover(g.grant, [phone])).toEqual({ ok: true, approver: phone, known: true });
+    // Anyone can make a key, so a reader that hasn't met this app says only that some app signed.
+    expect(checkApprover(g.grant)).toEqual({ ok: true, approver: phone, known: false });
+    // The same answer on a permission for more than it allowed.
+    expect(checkApprover({ ...g.grant, uses: g.grant.uses + 1 })).toEqual({ ok: false, reason: "the app approved something other than this" });
+    expect(checkApprover({ ...g.grant, assurance: { ...g.grant.assurance, proof: { approver: publicKeyOf(STRANGER), event: (g.grant.assurance.proof as { event: unknown }).event } } }).ok).toBe(false);
+    // Read from a seal that carries the whole grant.
+    expect(checkProof(grantProof(st!.grant!), { now: NOW + 41, trusted: [g.grant.iss], approvers: [phone] })).toMatchObject({ ok: true, kind: "grant", known: true, passkey: { ok: false }, approver: { ok: true, known: true } });
   });
 
   it("denies when the app says no", async () => {

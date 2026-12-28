@@ -68,6 +68,7 @@ function Result({ checked }: { checked: Checked }) {
           <>
             <Line mark={proof.known ? "yes" : "no"}>{proof.known ? "Signed by okayed" : "Signed by a key this device doesn't know"}</Line>
             {proof.passkey.ok && <Line mark="yes">Approved with a passkey</Line>}
+            {proof.approver.ok && <Line mark="none">Approved in an app this device hasn't met</Line>}
             {proof.kind === "answer" && <Line mark="yes">Signed just now, for you</Line>}
             {proof.now.good ? (
               <Line mark="yes">{proof.now.left} {proof.now.left === 1 ? "use" : "uses"} left</Line>

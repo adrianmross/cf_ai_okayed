@@ -1,6 +1,8 @@
 import { bytesToHex, concatBytes, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
-import { openGrantEvent, type Grant } from "./grant.ts";
-import { eventId, type NostrEvent } from "./nostr.ts";
+import { openGrantEvent, sha256Hex, type Grant } from "./grant.ts";
+import { jcs } from "./jcs.ts";
+import { KIND } from "./kinds.ts";
+import { eventId, verifyEvent, type NostrEvent } from "./nostr.ts";
 import { checkCode, checkPasskey, FRESH, openStatus, packGrant, statusTemplate, unpackGrant, type CodeCheck, type GrantStatus } from "./pack.ts";
 
 // What a seal's lines say. A still seal holds a few dozen bytes and a moving one as many as it's given time for, so
@@ -187,11 +189,45 @@ export function readProof(bytes: Uint8Array): SealProof {
   throw new Error("not a kind of proof this can read");
 }
 
+export type ApproverCheck = { ok: true; approver: string; known: boolean } | { ok: false; reason: string };
+
+/** A request waits a day at most before it's answered, as pack.ts has it for a passkey. */
+const LONGEST_WAIT = 86_400;
+
+/**
+ * That an approver app said yes to exactly this grant. Its signed answer is the grant's proof, as a passkey's is when
+ * a passkey was used, and it's checked the same way: the signature, that it allowed, and that what it allowed is this
+ * grant as it was put to the person. Whose app it is, only a reader that knew its key before can say (`approvers`).
+ */
+export function checkApprover(g: Grant, approvers: Iterable<string> = []): ApproverCheck {
+  if (g.assurance.method !== "approver") return { ok: false, reason: "no approver app was used" };
+  try {
+    const p = g.assurance.proof as { approver: string; event: unknown };
+    const e = p.event;
+    if (!verifyEvent(e) || e.kind !== KIND.approval) return { ok: false, reason: "the app's approval isn't a signed approval" };
+    if (e.pubkey !== p.approver) return { ok: false, reason: "the approval is signed by another key than the grant names" };
+    const said = JSON.parse(e.content) as { v: number; verdict: string; binding: { draft: string } };
+    if (said.v !== 0 || said.verdict !== "allow") return { ok: false, reason: "the app didn't allow it" };
+    if (e.tags.find((t) => t[0] === "x")?.[1] !== sha256Hex(jcs(said.binding))) return { ok: false, reason: "the app signed another request" };
+    // What it allowed is the draft as it was proposed, some seconds before the grant was issued with the same length.
+    const { id: _id, v: _v, iss: _i, assurance: _a, nonce: _n, ...draft } = g;
+    const [head, middle, tail] = jcs({ ...draft, nbf: "\u0001", exp: "\u0002" }).split(/"\\u000[12]"/) as [string, string, string];
+    let found = false;
+    for (let earlier = 0; earlier <= LONGEST_WAIT && !found; earlier++) found = sha256Hex(`${head}${g.exp - earlier}${middle}${g.nbf - earlier}${tail}`) === said.binding.draft;
+    if (!found) return { ok: false, reason: "the app approved something other than this" };
+    return { ok: true, approver: e.pubkey, known: [...approvers].includes(e.pubkey) };
+  } catch {
+    return { ok: false, reason: "the app's approval can't be read" };
+  }
+}
+
 export interface ProofOptions {
   /** The time, in seconds. */
   now: number;
   /** Issuers' keys the reader already knew. Anyone can make a key, so a signature by another proves little. */
   trusted?: Iterable<string>;
+  /** Approver apps' keys the reader already knew, for a permission that one of them approved. */
+  approvers?: Iterable<string>;
   /** Signed grants the reader holds, for a mark or a stamp to point at. */
   held?: Iterable<NostrEvent>;
   /** The challenge this reader set. With one, nothing but a seal that answers it is good. */
@@ -206,10 +242,10 @@ export type ProofCheck =
    * `named` comes with an answer: whether it was signed for this reader by name, which the holder's device showed them
    * when it read the challenge's seal. An answer to a code that was typed in has the code and no name.
    */
-  | ({ kind: ProofKind; id: string; found: true; named?: boolean } & Extract<CodeCheck, { ok: true }>);
+  | ({ kind: ProofKind; id: string; found: true; named?: boolean; approver: ApproverCheck } & Extract<CodeCheck, { ok: true }>);
 
 /** Everything a seal's bytes show, with what the reader already holds and without asking anyone. */
-export function checkProof(bytes: Uint8Array, { now, trusted = [], held = [], challenge }: ProofOptions): ProofCheck {
+export function checkProof(bytes: Uint8Array, { now, trusted = [], approvers = [], held = [], challenge }: ProofOptions): ProofCheck {
   const kind = KINDS[bytes[0]! - 1];
   if (bytes[0] === CHALLENGE) return { ok: false, reason: "this is a reader's challenge, not a proof" };
   // A reader that asked takes nothing but an answer, or a seal filmed somewhere else would do as well.
@@ -217,7 +253,7 @@ export function checkProof(bytes: Uint8Array, { now, trusted = [], held = [], ch
   if (kind === "answer" && !challenge) return { ok: false, reason: "it answers a challenge, and this reader set none" };
   if (kind === "grant") {
     const check = checkCode(bytes.subarray(1), { trusted, now });
-    return check.ok ? { ...check, kind: "grant", id: check.grant.id, found: true } : check;
+    return check.ok ? { ...check, kind: "grant", id: check.grant.id, found: true, approver: checkApprover(check.grant, approvers) } : check;
   }
   let proof: Exclude<SealProof, { kind: "grant" }>;
   try {
@@ -246,7 +282,7 @@ export function checkProof(bytes: Uint8Array, { now, trusted = [], held = [], ch
       said = status.status;
       if (proof.kind === "answer") named = !!nameOf(challenge!.who) && signed[0]!.ok;
     }
-    return { ok: true, kind: proof.kind, id: g.id, found: true, grant: g, event: event as NostrEvent, known: [...trusted].includes(g.iss), passkey: checkPasskey(g), now: stateOf(g, said, now), ...(named === undefined ? {} : { named }) };
+    return { ok: true, kind: proof.kind, id: g.id, found: true, grant: g, event: event as NostrEvent, known: [...trusted].includes(g.iss), passkey: checkPasskey(g), approver: checkApprover(g, approvers), now: stateOf(g, said, now), ...(named === undefined ? {} : { named }) };
   }
   if (wrong) return { ok: false, reason: wrong };
   return { ok: true, kind: proof.kind, id: proof.grant, found: false };

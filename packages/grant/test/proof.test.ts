@@ -2,7 +2,7 @@ import { hexToBytes } from "@noble/hashes/utils.js";
 import type { GrantDraft } from "@okayed/engine";
 import { describe, expect, it } from "vitest";
 import {
-  answerOf, answerTo, buildGrant, challengeFor, challengeSeal, checkCode, checkProof, dealQuorum, grantEvent, grantProof, grantTemplate, markOf, newChallenge, openGrantEvent, packGrant, publicKeyOf, quorumCommit,
+  answerOf, answerTo, buildGrant, challengeFor, challengeSeal, checkApprover, checkCode, checkProof, dealQuorum, grantEvent, grantProof, grantTemplate, markOf, newChallenge, openGrantEvent, packGrant, publicKeyOf, quorumCommit,
   quorumPart, quorumSign, readChallenge, readProof, stampOf, statusEvent, statusTemplate, verifyEvent, type Challenge, type Grant, type GrantStatus, type NostrEvent,
 } from "../src/index.ts";
 
@@ -134,6 +134,16 @@ describe("the whole grant", () => {
       expect(check.ok && check.found && check.now.good === true && JSON.stringify(check.grant) !== JSON.stringify(grant)).toBe(false);
       if (check.ok && check.found) expect(check.grant).toEqual(grant);
     }
+  });
+});
+
+describe("who approved it", () => {
+  it("says no approver app was used when none was, and reads a broken proof as no proof", () => {
+    const seen = checkProof(stampOf(said()), { now: NOW, held: [signed], trusted: [ISS] });
+    expect(seen).toMatchObject({ ok: true, approver: { ok: false, reason: "no approver app was used" } });
+    const claimed = { ...grant, assurance: { method: "approver" as const, at: grant.assurance.at, proof: { approver: ISS, event: { kind: 4845 } } } };
+    expect(checkApprover(claimed)).toEqual({ ok: false, reason: "the app's approval isn't a signed approval" });
+    expect(checkApprover({ ...claimed, assurance: { ...claimed.assurance, proof: undefined } }).ok).toBe(false);
   });
 });
 
