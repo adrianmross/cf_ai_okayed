@@ -83,7 +83,10 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   };
 
   // Anyone: verifying grants, the issuer key, and approver apps (who sign their own calls).
-  if (r === "GET /issuer") return ok({ issuer: svc.issuer, kinds: KIND });
+  if (r === "GET /issuer") {
+    const keys = await svc.keyRecord();
+    return ok({ issuer: svc.issuer, kinds: KIND, ...(keys ? { keys } : {}) });
+  }
   if (r === "POST /verify") {
     const b = await readBody(req);
     if (typeof b.aud !== "string" || typeof b.act !== "string" || typeof b.res !== "string") throw new OkayedError(400, "verify needs aud, act and res");

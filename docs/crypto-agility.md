@@ -1,6 +1,8 @@
 # Changing what okayed signs with
 
-Status: draft, library only. Nothing in the okayed service signs or asks for these yet.
+Status: draft and off by default. Set `ISSUER_ALSO` (Worker) or `OKAYED_ALSO` (Node) to a list such as
+`p256,ml-dsa-44` and okayed signs every event with those too, returns them on the event as `also`, and serves
+its key record at `GET /issuer` as `keys`. The other keys derive from the same secret as the BIP-340 one.
 
 Every okayed proof is a Nostr event signed with BIP-340 Schnorr on secp256k1, hashed with SHA-256. That is one
 algorithm, fixed in the format. It can't live in a phone's Secure Enclave, a TPM or most cloud HSMs, software that
@@ -90,10 +92,17 @@ TDX report data, a key attestation's challenge). It must hold
 sha256("okayed/v0/attest\n" + iss + "\n" + alg + "\n" + key)
 ```
 
-so a document can't be moved to another issuer or key. okayed doesn't parse any format. A reader passes an
+so a document can't be moved to another issuer or key. A phone's key attestation (Android, Apple) takes its
+challenge before the key exists, so it can't hold this; there the certificate names the key, the attester returns
+that key, and the key's own signature on the record shows it is held. okayed doesn't parse any format. A reader passes an
 `Attester` per format it trusts: a function that verifies the document back to the vendor's root and returns the
-bound field and what was measured (image hash, boot chain, app id). `openKeys` compares the field and reports
+bound field or the named key, and what was measured (image hash, boot chain, app id). `openKeys` compares the field and reports
 `attested: { format, measured }`. Whether the measurement is the right one is the reader's call.
+
+Two things follow for whoever runs an attested issuer. Attestation documents are short-lived (a cloud's token
+lasts about an hour), so the record has to be published again before the last one runs out. And every listed key
+signs the record, so a key made at boot is gone after a restart and grants it signed stop meeting a reader's
+`need`. An attested key has to outlive restarts, sealed to the enclave's measurement.
 
 A wrong attestation fails the record. A format with no attester leaves the key listed without `attested`.
 

@@ -32,6 +32,9 @@ import {
   openGrantEvent,
   policyTemplate,
   receiptTemplate,
+  checkAlso,
+  keysTemplate,
+  signedOf,
   requestTemplate,
   revokeTemplate,
   saltFacts,
@@ -42,8 +45,10 @@ import {
   type Assurance,
   type Challenge,
   type FactName,
+  type EventWithAlso,
   type NostrEvent,
   type Shown,
+  type Signed,
 } from "@okayed/grant";
 import { chatCard, draftOf, grantCard } from "./cards.ts";
 import type { FlowTarget } from "./flow.ts";
@@ -110,6 +115,13 @@ export class OkayedService implements FlowTarget {
   /** This user's issuer key: the `iss` of every grant, and the key verifiers should trust. */
   get issuer(): string {
     return this.d.signer.pubkey;
+  }
+
+  /** The issuer's other keys as a record each of them signed, or nothing if it has none (docs/crypto-agility.md). */
+  async keyRecord(): Promise<Signed | undefined> {
+    const keys = this.d.signer.keys;
+    if (!keys?.length) return undefined;
+    return signedOf(await this.d.signer.sign(keysTemplate(keys, this.d.clock.now())));
   }
 
   async now(): Promise<number> {
@@ -746,6 +758,13 @@ export class OkayedService implements FlowTarget {
     if (input.event !== undefined) {
       const opened = openGrantEvent(input.event, [this.d.signer.pubkey]);
       if (!opened.ok) return { ok: false, code: "bad_event", reason: opened.reason };
+      // Signatures beside the event's own have to be right and this issuer's. None is still fine: a reader that
+      // needs one says so itself (`checkAlso`'s `need`).
+      const beside = signedOf(input.event as EventWithAlso);
+      if (beside.also.length) {
+        const also = checkAlso(beside, { keys: this.d.signer.keys ?? [] });
+        if (!also.ok || also.keys.some((k) => !k.known)) return { ok: false, code: "bad_event", reason: also.ok ? "a signature beside the event is by a key that isn't this issuer's" : also.reason };
+      }
       id = opened.grant.id;
     }
     if (!id) return { ok: false, code: "unknown_grant", reason: "pass the grant event or its id" };

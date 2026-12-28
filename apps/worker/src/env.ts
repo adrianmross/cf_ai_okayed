@@ -14,6 +14,8 @@ export interface Env {
   OkayedDirectory: DurableObjectNamespace<OkayedDirectory>;
   GRANT_LIFECYCLE: Workflow;
   ISSUER_SECRET: string;
+  /** Suites to sign with beside BIP-340, comma separated: `p256`, `ed25519`, `ml-dsa-44` (docs/crypto-agility.md). */
+  ISSUER_ALSO?: string;
   /** The web app, the playground and the shadcn registry (Workers Static Assets). */
   ASSETS?: Fetcher;
   /** OAuth for remote MCP clients: its storage, and the helpers the library injects. */

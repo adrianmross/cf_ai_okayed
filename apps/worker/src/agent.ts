@@ -1,4 +1,5 @@
 import { Agent, type Connection, type ConnectionContext } from "agents";
+import "@okayed/grant/pq";
 import {
   DEMO_AGENT,
   DEMO_TARGETS,
@@ -9,6 +10,7 @@ import {
   OkayedService,
   OpenAICompatibleDrafter,
   SystemClock,
+  suitesIn,
   cloudflareAccess,
   cryptoRandom,
   enablePacks,
@@ -101,7 +103,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       userId: this.name,
       store: new DurableStore(this.ctx.storage),
       clock: new SystemClock(),
-      signer: KeySigner.forUser(this.env.ISSUER_SECRET, this.name),
+      signer: KeySigner.forUser(this.env.ISSUER_SECRET, this.name, suitesIn(this.env.ISSUER_ALSO)),
       drafter,
       lifecycle,
       random: cryptoRandom,

@@ -1,4 +1,4 @@
-import type { EventTemplate, NostrEvent } from "@okayed/grant";
+import type { EventTemplate, NostrEvent, OtherKey } from "@okayed/grant";
 import type { Condition, Effect, Targets } from "@okayed/engine";
 
 /**
@@ -23,7 +23,10 @@ export interface Clock {
 /** Signs Nostr event templates with this user's issuer key. A KMS or hardware key fits here. */
 export interface Signer {
   pubkey: string;
+  /** The event may come back with signatures by the issuer's other keys on it (`also`, docs/crypto-agility.md). */
   sign(template: EventTemplate): Promise<NostrEvent>;
+  /** The issuer's other keys, when it has any. */
+  keys?: OtherKey[];
 }
 
 export interface Randomness {

@@ -1,4 +1,4 @@
-import { deriveIssuerKey, hexToBytes, publicKeyOf, signEvent, type EventTemplate, type NostrEvent } from "@okayed/grant";
+import { deriveIssuerKey, deriveOtherKey, hexToBytes, holderOf, publicKeyOf, signEvent, suiteOf, toB64, withAlso, type EventTemplate, type KeyHolder, type NostrEvent, type OtherKey } from "@okayed/grant";
 import { runGrantFlow, type FlowRuntime, type FlowTarget } from "./flow.ts";
 import type { Clock, FlowEvent, FlowParams, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
 
@@ -90,18 +90,32 @@ export const cryptoRandom: Randomness = {
   },
 };
 
+/** A setting such as `"p256, ml-dsa-44"` as suite names. Throws on one this build doesn't have, at start and not at the first grant. */
+export function suitesIn(setting: string | undefined): string[] {
+  const names = (setting ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  for (const n of names) if (!suiteOf(n) || n === "bip340") throw new Error(`can't also sign with "${n}"`);
+  return names;
+}
+
 export class KeySigner implements Signer {
   readonly pubkey: string;
   private readonly sk: Uint8Array;
-  constructor(sk: Uint8Array) {
+  readonly keys?: OtherKey[];
+  private readonly holders: KeyHolder[];
+  /** `holders` are the issuer's other keys, wherever they live. Each signs every event beside the BIP-340 key. */
+  constructor(sk: Uint8Array, holders: KeyHolder[] = []) {
     this.sk = sk;
     this.pubkey = publicKeyOf(sk);
+    this.holders = holders;
+    if (holders.length) this.keys = holders.map((h) => ({ alg: h.alg, key: toB64(h.key) }));
   }
-  static forUser(serviceSecretHex: string, userId: string): KeySigner {
-    return new KeySigner(deriveIssuerKey(hexToBytes(serviceSecretHex), userId));
+  /** `also` names suites to sign with as well, such as `["p256", "ml-dsa-44"]`. Their keys come from the same secret. */
+  static forUser(serviceSecretHex: string, userId: string, also: readonly string[] = []): KeySigner {
+    const secret = hexToBytes(serviceSecretHex);
+    return new KeySigner(deriveIssuerKey(secret, userId), [...new Set(also)].map((alg) => holderOf(alg, deriveOtherKey(secret, userId, alg))));
   }
   async sign(t: EventTemplate): Promise<NostrEvent> {
-    return signEvent(t, this.sk);
+    return withAlso(signEvent(t, this.sk), this.holders);
   }
 }
 
