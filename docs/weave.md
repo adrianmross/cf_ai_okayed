@@ -70,7 +70,13 @@ A seal has no signature format of its own. It shows the grant and the status eve
 | 3 | grant | The signed grant and a status, as [`packGrant`](grant-format.md#codes) writes them | 300 to 600 bytes |
 | 4 | answer | A stamp whose status also names a reader's challenge. The signed grant may follow it | 79 bytes, or a moving seal |
 | 5 | challenge | Five random bytes, then what the reader calls itself (UTF-8, 34 bytes at most) | 6 to 40 bytes |
-| 6 | facts | The grant's id, a status's state, time and signature, a list of 16-byte hashes, then each fact shown with its salt | 232 bytes and up, a moving seal |
+| 6 | facts | The grant's id, a status's state, time and signature, then each fact shown with its salt and its way up a hash tree | 197 bytes for one fact, a moving seal |
+| 7 | group | The same facts with no grant id, signed so that any one of a group of keys could have | 229 bytes for a group of three |
+| 8 | unlinked | The facts shown, and a proof that the issuer signed them and the rest | 532 bytes for one fact |
+
+The kind fixes the algorithms. There's no algorithm byte, and a new algorithm would take a new kind. Kinds 1 to 6 use
+okayed's own signatures (BIP-340 on secp256k1) and SHA-256. Kinds 7 and 8 are experimental and live in a private
+package ([`packages/proofs`](../packages/proofs)).
 
 A mark says exactly which permission this is, and nothing about whether it's still good. A stamp says its issuer
 called it good a moment ago. For either, the reader has to hold the grant already or fetch it. The whole grant needs
@@ -116,25 +122,71 @@ the reader had that app's key before (`approvers`). A key the reader never saw p
 
 ### One fact at a time
 
-Experimental: a library and its tests ([`facts.ts`](../packages/grant/src/facts.ts)). okayed doesn't sign these yet.
+Experimental ([`facts.ts`](../packages/grant/src/facts.ts)).
 
 A seal can show that a permission allows merging and keep back where, for whom and until when. The issuer hashes each
-of the grant's eight fields with a salt of its own and signs the sorted hashes inside a status. The holder shows that
-status with the salt and value of the fields it picks, and a reader finds their hashes in the list. It's how SD-JWT
-does it ([RFC 9901](https://www.rfc-editor.org/rfc/rfc9901.html)), with okayed's status event in place of a JWT.
+of the grant's eight fields with a salt of its own, builds a hash tree over the hashes, and signs the tree's root
+inside a status. The holder shows that status and, for each field it picks, the salt, the value and the three hashes
+beside its way up the tree. A reader hashes its way up and has to arrive at the root that was signed. The salted hashes
+are SD-JWT's ([RFC 9901](https://www.rfc-editor.org/rfc/rfc9901.html)); the tree is what keeps a seal short.
 
 ```ts
 const salted = saltFacts(grant);                             // the issuer keeps these with the grant
 const status = statusEvent(factStatus(now, salted), key);
-const bytes = factsOf(status, salted.filter((f) => f.name === "act"));   // 275 bytes, 8 weaves
+const bytes = factsOf(status, showFacts(salted, ["act"]));   // 197 bytes, 6 weaves
 checkFacts(read, { now, trusted: [issuer] });
 // { ok: true, id, issuer, shown: { act: "github.pr.merge" }, hidden: 7, used: 0, now: { good: true, at } }
 ```
 
+okayed signs these: `POST /grants/<id>/stamp` with `{ "show": ["act", "exp"] }` returns the status and the facts to
+show, and keeps the salts with the grant. In the app a permission's seal can be set to Part, with What, Where, Who and
+Until to pick from.
+
 It doesn't hide the grant's id, so two seals of one permission can be matched, or how many uses are spent. A hash is
-cut to 16 bytes to keep the seal short, which is enough against a holder and not against a lying issuer, who could
-sign the lie anyway. A seal's colour, icon and edge come from `act`, `res` and `risk`, so draw one of these from
-what it shows and nothing else.
+cut to 16 bytes, which is enough against a holder and not against a lying issuer, who could sign the lie anyway. A
+seal's colour, icon and edge come from `act`, `res` and `risk`, so draw one of these from what it shows and nothing
+else.
+
+### One of a group
+
+Experimental, and okayed's service doesn't make these ([`group.ts`](../packages/proofs/src/group.ts)).
+
+A seal can say that someone in a group holds a permission that's good now, and not who. It's a seal of facts signed
+with a ring signature (Abe, Ohta and Okamoto's, over okayed's own keys): 32 bytes a member and 32 more, and no setup.
+The reader brings the group's keys and learns that one of them signed. The grant's id is left out, since with it a
+reader could ask each member's okayed whose it is.
+
+```ts
+const bytes = groupSeal(groupKeys, myKey, { status: "active", at }, salted, ["act"]);
+checkGroup(read, { now, ring: groupKeys });
+// { ok: true, group: 3, shown: { act: "github.pr.merge" }, hidden: 7, now: { good: true, at } }
+```
+
+### Seals that can't be matched
+
+Experimental, and okayed's service doesn't make these ([`unlinked.ts`](../packages/proofs/src/unlinked.ts)).
+
+Every seal above carries a signature that's the same bytes each time it's shown, so two readers who compare notes know
+they saw one permission. Here the issuer signs the fields with a BBS signature and the holder never shows it. For each
+showing it makes a new proof that it holds such a signature, with the fields it chose in the open. Two proofs have
+nothing in common but what they show. The holder can make one for a reader's challenge without going back to the
+issuer.
+
+```ts
+const vouching = await vouchUnlinked(issuerKey, grant, { status: "active", at });   // the issuer, once a minute
+const bytes = await unlinkedSeal(vouching, ["act"], challenge);                     // the holder, each showing
+await checkUnlinked(read, { now, trusted: [issuerKey.publicKey], challenge });
+```
+
+What still ties two of them together: what they show, the issuer's key, and the minute the issuer signed in. Where
+one okayed signs for one person, the key is that person, so this matters for an issuer many people share. BBS is an
+[IETF draft](https://datatracker.ietf.org/doc/draft-irtf-cfrg-bbs-signatures/), not a standard yet, on another curve
+(BLS12-381), so an issuer needs a second key. Making one takes about 90 ms and checking one 60 ms, against 1 to 4 ms
+for the other kinds.
+
+General zero-knowledge proofs don't fit. The ones that need no setup run to kilobytes (Longfellow, about 300 KB;
+Crescent, 1 to 15 KB), and the small ones (Groth16, 128 bytes) need a circuit and a setup ceremony for each thing to
+prove.
 
 ## Drawing and reading
 
@@ -173,18 +225,19 @@ The reader looks for a calm disc in busy texture, fits an ellipse to the disc's 
 bearing line, then follows each line out from the one before it. A seal that's small in the picture is enlarged
 first. In drawn camera pictures the small size reads from about 190 px across and the larger from about 220 px.
 
-In video the scanner starts from where the seal was a frame ago: about 0.1 s, against 0.2 to 0.4 s to find one afresh
-on a laptop. Pictures of a still seal that each fall short are added up and read together. `within` is a time limit
+In video the scanner starts from where the seal was a frame ago: about 0.08 s, against 0.2 to 0.4 s to find one afresh
+on a laptop. A picture that's busy all over, as a flickering screen or a screen's own grid of pixels makes it, has
+its floor of busyness taken off before the seal is looked for. Pictures of a still seal that each fall short are added up and read together. `within` is a time limit
 for one picture, so a page can keep its camera smooth.
 
 ## In the app
 
-A permission's signed record in Activity shows its seal, as a mark, a stamp or the whole grant. "Check a seal" reads
+A permission's signed record in Activity shows its seal, as a mark, a stamp, the whole grant or part of it. "Check a seal" reads
 one with the camera and can ask first. `POST /grants/<id>/stamp` returns the status okayed signs at that moment, or an
 answer when the body has a `challenge` (`"7K2M9QXA"` or `{ code, who }`), and an answer goes in the record.
 
-[`apps/scan`](../apps/scan) is a small site for trying it with two devices and no account: one screen shows seals,
-good and bad, the other checks them. Its keys are in the page, so it proves nothing about anything real.
+[`apps/scan`](../apps/scan) is a small site for trying it with two devices and no account: one screen shows seals of
+every kind, good and bad, the other checks them. Its keys are in the page, so it proves nothing about anything real.
 
 ```sh
 pnpm --filter @okayed/scan dev
@@ -209,6 +262,7 @@ Keep the edge outside the lines, lay nothing over them, and keep them in clear c
 pnpm --filter @okayed/weave test        # drawn pictures: tilt, blur, grain, glare, a thumb, poor light
 node scripts/seal-check.ts out/         # real seals in Chromium, tipped and out of focus, read back and verified
 node scripts/e2e-seal.mjs http://localhost:8787   # the app in two windows, one showing a seal to the other's camera
+node packages/weave/test/harsh.ts 6     # a bench, not a test: 23 kinds of worse picture, and how many of each read
 ```
 
 The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its camera is a canvas, not a lens.
@@ -216,6 +270,9 @@ The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its c
 ## Limits
 
 - Not yet read through a real camera. Expect the reader to need tuning.
+- On the bench of worse pictures, 96 of 138 read in the small size and 84 in the large. What still fails: a hand
+  moving 10 pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim picture
+  with heavy grain, where the middle's edge is lost.
 - Finding a seal that's in view but too small or blurred to read costs 0.2 to 0.4 s a picture on a laptop, and more
   on a phone.
 - Asking first doesn't stop someone who passes both the challenge and the answer along, unless the holder reads the
