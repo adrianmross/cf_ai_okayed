@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "cn"
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
 
 function Collapsible({
@@ -20,11 +21,13 @@ function CollapsibleTrigger({
 }
 
 function CollapsibleContent({
+  className,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
   return (
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
+      className={cn("overflow-y-clip data-[state=closed]:animate-shut data-[state=open]:animate-open", className)}
       {...props}
     />
   )

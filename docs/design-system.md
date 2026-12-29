@@ -8,55 +8,100 @@ and the playground) are built only from it. It has four layers:
 | Tokens | `src/styles/okayed.css` | Colour, type, radius and motion as CSS variables with shadcn's names, light and dark, plus Tailwind v4 `@theme`. |
 | shadcn/ui | `src/ui/*` | The latest new-york-v4 components, copied from shadcn's repository as shadcn intends, with `cn` from the `cn` package. |
 | AI Elements | `src/ai/*` | Conversation, message, tool call and shimmer, adapted from Vercel's AI Elements (Apache-2.0) to these tokens, without the heavy markdown and highlighting stack. |
-| okayed | `src/okayed/*` | The pieces that are okayed's own: action tiles, tokens, the seal, the approval card, receipts, rule tiles and the Shortcuts-style rule editor. |
+| okayed | `src/okayed/*` | The pieces that are okayed's own: action tiles, tokens, the living rosette, the approval card, receipts, rule tiles and the Shortcuts-style rule editor. |
 
 The same pieces install into any shadcn app from okayed's registry (below).
 
 ## The idea
 
-An approval should feel like pressing a seal on one specific thing. Rules should feel like building a Shortcut:
-pick a coloured action, tap the words that matter, and read back a sentence. So:
+okayed is a permission system for AI agents, so it should feel like part of the operating system: as plain and quick
+as Apple Shortcuts, with the same few shapes everywhere. Approving is a gesture on one specific thing. A rule is a
+Shortcut: pick a coloured action, tap the words that matter, and read back a sentence. So:
 
-- **Quiet ground, loud decisions.** Neutrals are cool and calm. The only strong colours are the action tiles
-  (what kind of thing) and the decision colours (what will happen).
-- **One accent, for the act of approving.** Cobalt "seal" is the primary button, the seal stamp and the focus ring.
-  Nothing else is cobalt.
+- **Quiet ground, coloured actions.** Neutrals are cool and calm. A tile's colour says what kind of thing it is.
+- **One accent.** Cobalt is the primary button, your own words in the chat, the selected thing and the focus ring.
+- **One figure.** The rosette is the loader and, on a card on show, the risk behind it, and its lines become the answer's check (below).
+- **High risk looks like it.** The card, its swipe and its figure turn red, and a line says what will happen.
 - **Every value you can change is a token.** It's a tinted, bold inline pill with a small chevron, as Shortcuts
   shows variables. A value that can't change has no chevron.
-- **Say what will happen, in words.** Each card leads with a sentence ("Deploy example.com to production"), and
-  the chips under it say exactly what's pinned ("Only commit 3f9a1c2 · Once · For 15 minutes").
+- **Few words.** Each thing is said once. What explains it waits behind `Info` (a tap on the i beside a heading) or in a
+  row that opens (`More`), and a list with nothing in it is just its heading.
+- **Everything moves, and settles.** Things slide, open and fold to where they're going. Nothing jumps or loops for
+  attention.
+
+## The mark and the figure — `Mark`, `Figure`, `Aura`, `Loading`
+
+`Mark` is the logo: a plain check on a cobalt tile.
+
+`Figure` is a rosette, two weaves of fine lines turning against each other as on a banknote, drawn on a canvas from a
+`mood` (`Rosette` is a still drawing of it):
+
+| Mood | What it does |
+|---|---|
+| `loading` | Draws itself, then breathes. `Loading` is this with a label, and `index.html` has a still simpler one for before the code arrives. |
+| `low` | Blue, small soft petals, barely turning. |
+| `medium` | Blue, deeper petals. |
+| `high`, `critical` | Red. The petals sharpen into thorns, it turns faster, and it trembles a little. |
+| `allowed` | Its lines run together into a plain green check. |
+| `always` | The same, into an endless loop. |
+| `denied`, `expired` | It goes grey. Denied, it becomes a cross. |
+
+As a loader it's `Loading` for a page, a small `Figure` beside "Thinking…" in the chat, and `Spinner`, a tiny drawing
+of it, inside buttons and on a swipe's knob.
+
+`Aura` puts it behind a card on show, and only behind it, faint, so its petals or thorns just show past the edges. It never
+crosses the card's own text. Below 640px there's no room beside the card, so a smaller one rises whole from behind its top
+edge instead. It follows a swipe on every frame through a `feel` ref: thorns soften and it eases toward
+green as you swipe to allow, and it shrinks as you swipe to deny. Once answered it draws in under the card and is gone,
+while a small figure beside "Allowed" becomes the check. The figure is decorative: the same thing is always said in
+words.
 
 ## Colour
 
-All colours are OKLCH tokens, redefined under `.dark`. Components never use a literal colour.
+All colours are OKLCH tokens, redefined under `.dark`. Only the logo and the money card's green are fixed.
 
 | Token | Role |
 |---|---|
 | `--background`, `--card`, `--muted`, `--border` | Cool neutrals with a slight blue bias (hue 262–268). |
-| `--primary` / `--seal` | Cobalt. Approve buttons, the seal, focus rings. |
+| `--primary` / `--seal` | Cobalt. The primary button, the figure at rest, focus rings. |
 | `--allow` | Green: allowed. |
 | `--ask` | Amber: asks you. |
 | `--deny` | Red: blocked, refused, taken back, high risk. |
+| `--danger` | Red to put white on, the same in both themes: a high-risk swipe, its badge, an armed Deny. |
 | `--tile-<family>-from/to` | Gradient pairs for action tiles: `read` slate, `comment` sky, `merge` violet, `deploy` teal, `spend` coral, `policy` cobalt, `any` grey. |
 
 Decision colours are semantic and never decorative. Tile colours mean only "what kind of action".
 
 ## Type
 
-- **Onest** (variable) for everything you read. Headings use tight tracking (−0.015em) and `text-wrap: balance`.
+- **Onest** (variable), a sans serif, for everything you read. A page's title uses `okayed-display`: weight 650,
+  tracking −0.035em.
 - **JetBrains Mono** (variable) for ids, hashes, events and transcripts.
-- Sizes: 15px chat text and 17px card sentences, with Tailwind's scale elsewhere. Numbers that line up use
-  `tabular-nums`.
+- Sizes: 15px chat text, 17px beside a card, 22px for its question, with Tailwind's scale elsewhere. Numbers that line
+  up use `tabular-nums`.
 
-## Shape and motion
+## Shape
 
-- The base radius is 14px (`--radius`). Cards and tiles use `rounded-2xl`, tokens `rounded-md`, chips and status pills
-  `rounded-full`.
-- Two animations, both turned off for `prefers-reduced-motion`:
-  - `animate-rise`: a card arriving in the chat (6px, 360ms).
-  - `animate-seal`: the seal pressing down (scale and rotate with a slight overshoot, 520ms).
+The base radius is 14px (`--radius`). Buttons, chips, badges and segmented controls are pills. Fields are
+`rounded-xl`, tiles and steps `rounded-2xl`, and an approval card 26px. `shadow-sheet` lifts what asks for an answer,
+`shadow-danger` does it in red, and everything else sits flat on a border.
 
-  Nothing else moves except shadcn's own open and close transitions.
+## Motion
+
+Two curves: `ease-smooth` settles, and `ease-spring` settles with a little give.
+
+| | |
+|---|---|
+| `okayed-press` | What a finger presses gives a little and springs back: buttons, rule tiles, suggestions. |
+| `Thumb` | The selected item's ground slides to the next one: tabs, segmented controls, the sidebar. |
+| `Smooth` | A box follows its content's height, so a decided card folds instead of snapping. |
+| `animate-view`, `okayed-stagger` | A page arriving, and a grid or stack arriving one item after another. |
+| `animate-rise` | One thing arriving, such as a message or a card. |
+| `okayed-reveal` | A home page section coming in as you scroll to it, where the browser supports it. |
+
+In the chat and in Activity, a decided card stays two seconds (`useLinger`) so you see what it turned into.
+
+`prefers-reduced-motion` turns all of it off. The figure then holds still and changes at once.
 
 ## Components
 
@@ -74,6 +119,14 @@ A rounded square with a gradient by family and a white icon (`lucide`). Sizes `s
 | `spend.money` | credit card | spend |
 | a rule change | shield | policy |
 
+### Posture — `PostureSlider`
+
+One thick slider from Ask always, through Cautious, to Balanced, with the stop's name above it and one line below. The
+knob follows the finger and settles on the nearest stop. The fill runs from blue to violet, and at the last stop a few
+specks of light drift along it. It changes the rules when it's let go, not on the way, and
+swaps only the presets' own untouched rules: rules a person wrote or changed stay at every stop, and the line above the
+slider counts them. `posture-model.ts` is the plain logic. Give the move an Undo, as the Rules page does.
+
 ### Token — `Token`, `Choice`
 
 An inline value. Without `onClick` it's static; with `interactive` or `onClick` it's a button with a chevron.
@@ -83,16 +136,22 @@ An inline value. Without `onClick` it's static; with `interactive` or `onClick` 
 
 From top to bottom:
 
-1. Where: the service's tile and name ("Sites", "GitHub", a pack's title), "High risk" when it is, and ⓘ, which says
+1. Where: the service's tile and name ("Sites", "GitHub", a pack's title), a red "High risk" badge when it is, and ⓘ, which says
    how the answer is signed and what Always covers.
 2. The question, in plain words: "Allow **Assistant** to **deploy** example.com to production?" The agent is in
    one tone, the verb in another, and each exact target is underlined (`ApprovalQuestion`).
+   At high risk the verb is red and a line under it says what will happen ("This goes live to everyone who visits
+   example.com.").
 3. The agent's reason, in grey, because it's their claim.
 4. **Details**, a tap away: the scope chips (the commit, the use count, the time, the conditions), what was left out
-   of the model's draft, Allow without Face ID, and Make a rule… (the rule editor, prefilled).
+   of the model's draft, Allow without a passkey, and Make a rule… (the rule editor, prefilled).
 5. One decision: by default, swipe to decide (below). `flow`, `layout` and `actions` change how it looks and how it's
    made.
-6. Decided, it folds to a line: a tick that draws itself and what happened (`Decided`, `DoneMark`).
+6. Decided, it folds to a line: what happened, with a small figure beside it that becomes the
+   check, the loop or the cross (`Decided` with its own `mark`).
+
+`aura` shows the figure behind the card. It's for cards on show: the home page, the Settings preview and the component
+view. A card in use, in the chat or in Activity, goes without it.
 
 A payment (`spend.money`) is a **money card** instead (`MoneyCard`): a deep green wallet card, the same in both
 themes, with the amount big, what it's for, how it's paid, and **Swipe to pay** with **Not now** at the row's end. A
@@ -101,25 +160,27 @@ light sweeps across it once as it arrives. Decided, it folds to a small receipt 
 ### Swipe to decide — `SwipeDecide`
 
 Every approval's one gesture. The answer it names is a swipe right ("Swipe to allow", "Swipe to pay", "Swipe to
-connect"). The other answer is never a plain swipe or a tap, so neither is ever given by accident.
+connect"). The other answer is never a plain swipe or a tap, so neither is ever given by accident. Press anywhere on the
+track and the knob comes to your finger, so a swipe can start in the middle; a press alone, even at the far end, does nothing.
 
 | | On a card with Always | One row (no Always) |
 |---|---|---|
 | **Allow** | swipe right past 85% of the track | swipe right the full length; the track grows over Not now as you go |
 | **Always**, for how long | hold Always: its spans pop up as chips (1d, 30d, ∞); rest on one, slide up into the track and swipe right. Or tap Always and pick from the spans that replace the pills | — |
-| **Deny** | hold Deny: the track turns red, knob at the end; slide into it and swipe left. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
+| **Deny** | hold Deny: the track turns red; slide straight up into it, anywhere, and swipe left past 85%. Rest on a chip on the way to block requests like this for that long. Or tap Deny (it reads Cancel) and swipe left | hold Not now and slide left the full length, or tap it and swipe left |
 
 A chip is picked only when the finger rests on it (180 ms); passing over one picks nothing, and the pick stays until
 another is rested on. Lifted anywhere short of a swipe, nothing happens. A tapped Deny goes back to Allow after a few
 seconds with nothing done. The track always says what a swipe will do: "Pause on a choice" while nothing is picked,
 then "Swipe to allow for 30 days". With the keyboard, Enter on the track answers what it says, and the pills and
-spans are buttons. `light` puts it on a dark card. The rules are a pure, tested model (`swipe-model.ts`: `letGo`,
+spans are buttons. `light` puts it on a dark card. `danger` makes the track that allows red, and Deny's dark. `onFeel` reports the swipe
+as it moves. The rules are a pure, tested model (`swipe-model.ts`: `letGo`,
 `chipsOf`, `holdMove`, `holdCommits`…) so other renderers can reuse them.
 
 | Callback | Means |
 |---|---|
-| `onApprove()` | Allow this one request (Face ID follows). |
-| `onApprovePlain()` | Allow it without Face ID. |
+| `onApprove()` | Allow this one request (the passkey prompt follows). |
+| `onApprovePlain()` | Allow it without a passkey. |
 | `onDeny()` | Deny it. |
 | `onAlwaysAllow(seconds)` / `onAlwaysAllow(null)` | Always, for that long or until removed: a rule, and this one allowed. |
 | `onAlwaysAllow()` | Make a rule…: open the rule editor. |
@@ -140,7 +201,7 @@ their own too, and `actions` replaces the decision area entirely.
 A ticket with a dashed tear line:
 
 - the tile, what happened, and the agent
-- how it was okayed: with Face ID, or by your rules
+- how it was okayed: with a passkey, or by your rules
 - the time, uses spent, the grant id, and an Active, Used, Expired or Taken back badge, with **Take back** while
   it's active
 
@@ -148,8 +209,9 @@ It carries the seal when you approved it yourself.
 
 ### Rule tile — `RuleTile`, `NewRuleTile`
 
-A Shortcuts library tile: the family gradient, the icon, a decision pill (Allowed, Asks you, Blocked, Limit
-reached), a name and a one-line summary. The last tile in the grid is a dashed "+ New rule".
+A Shortcuts library tile: the family gradient, the action's icon as `Artwork` (larger than the tile, cut off at its top
+left, in a darker shade of it), a decision pill (Allowed, Asks you, Blocked, Limit reached), a name and a one-line
+summary. The last tile in the grid is a dashed "+ New rule".
 
 ### Rule editor — `RuleEditor`
 
@@ -228,7 +290,8 @@ npx shadcn add @okayed/okayed      # everything: theme, engine, primitives, swip
 | `okayed-engine` | The policy engine, pure TypeScript. |
 | `okayed-primitives` | Action tiles, avatars, tokens, the seal, verdict pills, steps. |
 | `swipe-decide` | Swipe to decide, and its gesture model. |
-| `money-card`, `done-mark` | The payment card, and the decided mark. |
+| `figure` | The living rosette, its loader and the okayed mark. |
+| `money-card`, `done-mark` | The payment card, and a small decided mark. |
 | `slide-to-confirm`, `hold-slide`, `approval-actions` | The button flows and their gestures. |
 | `approval-card`, `receipt-card`, `rule-tile`, `rule-editor` | The components, each with the shadcn pieces it needs. |
 | `approval-card-swipe`, `approval-card-pay`, `approval-card-row`, `approval-card-hold` | Examples of each configuration, in `components/okayed/examples/`, to start from. |

@@ -1,44 +1,29 @@
-import { ActionTile, AgentAvatar, ApprovalCard, KeyChip, agentName, type ApprovalFlow, type ApprovalLayout } from "@okayed/design/okayed";
+import { ActionTile, Loading, AgentAvatar, ApprovalCard, KeyChip, More, MoreList, agentName, type ApprovalFlow, type ApprovalLayout } from "@okayed/design/okayed";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { Button } from "@okayed/design/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@okayed/design/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@okayed/design/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@okayed/design/ui/item";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { DEFAULT_POSTURE, type Rule } from "@okayed/engine";
-import { ChevronRightIcon, CopyIcon, KeyRoundIcon, PlugIcon, RotateCcwIcon, ScanFaceIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, CopyIcon, PlugIcon, PlusIcon, UserRoundKeyIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Page, Section } from "../components/page";
 import { useOkayed } from "../lib/okayed";
 import { useApprovalStyle } from "../lib/style";
-import { passkeyName, passkeysSupported, setUpPasskey } from "../lib/passkey";
-
-const PRESETS: { name: string; text: string; rules: Rule[]; tone: "deploy" | "merge" | "read" }[] = [
-  { name: "Balanced", text: "Reads, comments, merges with passing checks and staging deploys are allowed. Production and money ask you.", rules: DEFAULT_POSTURE, tone: "deploy" },
-  {
-    name: "Cautious",
-    text: "Only reading is allowed. Everything else asks you.",
-    rules: [
-      { id: "cautious:read", effect: "allow", act: "github.read", note: "reading is allowed" },
-      { id: "cautious:spend", effect: "ask", act: "spend.money", note: "spending asks" },
-    ],
-    tone: "merge",
-  },
-  { name: "Ask for everything", text: "No rules. Every action asks you.", rules: [], tone: "read" },
-];
+import { passkeysSupported, setUpPasskey } from "../lib/passkey";
 
 export function SettingsView() {
   const okayed = useOkayed();
   const snap = okayed.snap;
   const [busy, setBusy] = useState(false);
-  if (!snap) return <Page title="Settings">{null}</Page>;
+  if (!snap) return <Page title="Settings"><Loading /></Page>;
   const setUp = async () => {
     setBusy(true);
     try {
       await setUpPasskey(okayed.session);
-      toast.success(`${passkeyName()} is ready.`);
+      toast.success("Your passkey is ready.");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -46,48 +31,31 @@ export function SettingsView() {
     }
   };
   return (
-    <Page title="Settings" description="How you allow things, which rules you start from, and which agents can ask.">
+    <Page title="Settings">
       <div className="space-y-10">
-        <Section title="Face ID" description="A passkey on this device signs each thing you allow. The signature covers exactly that request and travels with the permission, so anyone can check it later.">
+        <Section title="Passkey" description="It signs each thing you allow, and only that. On this device that may be Face ID, Touch ID or a security key.">
           <div className="space-y-2">
             {snap.passkeys.map((p) => (
               <Item key={p.id} variant="outline" className="bg-card">
-                <ItemMedia><ActionTile tone="policy" icon={<ScanFaceIcon />} size="sm" /></ItemMedia>
+                <ItemMedia><ActionTile tone="policy" icon={<UserRoundKeyIcon />} size="sm" /></ItemMedia>
                 <ItemContent>
                   <ItemTitle>{p.name}</ItemTitle>
-                  <ItemDescription>For {p.rpID} · added {new Date(p.createdAt * 1000).toLocaleDateString()}</ItemDescription>
+                  <ItemDescription>Added {new Date(p.createdAt * 1000).toLocaleDateString()}</ItemDescription>
                 </ItemContent>
                 <ItemActions><Button size="icon-sm" variant="ghost" aria-label="Remove passkey" onClick={() => okayed.run("DELETE", `/passkeys/${p.id}`, undefined, "Passkey removed.")}><Trash2Icon /></Button></ItemActions>
               </Item>
             ))}
             {passkeysSupported() ? (
-              <Button variant={snap.passkeys.length ? "outline" : "default"} onClick={setUp} disabled={busy}>{busy ? <Spinner /> : <ScanFaceIcon />}{snap.passkeys.length ? "Add another passkey" : `Set up ${passkeyName()}`}</Button>
+              <Button variant={snap.passkeys.length ? "outline" : "default"} onClick={setUp} disabled={busy}>{busy ? <Spinner /> : <UserRoundKeyIcon />}{snap.passkeys.length ? "Add another" : "Set up a passkey"}</Button>
             ) : (
-              <p className="text-muted-foreground text-sm">This browser can't create passkeys, so allowing here is a plain tap.</p>
+              <p className="text-muted-foreground text-sm">This browser has no passkeys, so a tap allows.</p>
             )}
           </div>
         </Section>
 
         <ApprovalButtons />
 
-        <Section title="Presets" description="Start over from a preset. It replaces your rules, and you can change any of them afterwards.">
-          <div className="grid gap-3 md:grid-cols-3">
-            {PRESETS.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                onClick={() => okayed.run("PUT", "/policy", { rules: p.rules }, `Switched to ${p.name.toLowerCase()}.`)}
-                className="flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm"
-              >
-                <ActionTile tone={p.tone} icon={<KeyRoundIcon />} size="sm" />
-                <span className="font-semibold">{p.name}</span>
-                <span className="text-muted-foreground text-sm">{p.text}</span>
-              </button>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Agents" description="Agents that can ask you for permission. The assistant is the one in Chat; connect your own over MCP." action={<div className="flex gap-2"><TrustWorkload /><ConnectAgent /></div>}>
+        <Section title="Agents" description="Who can ask you for permission. Connect your own over MCP." action={<AddAgent />}>
           <div className="space-y-2">
             {[...new Set(["agent:assistant", ...snap.targets.agents, ...snap.agents.map((a) => a.id)])].map((id) => (
               <Item key={id} variant="outline" className="bg-card">
@@ -96,8 +64,8 @@ export function SettingsView() {
                   <ItemTitle>{agentName(id)}</ItemTitle>
                   <ItemDescription>{(() => {
                     const a = snap.agents.find((x) => x.id === id);
-                    if (!a) return "The demo assistant in Chat";
-                    const how = a.workload ? `Proves itself as ${a.workload.subject}, from ${new URL(a.workload.issuer).hostname}` : "Connected with a token";
+                    if (!a) return "In Chat";
+                    const how = a.workload ? a.workload.subject : "With a token";
                     return a.groups?.length ? `${how} · in ${a.groups.join(", ")}` : how;
                   })()}</ItemDescription>
                 </ItemContent>
@@ -109,40 +77,24 @@ export function SettingsView() {
           </div>
         </Section>
 
-        {!okayed.session.access && (
-          <Section title="Start over" description="To clear just the conversation, use Reset chat at the top of Chat.">
-            <ResetDemo />
-          </Section>
-        )}
-
-        <Section title="Account" description="This demo account is anonymous. A company would sign people in with its own identity provider, with limits from their groups.">
-          <Item variant="outline" className="bg-card">
-            <ItemMedia><ActionTile tone="policy" icon={<KeyRoundIcon />} size="sm" /></ItemMedia>
-            <ItemContent>
-              <ItemTitle>{okayed.session.access ? "Signed in with your organization" : "Anonymous demo account"}</ItemTitle>
-              <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                Account <KeyChip value={snap.userId} /> Signing key <KeyChip value={snap.issuer} />
-              </ItemDescription>
-            </ItemContent>
-          </Item>
-          <a href="playground/#orgs" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
-            See how Okta, Entra, Google and OAuth plug in, and which key signs what<ChevronRightIcon className="size-4" />
-          </a>
-          <Collapsible className="group rounded-2xl border bg-card">
-            <CollapsibleTrigger className="flex w-full items-center gap-2 p-4 text-left font-medium text-sm">
-              Advanced
-              <ChevronRightIcon className="ml-auto size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <dl className="grid gap-x-6 gap-y-2 px-4 pb-4 text-sm md:grid-cols-[max-content_1fr]">
+        <Section title="Account">
+          <MoreList>
+            {!okayed.session.access && <ResetDemo />}
+            <More title="Advanced">
+              <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[max-content_1fr]">
+                <dt className="text-muted-foreground">Account</dt>
+                <dd><KeyChip value={snap.userId} /></dd>
+                <dt className="text-muted-foreground">Signing key</dt>
+                <dd><KeyChip value={snap.issuer} /></dd>
                 <dt className="text-muted-foreground">Server</dt>
                 <dd className="break-all font-mono text-xs">{okayed.session.api}</dd>
                 <dt className="text-muted-foreground">Reads your words with</dt>
                 <dd>{snap.drafter}</dd>
               </dl>
-            </CollapsibleContent>
-          </Collapsible>
-          <Button variant="ghost" className="text-muted-foreground" onClick={okayed.signOut}>Sign out on this device</Button>
+              <a href="/playground/#orgs" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">Company sign-in<ChevronRightIcon className="size-4" /></a>
+            </More>
+            <button type="button" onClick={okayed.signOut} className="flex min-h-12 w-full items-center px-4 text-left font-medium text-sm outline-none hover:bg-muted/40 focus-visible:bg-muted/40">Sign out</button>
+          </MoreList>
         </Section>
       </div>
     </Page>
@@ -163,77 +115,87 @@ function ResetDemo() {
     }
   };
   return (
-    <Item variant="outline" className="bg-card">
-      <ItemContent>
-        <ItemTitle>Reset demo</ItemTitle>
-        <ItemDescription>Everything back to the start: chat, rules, permissions, history and passkeys.</ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        <Dialog>
-          <DialogTrigger asChild><Button variant="outline" size="sm" className="text-deny"><RotateCcwIcon />Reset</Button></DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Reset the demo?</DialogTitle>
-              <DialogDescription>Every permission your agents hold is taken back, and you start again on a fresh demo account with the starting rules. You'll set up {passkeyName()} again.</DialogDescription>
-            </DialogHeader>
-            <Button variant="destructive" onClick={reset} disabled={busy}>{busy && <Spinner />}Reset everything</Button>
-          </DialogContent>
-        </Dialog>
-      </ItemActions>
-    </Item>
+    <Dialog>
+      <DialogTrigger className="flex min-h-12 w-full items-center px-4 text-left font-medium text-sm outline-none hover:bg-muted/40 focus-visible:bg-muted/40">Reset demo</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Reset the demo?</DialogTitle>
+          <DialogDescription>Your chat, rules, permissions, history and passkeys are cleared.</DialogDescription>
+        </DialogHeader>
+        <Button variant="destructive" onClick={reset} disabled={busy}>{busy && <Spinner />}Reset everything</Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 /** How approval cards decide, on this device: the layout of the buttons, and tap, swipe or hold-and-slide. */
 function ApprovalButtons() {
   const [style, setStyle] = useApprovalStyle();
-  const [log, setLog] = useState("Try it: nothing here is sent anywhere.");
+  const [log, setLog] = useState("");
+  const [trying, setTrying] = useState(false);
   const days = (t?: number | null) => (t === undefined ? "opens the editor" : t === null ? "with no end" : t >= 86400 ? `for ${t / 86400} day${t === 86400 ? "" : "s"}` : `for ${t / 3600} hour${t === 3600 ? "" : "s"}`);
   return (
     <Section
       title="Approvals"
-      description="How cards ask you to decide on this device. Swipe: swipe right to allow. Hold Always, rest on how long, then slide up and swipe; hold Deny to swipe left, resting on how long to block requests like it."
+      description="Swipe right to allow. Hold Always or Deny to choose how long."
     >
-      <div className="grid gap-4 md:grid-cols-[1fr_minmax(0,28rem)]">
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <div className="font-medium text-sm">To decide</div>
-            <ToggleGroup type="single" variant="outline" value={style.flow === "swipe" ? "swipe" : "tap"} onValueChange={(v) => v && setStyle({ ...style, flow: v as ApprovalFlow })}>
-              <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>
-              <ToggleGroupItem value="tap">Buttons</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-          {style.flow !== "swipe" && (
-            <div className="space-y-1.5">
-              <div className="font-medium text-sm">Buttons</div>
-              <ToggleGroup type="single" variant="outline" value={style.layout} onValueChange={(v) => v && setStyle({ ...style, layout: v as ApprovalLayout })}>
-                <ToggleGroupItem value="stack">Stacked</ToggleGroupItem>
-                <ToggleGroupItem value="row">In a row</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-          )}
-          <p className="text-muted-foreground text-sm" aria-live="polite">{log}</p>
-        </div>
-        <ApprovalCard
-          agent="agent:assistant"
-          act="site.deploy"
-          res={["site:example.com/production"]}
-          uses={1}
-          ttl={1800}
-          when={[]}
-          risk="high"
-          why="I want to ship the latest build to production."
-          state="pending"
-          passkey="ready"
-          layout={style.layout}
-          flow={style.flow}
-          onApprove={() => setLog("Allowed once.")}
-          onDeny={() => setLog("Denied.")}
-          onAlwaysAllow={(t) => setLog(`Always allow: ${days(t)}.`)}
-          onBlock={(t) => setLog(`Block: ${days(t)}.`)}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup type="single" variant="outline" value={style.flow === "swipe" ? "swipe" : "tap"} onValueChange={(v) => v && setStyle({ ...style, flow: v as ApprovalFlow })} aria-label="To decide">
+          <ToggleGroupItem value="swipe">Swipe</ToggleGroupItem>
+          <ToggleGroupItem value="tap">Buttons</ToggleGroupItem>
+        </ToggleGroup>
+        {style.flow !== "swipe" && (
+          <ToggleGroup type="single" variant="outline" value={style.layout} onValueChange={(v) => v && setStyle({ ...style, layout: v as ApprovalLayout })} aria-label="Buttons">
+            <ToggleGroupItem value="stack">Stacked</ToggleGroupItem>
+            <ToggleGroupItem value="row">In a row</ToggleGroupItem>
+          </ToggleGroup>
+        )}
+        <Button variant="ghost" aria-expanded={trying} onClick={() => setTrying(!trying)}>{trying ? "Done" : "Try it"}</Button>
       </div>
+      {trying && (
+        <div className="max-w-md space-y-3 pt-1">
+          <ApprovalCard
+            agent="agent:assistant"
+            act="site.deploy"
+            res={["site:example.com/production"]}
+            uses={1}
+            ttl={1800}
+            when={[]}
+            risk="high"
+            why="I want to ship the latest build to production."
+            state="pending"
+            aura
+            className="max-sm:mt-20"
+            passkey="ready"
+            layout={style.layout}
+            flow={style.flow}
+            onApprove={() => setLog("Allowed once.")}
+            onDeny={() => setLog("Denied.")}
+            onAlwaysAllow={(t) => setLog(`Always allow: ${days(t)}.`)}
+            onBlock={(t) => setLog(`Block: ${days(t)}.`)}
+          />
+          <p className="min-h-5 text-center text-muted-foreground text-sm" aria-live="polite">{log}</p>
+        </div>
+      )}
     </Section>
+  );
+}
+
+/** Two ways in for an agent, behind one button. */
+function AddAgent() {
+  const [adding, setAdding] = useState<"agent" | "workflow" | null>(null);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="outline" size="sm"><PlusIcon />Add</Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setAdding("agent")}><PlugIcon />Connect an agent</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setAdding("workflow")}><ShieldCheckIcon />Trust a workflow</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConnectAgent open={adding === "agent"} setOpen={(o) => setAdding(o ? "agent" : null)} />
+      <TrustWorkload open={adding === "workflow"} setOpen={(o) => setAdding(o ? "workflow" : null)} />
+    </>
   );
 }
 
@@ -243,9 +205,8 @@ const GITHUB_ACTIONS = "https://token.actions.githubusercontent.com";
  * Trust a CI workflow (or any workload) to act as an agent by the identity token its platform gives it: nothing to
  * store in CI, and the token lives minutes.
  */
-function TrustWorkload() {
+function TrustWorkload({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
   const okayed = useOkayed();
-  const [open, setOpen] = useState(false);
   const [issuer, setIssuer] = useState(GITHUB_ACTIONS);
   const [subject, setSubject] = useState("");
   const [name, setName] = useState("");
@@ -255,11 +216,10 @@ function TrustWorkload() {
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="outline" size="sm"><ShieldCheckIcon />Trust a workflow</Button></DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Trust a workflow</DialogTitle>
-          <DialogDescription>A CI job proves who it is with a short-lived token from its platform, so there's no secret to store. It becomes one of your agents and asks like any other.</DialogDescription>
+          <DialogDescription>It signs in with its own short-lived token, so there's no secret to store.</DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), void save())}>
           <ToggleGroup type="single" variant="outline" size="sm" value={issuer === GITHUB_ACTIONS ? "gha" : "other"} onValueChange={(v) => v && setIssuer(v === "gha" ? GITHUB_ACTIONS : "https://")}>
@@ -280,7 +240,7 @@ function TrustWorkload() {
   );
 }
 
-function ConnectAgent() {
+function ConnectAgent({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
   const okayed = useOkayed();
   const [name, setName] = useState("");
   const [minted, setMinted] = useState<{ id: string; token: string } | null>(null);
@@ -289,22 +249,19 @@ function ConnectAgent() {
     : "";
   const remote = `${okayed.session.api}/mcp`;
   return (
-    <Dialog onOpenChange={(o) => !o && (setMinted(null), setName(""))}>
-      <DialogTrigger asChild><Button variant="outline" size="sm"><PlugIcon />Connect an agent</Button></DialogTrigger>
+    <Dialog open={open} onOpenChange={(o) => (setOpen(o), !o && (setMinted(null), setName("")))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Connect an agent</DialogTitle>
-          <DialogDescription>Any MCP client can connect by URL: it signs in through okayed, and you allow it here. Or mint a token for a local MCP server.</DialogDescription>
+          <DialogDescription>Add this URL to Claude, Cursor or any MCP client.</DialogDescription>
         </DialogHeader>
         <div className="space-y-2 rounded-xl border p-3">
-          <p className="font-medium text-sm">Remote MCP server</p>
           <div className="flex gap-2">
             <Input readOnly value={remote} className="font-mono text-xs" aria-label="MCP server URL" />
             <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(remote).then(() => toast.success("Copied."), () => toast.error("Couldn't copy; select the text instead."))}><CopyIcon />Copy</Button>
           </div>
-          <p className="text-muted-foreground text-xs">Add it to Claude, Cursor or any MCP client. It opens okayed to ask you, then shows up under Agents.</p>
         </div>
-        <p className="font-medium text-sm">Or a local MCP server, with a token</p>
+        <p className="font-medium text-sm">Or a local one, with a token</p>
         {!minted ? (
           <form className="flex gap-2" onSubmit={async (e) => (e.preventDefault(), setMinted((await okayed.run<{ id: string; token: string }>("POST", "/agents", { name })) ?? null))}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Agent name, e.g. ci-bot" aria-label="Agent name" />

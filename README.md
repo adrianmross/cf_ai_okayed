@@ -6,19 +6,19 @@ merge runs.
 
 [Demo](https://okayed.winter-tooth-73af.workers.dev) · [Playground](https://okayed.winter-tooth-73af.workers.dev/playground/)
 
-![The demo chat: a merge allowed by a rule, a deploy approved with Face ID, and a purchase turned down](docs/img/demo-chat.png)
+![The demo chat: a merge allowed by a rule, a deploy approved with a passkey, and a purchase turned down](docs/img/demo-chat.png)
 
 ## How it works
 
 1. The agent asks to do one thing to one exact target, such as a PR at a commit.
-2. Your rules allow it, block it, or send you a card. You approve the card with Face ID or another passkey.
+2. Your rules allow it, block it, or send you a card. You approve the card with a passkey, such as Face ID or Touch ID.
 3. okayed signs a grant, and the tool uses it up before it acts. You can revoke a grant any time before that.
 
 You can also type or say what you want. A language model drafts a grant from your words, then ordinary code in
 [`packages/engine`](packages/engine) trims the draft to what you said. The model can't approve anything. Here a
 prompt injection asked for a second repo, 32 years and 9,999 uses:
 
-![The playground: the injected draft on the left, and on the right a card for one merge with the rest crossed out](docs/img/playground.png)
+![The playground: a person’s answer with an injected order in it, the one merge they’d confirm, and a list of what okayed left out](docs/img/playground.png)
 
 [docs/design.md](docs/design.md) has the reasoning and [docs/grant-format.md](docs/grant-format.md) has the format.
 

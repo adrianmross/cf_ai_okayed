@@ -2,7 +2,7 @@ import { MoreHorizontalIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
 import { actionMeta } from "./actions";
-import { VERDICT } from "./primitives";
+import { Artwork, VERDICT } from "./primitives";
 
 export interface RuleTileProps extends ComponentProps<"button"> {
   act: string;
@@ -13,7 +13,7 @@ export interface RuleTileProps extends ComponentProps<"button"> {
 }
 
 
-/** A rule in the library, as Shortcuts shows a shortcut: a colour, an icon, a name, and what it does. */
+/** A rule in the library, as Shortcuts shows a shortcut: a colour, its icon large and cut off by the edge, a name, and what it does. */
 export function RuleTile({ act, title, subtitle, effect, spent, className, ...props }: RuleTileProps) {
   const meta = actionMeta(act);
   const Icon = meta.icon;
@@ -22,13 +22,15 @@ export function RuleTile({ act, title, subtitle, effect, spent, className, ...pr
       type="button"
       data-tone={effect === "deny" ? "any" : meta.tone}
       className={cn(
-        "okayed-tile group relative flex aspect-[1.55] w-full flex-col justify-between rounded-2xl p-3.5 text-left shadow-sm outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "okayed-tile group relative isolate flex aspect-[1.55] w-full flex-col justify-between max-sm:aspect-[1.3] rounded-2xl p-3.5 text-left shadow-sm outline-none okayed-press hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
       {...props}
     >
-      <span className="flex items-start justify-between">
-        <Icon className="size-6" strokeWidth={2.2} />
+      <Artwork className="text-[color-mix(in_oklab,var(--tile-to)_84%,black)] [&>svg]:-left-[11%] [&>svg]:-top-[23%] [&>svg]:h-[116%] [&>svg]:origin-top-left [&>svg]:w-auto [&>svg]:transition-[scale] [&>svg]:duration-500 [&>svg]:ease-smooth motion-safe:group-hover:[&>svg]:scale-105">
+        <Icon strokeWidth={1.9} />
+      </Artwork>
+      <span className="flex items-start justify-end">
         <span className="flex items-center gap-1">
           <span className={cn("rounded-full bg-white/20 px-2 py-0.5 font-medium text-[11px] backdrop-blur-sm", spent && "bg-black/25")}>{spent ? "Limit reached" : VERDICT[effect].label}</span>
           <MoreHorizontalIcon className="size-5 opacity-70" />
@@ -36,7 +38,7 @@ export function RuleTile({ act, title, subtitle, effect, spent, className, ...pr
       </span>
       <span>
         <span className="block font-semibold text-[15px] leading-tight">{title}</span>
-        <span className="mt-0.5 block truncate text-[13px] text-white/80">{subtitle}</span>
+        {subtitle && <span className="mt-0.5 block truncate text-[13px] text-white/80">{subtitle}</span>}
       </span>
     </button>
   );
@@ -47,7 +49,7 @@ export function NewRuleTile({ className, children = "New rule", ...props }: Comp
   return (
     <button
       type="button"
-      className={cn("flex aspect-[1.55] w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed text-muted-foreground transition hover:border-primary/50 hover:text-primary", className)}
+      className={cn("flex aspect-[1.55] w-full flex-col items-center max-sm:aspect-[1.3] justify-center gap-1 rounded-2xl border-2 border-dashed okayed-press text-muted-foreground hover:border-primary/50 hover:text-primary", className)}
       {...props}
     >
       <span className="text-3xl leading-none">+</span>

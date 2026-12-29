@@ -1,14 +1,15 @@
 import type { Card, GrantRecord } from "@okayed/core";
-import { ApprovalCard, ReceiptCard, type ApprovalState } from "@okayed/design/okayed";
+import { ApprovalCard, Loading, ReceiptCard, type ApprovalState } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@okayed/design/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@okayed/design/ui/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@okayed/design/ui/empty";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@okayed/design/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@okayed/design/ui/tabs";
 import { CATALOG, labelRes } from "@okayed/engine";
 import { OctagonXIcon } from "lucide-react";
 import { useState } from "react";
 import { useRuleFromCard } from "../components/always-allow";
+import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { Page } from "../components/page";
 import { useOkayed } from "../lib/okayed";
@@ -24,7 +25,7 @@ export function grantTitle(g: GrantRecord): string {
 
 export function grantVia(g: GrantRecord): string {
   const a = g.grant.assurance;
-  return a.method === "webauthn" ? "with Face ID" : a.method === "policy" ? "by your rules" : "by you";
+  return a.method === "webauthn" ? "with a passkey" : a.method === "policy" ? "by your rules" : "by you";
 }
 
 function stateOf(c: Card): ApprovalState {
@@ -43,8 +44,12 @@ export function ActivityView() {
   const [event, setEvent] = useState<GrantRecord | null>(null);
   const { alwaysAllow, block, editor } = useRuleFromCard();
   const [style] = useApprovalStyle();
-  if (!snap) return <Page title="Activity">{null}</Page>;
-  const waiting = snap.cards.filter((c) => c.status === "open" && c.kind === "grant" && c.draft);
+  const open = (snap?.cards ?? []).filter((c) => c.kind === "grant" && c.draft && (c.status === "open" || c.status === "confirming"));
+  // One you just decided stays a moment, to be seen turning into its answer.
+  const shown = useLinger(open.map((c) => c.id));
+  if (!snap) return <Page title="Activity"><Loading /></Page>;
+  const waiting = open.filter((c) => c.status === "open");
+  const cards = snap.cards.filter((c) => shown.includes(c.id));
   const active = snap.grants.filter((g) => g.status === "active");
   const byDay = new Map<string, typeof snap.grants>();
   for (const g of snap.grants.filter((x) => x.status !== "active")) byDay.set(day(g.grant.nbf), [...(byDay.get(day(g.grant.nbf)) ?? []), g]);
@@ -68,7 +73,6 @@ export function ActivityView() {
   return (
     <Page
       title="Activity"
-      description="What's waiting for you, what your agents can do right now, and everything that happened."
       actions={<StopEverything paused={snap.paused} />}
     >
       <Tabs defaultValue={waiting.length ? "waiting" : active.length ? "permissions" : "history"}>
@@ -78,11 +82,11 @@ export function ActivityView() {
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="waiting" className="mt-4">
-          {waiting.length === 0 ? (
-            <Empty className="border"><EmptyHeader><EmptyTitle>Nothing is waiting for you</EmptyTitle><EmptyDescription>When an agent asks for something your rules don't cover, it shows up here and in the chat.</EmptyDescription></EmptyHeader></Empty>
+          {cards.length === 0 ? (
+            <Empty className="border"><EmptyHeader><EmptyTitle>Nothing is waiting for you</EmptyTitle></EmptyHeader></Empty>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {waiting.map((c) => (
+              {cards.map((c) => (
                 <ApprovalCard
                   key={c.id}
                   agent={c.draft!.aud}
@@ -110,13 +114,13 @@ export function ActivityView() {
         </TabsContent>
         <TabsContent value="permissions" className="mt-4 space-y-2">
           {active.length === 0 ? (
-            <Empty className="border"><EmptyHeader><EmptyTitle>No active permissions</EmptyTitle><EmptyDescription>When you or a rule allows something, the agent gets a one-time permission. It stays here until it's used, expires or you take it back.</EmptyDescription></EmptyHeader></Empty>
+            <Empty className="border"><EmptyHeader><EmptyTitle>No active permissions</EmptyTitle></EmptyHeader></Empty>
           ) : (
             active.map(receipt)
           )}
         </TabsContent>
         <TabsContent value="history" className="mt-4 space-y-6">
-          {byDay.size === 0 && <Empty className="border"><EmptyHeader><EmptyTitle>Nothing yet</EmptyTitle><EmptyDescription>Every permission, whether you or a rule allowed it, leaves a signed receipt here once it's used or expires.</EmptyDescription></EmptyHeader></Empty>}
+          {byDay.size === 0 && <Empty className="border"><EmptyHeader><EmptyTitle>Nothing yet</EmptyTitle></EmptyHeader></Empty>}
           {[...byDay].map(([d, gs]) => (
             <section key={d} className="space-y-2">
               <h2 className="font-medium text-muted-foreground text-sm">{d}</h2>
@@ -144,7 +148,7 @@ export function ActivityView() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           <SheetHeader>
             <SheetTitle>Signed permission</SheetTitle>
-            <SheetDescription>okayed signs every permission as a grant: a Nostr event (kind 4841) that expires on its own (NIP-40). Anyone can check the signature; only okayed can spend its uses.</SheetDescription>
+            <SheetDescription>Anyone can check its signature. Only okayed can spend it.</SheetDescription>
           </SheetHeader>
           {event && (
             <div className="space-y-3 px-4 pb-6">
@@ -173,7 +177,7 @@ function StopEverything({ paused }: { paused: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Stop everything?</DialogTitle>
-          <DialogDescription>Every active permission is taken back at once, and your rules stop allowing things on their own until you resume. Agents will have to ask you for everything.</DialogDescription>
+          <DialogDescription>Every permission is taken back, and agents ask you for everything until you resume.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>

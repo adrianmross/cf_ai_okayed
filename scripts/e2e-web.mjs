@@ -1,6 +1,6 @@
 // The demo in a real browser, end to end: node scripts/e2e-web.mjs [web-url]
 // Needs the Worker (wrangler dev --env local) and the web app (vite) running. A virtual platform authenticator
-// stands in for Face ID, so the passkey ceremony is the real WebAuthn one.
+// stands in for the passkey, so the passkey ceremony is the real WebAuthn one.
 import { chromium } from "playwright";
 
 const WEB = process.argv[2] ?? "http://localhost:5173";
@@ -34,6 +34,13 @@ async function latestTrack(name) {
   await track.waitFor({ timeout: 20000 });
   await track.scrollIntoViewIfNeeded();
   await page.waitForTimeout(900);
+  // Still moving on a slow machine: wait until it has stayed put, as a person would.
+  for (let i = 0, still = 0, last = ""; still < 4 && i < 60; i++) {
+    const at = JSON.stringify(await track.boundingBox());
+    still = at === last ? still + 1 : 0;
+    last = at;
+    await page.waitForTimeout(100);
+  }
   return track;
 }
 
@@ -84,7 +91,7 @@ try {
   check(await page.isVisible("text=High risk") && await page.isVisible("text=/Allow Assistant to deploy/"), "a production deploy asks, with a high-risk approval card in plain words");
   await drag(await allow.boundingBox(), true);
   await page.waitForSelector("text=Deployed example.com to production.", { timeout: 30000 });
-  check(await page.isVisible("text=with Face ID"), "swiping allows it with Face ID (a passkey bound to the request), and the assistant carries on");
+  check(await page.isVisible("text=with a passkey"), "swiping allows it with a passkey bound to the request, and the assistant carries on");
 
   await say("Buy example.org for $12");
   await latestTrack("Pay $12.00");
@@ -98,7 +105,7 @@ try {
   await holdAndSwipe("Always", "forever", await latestTrack("Allow once"), true);
   await page.waitForSelector("text=Rule added: allowed from now on.", { timeout: 10000 });
   await page.waitForFunction(() => document.body.innerText.split("Deployed example.com to production.").length > 2, null, { timeout: 30000 });
-  check(true, "holding Always, resting on ∞ and swiping makes a rule and allows this one with one Face ID");
+  check(true, "holding Always, resting on ∞ and swiping makes a rule and allows this one with one passkey prompt");
 
   await say("Deploy buzz.dev to production");
   await holdAndSwipe("Deny", "day", await latestTrack("Allow once"), false);
@@ -106,16 +113,31 @@ try {
   await page.waitForFunction(() => document.body.innerText.split("Okay, I won't").length > 2, null, { timeout: 20000 });
   check(true, "holding Deny, resting on 1d and swiping left blocks requests like it for a day, and refuses this one");
 
-  await page.click('button:has-text("Transcript")');
-  check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's Face ID assurance");
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), "a long chat scrolls inside its own page, so a new card is never below the screen");
 
-  await page.goto(`${WEB}/#activity`);
+  await page.getByRole("button", { name: "Suggestions" }).click({ timeout: 15000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Read the okayed repo" }).click();
+  check(await page.getByText("12 open issues").waitFor({ timeout: 20000 }).then(() => true, () => false), "left alone, the message box offers suggestions in a bubble, and picking one sends it");
+
+  await page.click('button:has-text("Transcript")');
+  check(await page.isVisible("text=/\"assurance\": \"webauthn\"/"), "the transcript records the grant's passkey assurance");
+
+  await page.click('a[title="Home"]');
+  await page.click('button:has-text("Open the demo")');
+  await page.waitForSelector("text=Deploy buzz.dev to production", { timeout: 20000 });
+  check(new URL(page.url()).pathname === "/chat", "the home page stays at /, and opens the demo at /chat as it was");
+  await page.goBack();
+  await page.waitForSelector('button:has-text("Open the demo")', { timeout: 20000 });
+  check(new URL(page.url()).pathname === "/", "going back shows the home page again");
+
+  await page.goto(`${WEB}/activity`);
   await page.click('button[role="tab"]:has-text("History")');
   await page.waitForSelector("text=/^[0-9a-f]{8}…[0-9a-f]{4}$/", { timeout: 10000 });
   const receipts = await page.locator("text=/^[0-9a-f]{8}…[0-9a-f]{4}$/").count();
   check(receipts >= 3, `History keeps a signed receipt for each permission (${receipts})`);
 
   await page.goto(`${WEB}/#rules`);
+  check(await page.waitForURL("**/rules", { timeout: 5000 }).then(() => true, () => false), "an old link to a view (/#rules) opens it at its own path");
   const rule = await page.waitForSelector("text=Deploy to production", { timeout: 10000 }).catch(() => null);
   check(rule !== null, "the new rule is in Rules");
   check(await page.locator("button", { hasText: "Deploy" }).filter({ hasText: "Blocked" }).count() >= 1, "so is the block, as a Blocked tile");
@@ -124,8 +146,19 @@ try {
   await page.click('button:has-text("Save")');
   await page.waitForSelector("text=Rule saved.", { timeout: 10000 });
   check(true, "a rule can be changed in the Shortcuts-style editor");
+
+  const tiles = () => page.locator("button.okayed-tile:visible").count();
+  const all = await tiles();
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await page.waitForSelector("text=/Everything asks you\\. Plus 3 of your own/", { timeout: 10000 });
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length < n, all, { timeout: 10000 });
+  check((await tiles()) === 3, "the slider moves to Ask always, and keeps the three rules that are the person's own");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await page.waitForFunction((n) => [...document.querySelectorAll("button.okayed-tile")].filter((e) => e.offsetWidth).length === n, all, { timeout: 10000 });
+  check(true, "and Undo brings back the rules as they were");
 } catch (e) {
-  check(false, `the flow ran to the end (${e.message.split("\n")[0]})`);
+  check(false, `the flow ran to the end (${e.stack.replace(/\n\s*/g, " | ").slice(0, 700)})`);
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
 }
 check(errors.length === 0, `no page errors${errors.length ? `: ${errors[0]}` : ""}`);

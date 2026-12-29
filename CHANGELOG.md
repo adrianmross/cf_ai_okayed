@@ -15,4 +15,6 @@ This will be 0.1.0, the first release.
 - **Agents:** remote MCP over OAuth, MCP over stdio, an HTTP API and a TypeScript client.
 - **Connectors:** GitHub merges, Cloudflare Pages and DNS, and Slack posts, plus capability packs for other actions.
 - **Organizations:** limits by group from SCIM, OIDC, SAML attributes or Cloudflare Access.
+- **Design:** one look for the app, the playground and the home page, with a living figure that shows a request's risk
+  and becomes its answer ([design system](docs/design-system.md)).
 - **Runtimes:** a Cloudflare Worker with the full demo, and the API on Node with SQLite.

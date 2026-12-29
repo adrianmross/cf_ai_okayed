@@ -1,8 +1,8 @@
 /*
  * okayed design system.
  *
- * Calm, cool neutrals so the decisions stand out; one cobalt "seal" accent for the act of approving; Shortcuts-style
- * gradient tiles that say what kind of action something is at a glance. Semantic colours (go ahead, asks, never) are
+ * Calm, cool neutrals so the decisions stand out; one cobalt accent; Shortcuts-style gradient tiles that say
+ * what kind of action something is at a glance; and motion that settles rather than stops. Semantic colours (go ahead, asks, never) are
  * separate from the accent. Variable names follow shadcn/ui so its components read them directly.
  */
 @import "tailwindcss";
@@ -22,6 +22,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.02 268);
   --primary: oklch(0.52 0.19 266);
+  /* The ends of the posture slider's fill. */
+  --posture-near: oklch(0.66 0.14 262);
+  --posture-far: oklch(0.55 0.23 295);
   --primary-foreground: oklch(0.985 0.005 266);
   --secondary: oklch(0.955 0.008 262);
   --secondary-foreground: oklch(0.27 0.02 268);
@@ -35,22 +38,24 @@
   --ring: oklch(0.6 0.16 266);
 
   /* Decisions. */
-  --allow: oklch(0.6 0.14 158);
+  --allow: oklch(0.53 0.13 157);
   --ask: oklch(0.7 0.15 72);
-  --deny: oklch(0.58 0.21 25);
+  --deny: oklch(0.55 0.21 26);
+  /* Red to put white on, the same in both themes. */
+  --danger: oklch(0.55 0.21 26);
   --seal: var(--primary);
 
   /* Action tiles: a two-stop gradient per family, as Shortcuts colours its actions. */
-  --tile-read-from: oklch(0.62 0.05 255);
-  --tile-read-to: oklch(0.5 0.06 260);
-  --tile-comment-from: oklch(0.72 0.13 225);
-  --tile-comment-to: oklch(0.6 0.15 240);
+  --tile-read-from: oklch(0.62 0.055 258);
+  --tile-read-to: oklch(0.49 0.065 262);
+  --tile-comment-from: oklch(0.68 0.14 232);
+  --tile-comment-to: oklch(0.54 0.16 248);
   --tile-merge-from: oklch(0.6 0.19 290);
   --tile-merge-to: oklch(0.5 0.21 275);
-  --tile-deploy-from: oklch(0.72 0.13 185);
-  --tile-deploy-to: oklch(0.58 0.12 200);
-  --tile-spend-from: oklch(0.74 0.16 45);
-  --tile-spend-to: oklch(0.62 0.2 15);
+  --tile-deploy-from: oklch(0.68 0.125 180);
+  --tile-deploy-to: oklch(0.53 0.105 200);
+  --tile-spend-from: oklch(0.7 0.17 42);
+  --tile-spend-to: oklch(0.57 0.2 18);
   --tile-policy-from: oklch(0.6 0.16 266);
   --tile-policy-to: oklch(0.48 0.18 268);
   --tile-any-from: oklch(0.6 0.02 262);
@@ -80,6 +85,8 @@
   --popover: oklch(0.22 0.016 268);
   --popover-foreground: oklch(0.95 0.006 262);
   --primary: oklch(0.68 0.16 266);
+  --posture-near: oklch(0.56 0.14 262);
+  --posture-far: oklch(0.72 0.17 298);
   --primary-foreground: oklch(0.17 0.03 268);
   --secondary: oklch(0.26 0.016 268);
   --secondary-foreground: oklch(0.95 0.006 262);
@@ -128,6 +135,7 @@
   --color-allow: var(--allow);
   --color-ask: var(--ask);
   --color-deny: var(--deny);
+  --color-danger: var(--danger);
   --color-seal: var(--seal);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -149,8 +157,18 @@
   --radius-xl: var(--radius);
   --radius-2xl: calc(var(--radius) + 6px);
 
+  --shadow-danger: 0 1px 2px oklch(0.4 0.15 26 / 12%), 0 14px 36px -16px oklch(0.5 0.2 26 / 30%);
+  --shadow-sheet: 0 1px 2px oklch(0.3 0.05 266 / 6%), 0 16px 40px -16px oklch(0.3 0.08 266 / 22%);
+
+  /* Two curves for everything that moves: settle, and settle with a little give. */
+  --ease-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+
   --animate-seal: seal-in 520ms cubic-bezier(0.2, 0.9, 0.25, 1.25) both;
-  --animate-rise: rise-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-rise: rise-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-view: view-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-open: open-down 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-shut: shut-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes seal-in {
@@ -162,26 +180,45 @@
   from { transform: translateY(6px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+@keyframes view-in {
+  from { transform: translateY(10px) scale(0.995); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes open-down {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes shut-up {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+/* A twelfth of a turn brings the rosette's twelve petals back onto themselves, so the loop has no seam. */
+@keyframes turn {
+  to { transform: rotate(30deg); }
+}
 /* A tick that draws itself, and a light that sweeps once across a money card. */
 @keyframes tick-draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
 }
+/* A speck of light drifting along: it comes up, moves a little, and goes. */
+@keyframes speck-drift {
+  0%, 100% { opacity: 0; translate: 0 0; }
+  25% { opacity: 0.9; }
+  60% { opacity: 0.45; }
+  100% { translate: 22px -5px; }
+}
 @keyframes sheen-sweep {
   from { left: -30%; opacity: 1; }
   to { left: 130%; opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root { --animate-seal: none; --animate-rise: none; }
-  .okayed-tick, .okayed-sheen { animation: none; }
-  .okayed-sheen { display: none; }
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   body { @apply bg-background text-foreground font-sans; font-feature-settings: "ss01", "cv11"; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  p { text-wrap: pretty; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 
@@ -200,4 +237,37 @@
   .okayed-tile[data-tone="any"] { --tile-from: var(--tile-any-from); --tile-to: var(--tile-any-to); }
   .okayed-tick { stroke-dasharray: 1; stroke-dashoffset: 0; animation: tick-draw 280ms 90ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   .okayed-sheen { left: -30%; opacity: 0; animation: sheen-sweep 900ms 250ms ease-in-out both; }
+  /* A title, set large and tight. */
+  .okayed-display { font-weight: 650; letter-spacing: -0.035em; line-height: 1.08; text-wrap: balance; }
+  /* The rosette's two weaves. */
+  .okayed-turn, .okayed-turn-back { transform-origin: 200px 200px; animation: turn 24s linear infinite; }
+  .okayed-turn-back { animation-direction: reverse; animation-duration: 32s; }
+  /* What a finger presses gives a little, and springs back. */
+  .okayed-speck { opacity: 0.6; }
+  @media (prefers-reduced-motion: no-preference) { .okayed-speck { animation: speck-drift 4.6s linear infinite; } }
+  .okayed-press { transition: scale 380ms var(--ease-spring), box-shadow 200ms, background-color 200ms, border-color 200ms, color 200ms, opacity 200ms; }
+  .okayed-press:active { scale: 0.965; transition-duration: 90ms, 200ms, 200ms, 200ms, 200ms, 200ms; }
+  /* A grid or a stack whose items arrive one after another. */
+  .okayed-stagger > * { animation: rise-in 460ms var(--ease-smooth) both; }
+  .okayed-stagger > :nth-child(2) { animation-delay: 35ms; }
+  .okayed-stagger > :nth-child(3) { animation-delay: 70ms; }
+  .okayed-stagger > :nth-child(4) { animation-delay: 105ms; }
+  .okayed-stagger > :nth-child(5) { animation-delay: 140ms; }
+  .okayed-stagger > :nth-child(6) { animation-delay: 175ms; }
+  .okayed-stagger > :nth-child(7) { animation-delay: 210ms; }
+  .okayed-stagger > :nth-child(8) { animation-delay: 245ms; }
+  .okayed-stagger > :nth-child(n + 9) { animation-delay: 280ms; }
+}
+/* A section that comes in as it's scrolled to, where the browser can tie the two together. */
+@supports (animation-timeline: view()) {
+  .okayed-reveal { animation: rise-far linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+}
+@keyframes rise-far {
+  from { transform: translateY(44px); opacity: 0.3; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --animate-seal: none; --animate-rise: none; --animate-view: none; --animate-open: none; --animate-shut: none; }
+  .okayed-tick, .okayed-sheen, .okayed-turn, .okayed-turn-back, .okayed-stagger > *, .okayed-reveal { animation: none; }
+  .okayed-sheen { display: none; }
 }

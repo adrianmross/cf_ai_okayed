@@ -16,6 +16,18 @@ export function ActionTile({ act, tone, icon, size = "md", className }: { act?: 
   );
 }
 
+/**
+ * An action's icon as a card's artwork: larger than the card can hold, cut off by its edges, in a darker shade of the
+ * card itself. Put it first in a positioned, isolated card and set `text-*` to the shade.
+ */
+export function Artwork({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("-z-10 pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] [&>svg]:absolute", className)}>
+      {children}
+    </span>
+  );
+}
+
 const AGENT_HUES = [266, 200, 150, 30, 330, 90];
 
 /** An agent id as people read it: `agent:assistant` → "Assistant". */
@@ -94,13 +106,12 @@ export function KeyChip({ value, head = 8, tail = 4, className }: { value: strin
   );
 }
 
-/** The okayed seal: pressed onto something you approved. */
+/** The okayed seal: the mark's check, pressed onto something you approved. */
 export function Seal({ className, label = "Okayed" }: { className?: string; label?: string }) {
   return (
-    <span className={cn("inline-grid size-16 animate-seal place-items-center rounded-full border-[3px] border-seal text-seal", className)} role="img" aria-label={label}>
-      <svg viewBox="0 0 48 48" className="size-14" aria-hidden="true">
-        <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 2.6" />
-        <path d="M15 24.5l6 6L33.5 18" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <span className={cn("inline-grid size-16 animate-seal place-items-center text-seal", className)} role="img" aria-label={label}>
+      <svg viewBox="0 0 64 64" className="size-full" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 34l12.5 12.5L51 18" strokeWidth="8" />
       </svg>
     </span>
   );
