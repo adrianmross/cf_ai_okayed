@@ -66,11 +66,7 @@
                             // Large words need the seal's room. By now it has been scanned.
                             .opacity(size.isAccessibilitySize && exchange.phase == .asked ? 0.12 : 1)
                     }
-                    // It scrolls only when the words are too tall for the screen.
-                    ViewThatFits(in: .vertical) {
-                        words(exchange)
-                        ScrollView { words(exchange) }
-                    }
+                    words(exchange)
                         .padding(.horizontal, 20)
                         .padding(.bottom, 12)
                         .frame(maxWidth: 480)
@@ -167,24 +163,47 @@
             let offer = offers.first { $0.id == chosen } ?? offers.first
             // The seal that was scanned is this one's, so only a later proof is a choice.
             let picks = !(isHolder(e)) && offers.count > 1
-            Words("\(e.other.isEmpty ? "Someone" : e.other) is asking", "They’ll see all of it, with the words you approved it with.")
-            Code(e.code)
-            if let offer {
-                Group {
-                    if picks {
-                        Menu {
-                            ForEach(offers) { o in Button(o.title, systemImage: o.symbol) { chosen = o.id } }
-                        } label: { row(offer, picks: true) }
-                    } else {
-                        row(offer, picks: false)
-                    }
-                }
-                .buttonStyle(.plain)
+            // With large text the question scrolls, and the answers stay where they are.
+            if size.isAccessibilitySize {
+                ScrollView { question(e, offer, picks) }.scrollBounceBehavior(.basedOnSize)
+            } else {
+                question(e, offer, picks)
             }
             let buttons = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
             buttons {
                 Soft("Don’t show") { e.answer(nil) }
                 Main("Show it") { e.answer(offer?.give) }.disabled(offer == nil)
+            }
+        }
+
+        private func question(_ e: Exchange, _ offer: Offer?, _ picks: Bool) -> some View {
+            let who = "\(e.other.isEmpty ? "Someone" : e.other) is asking"
+            let what = "They’ll see all of it, with the words you approved it with."
+            return VStack(spacing: 18) {
+                if size.isAccessibilitySize {
+                    // What they'd be showing comes first, where it's seen without scrolling.
+                    Words(who)
+                    choice(offer, picks)
+                    Text(what).multilineTextAlignment(.center)
+                    Code(e.code)
+                } else {
+                    Words(who, what)
+                    Code(e.code)
+                    choice(offer, picks)
+                }
+            }
+        }
+
+        @ViewBuilder private func choice(_ offer: Offer?, _ picks: Bool) -> some View {
+            if let offer {
+                if picks {
+                    Menu {
+                        ForEach(offers) { o in Button(o.title, systemImage: o.symbol) { chosen = o.id } }
+                    } label: { row(offer, picks: true) }
+                        .buttonStyle(.plain)
+                } else {
+                    row(offer, picks: false)
+                }
             }
         }
 
@@ -261,6 +280,7 @@
                     Text("\(code.prefix(3)) \(code.suffix(3))").font(.system(.title3, design: .monospaced).weight(.medium))
                     Text("Same on both phones").font(.caption).foregroundStyle(.white.opacity(0.65))
                 }
+                .multilineTextAlignment(.center)
                 .accessibilityElement(children: .combine)
             }
         }
