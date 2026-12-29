@@ -206,7 +206,7 @@ extension Received {
 
 /// What's kept between launches.
 enum Settings {
-  private static let store = UserDefaults.standard
+  private static var store: UserDefaults { .standard }
 
   static var camera: CameraMode {
     get { store.string(forKey: "camera").flatMap(CameraMode.init) ?? .sharp }
