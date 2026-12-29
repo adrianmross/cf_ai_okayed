@@ -41,8 +41,6 @@ across the seal. A seal takes the coarsest of `open`, `even` and `fine` that hol
 for (`size="dense"`). A size finer again (40 lines, 120 cells, 382 bytes) was tried and read half the time on clean
 drawn pictures, so it isn't offered.
 
-On a screen `open` reads from about 180 px across and `even` from about 260 px.
-
 Lines are drawn 1.15 thick with the seal 100 out, and never more than 0.42 of the gap to the next line, so finer
 sizes have thinner lines (`inkOf`).
 
@@ -78,8 +76,9 @@ screen. Nothing in the weave says which it has: a reader tries `full`, which men
 A message that doesn't fit makes a seal that moves. Its length (two bytes) and the message are cut into pieces. Weaves
 0 to `of - 1` are the pieces in order, and every weave after is the XOR of a set of pieces that anyone can work out
 from its number (`piecesOf`). A reader keeps whatever it catches, in any order, and has the message once what it has
-pins every piece down: usually one or two weaves more than there are pieces. On a screen each weave is held for 0.11 s
-and takes 0.06 s to lean into the next. A seal that moves is drawn in the `even` size, 77 bytes a weave: a signed
+pins every piece down: usually one or two weaves more than there are pieces. On a screen each weave is held for 0.07 s
+and takes 0.04 s to lean into the next, nine weaves a second. That pace belongs to the screen and not to the format:
+a reader takes weaves as they come. A seal that moves is drawn in the `even` size, 77 bytes a weave: a signed
 permission of 480 bytes is 7 weaves.
 
 ## What a seal says
@@ -255,15 +254,30 @@ ctx.drawImage(video, view.x, view.y, view.w, view.h, 0, 0, canvas.width, canvas.
 const seen = scanner.see(ctx.getImageData(0, 0, canvas.width, canvas.height), view);
 ```
 
-Until a seal is found that's the whole picture, at most 720 pixels on its longer side. Once one is found it's only
-the part the seal is in, as sharp as the camera has it, so a look costs the same whatever the camera's size and a
-fine seal gets all the detail there is. `seen.reading.pose` is always in the camera's own pixels. `seen.hint` says
-what would help when a seal is found and can't be read: `closer`, `steady` or `light`. `SealScanner` does this in a
-worker, so the page stays smooth, and falls back to the page itself where a worker can't start.
+Until a seal is found that's the whole picture, at most 720 pixels on its longer side, and between those looks the
+middle of the picture sharper, since a seal held far off is too small to make out in the whole picture made small
+and the person is pointing at it. Once one is found it's only the part the seal is in, as sharp as the camera has it,
+so a look costs the same whatever the camera's size and a fine seal gets all the detail there is.
+`seen.reading.pose` is always in the camera's own pixels. While a moving seal changes from one weave to the next,
+it's where the seal was last read, so whatever is drawn round the seal holds still.
+
+`seen.hint` says what would help when a seal is found and can't be read: `closer`, `centre` (part of it is past the
+picture's edge), `steady` or `light`. A camera that can zoom can do `closer` itself: `zoomFor(seen.reading, width,
+height)` says by how much, as far as keeps the seal in the picture and no more than 2.5 times at once. Call
+`scanner.moved()` after changing the zoom. The seal is looked for afresh, and what was read of a moving one is kept.
+
+`SealScanner` does all of this in a worker, so the page stays smooth, and falls back to the page itself where a
+worker can't start. It zooms where the browser lets a page set the camera's zoom, after two unread looks at a seal
+that reaches under 0.3 of the picture's shorter side, up to four times the zoom the camera started at, and goes back
+when it has seen no seal for a second and a half. Safari has had this since iOS 17. Chrome wants the page to ask for
+the camera's zoom when it asks for the camera, which `SealScanner` doesn't do yet. `zoom={false}` leaves it alone.
+`SealCheck`'s ring leaves its place for the seal's once one is found, and goes round it.
 
 The reader looks for a calm disc in busy texture, fits an ellipse to the disc's edge for the seal's tilt, matches the
 bearing line, then follows each line out from the one before it. A seal that's small in the picture is enlarged
-first. In drawn camera pictures the small size reads from about 190 px across and the larger from about 220 px.
+first. In clean drawn camera pictures 1280 by 960, a seal reads every time from 160 px across in `open`, 200 in
+`even`, 280 in `fine` and 340 in `dense`. Near the middle of the picture it's found from about 120, which is enough
+to ask for it closer or zoom in on it.
 
 To tell the four sizes apart it tries each on its few inner lines only, in a ground just large enough to hold them,
 and makes a full ground for the likeliest. Two cheaper ways of guessing the size from the picture were tried first
@@ -315,10 +329,15 @@ node packages/weave/test/harsh.ts 6 - dense 2   # the same for one size, in pict
 node packages/weave/test/moving.ts 6 even       # how long a moving seal takes, on a clock kept by hand
 ```
 
-`moving.ts` draws what a camera would catch of a seal that changes every 0.17 s, a new picture every thirtieth of a
-second, and charges each look twice what it cost on the machine running it, since a phone is slower. A signed
-permission of 480 bytes took 4.4 s before the reader waited out the changes, 2.9 s after, and takes 1.9 s in the
-`even` size (3.1 s in `open`, 1.8 s in `fine`, 2.6 s in `dense`, whose looks are slow).
+`moving.ts` draws what a camera would catch of a seal that moves, a new picture every thirtieth of a second, and
+charges each look twice what it cost on the machine running it, since a phone may be slower. Its arguments are the
+trials, the size, the hold and the change in seconds, how many times slower the phone is, the message's bytes, how
+many times sharper than 640 across the camera is, and how long its shutter stays open. With a weave every 0.17 s a
+signed permission of 480 bytes took 4.4 s before the reader waited out the changes, 2.9 s after, and 1.9 s in the
+`even` size (3.1 s in `open`, 1.8 s in `fine`, 2.6 s in `dense`, whose looks are slow). With a weave every 0.11 s,
+as now, it takes 1.6 s, and 1.2 s at the machine's own speed, where it took 1.6 s. A shutter open for a thirtieth of
+a second, which smears every change, costs the faster pace nothing on the fast clock and brings it level with the
+slower pace on the slow one.
 
 The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its camera is a canvas, not a lens.
 
@@ -329,8 +348,13 @@ The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its c
   pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim picture with heavy
   grain, where the middle's edge is lost.
 - `fine` and `dense` trade reach for room. The same shake or soft focus costs them more, since their lines are closer
-  together: with the picture twice as sharp, `fine` does about what `open` does on a picture half that. Nobody has
-  shown either to a real lens yet, where focus at close range and a screen's own pixels will matter most.
+  together: on the same bench in pictures twice as sharp, `fine` reads 56 of 138. It reads every clean, tipped and
+  banded picture and loses the ones a hand moved in. Nobody has shown either to a real lens yet, where focus at close
+  range and a screen's own pixels will matter most.
+- The camera's zoom has only been tried with a stand-in for a camera, in a browser on a laptop. On a phone with
+  several lenses a page can't say which lens a zoom uses.
+- The pace of a moving seal was chosen on the bench. A phone's shutter reads a picture row by row, which the bench
+  doesn't draw.
 - `SealScanner` asks the camera for 1920 by 1080. A camera that gives four times that would make a size finer than
   `dense` readable; whether phones keep such a stream smooth in a page hasn't been tried.
 - Finding a seal that's in view but too small or blurred to read costs 0.2 to 0.4 s a picture on a laptop, and more

@@ -1141,9 +1141,12 @@ export function placed(p: Pose, by: number, dx = 0, dy = 0): Pose {
   return [a + dx * p[6], b + dx * p[7], x + dx, c + dy * p[6], d + dy * p[7], y + dy, p[6], p[7]];
 }
 
-/** How many pixels out a pose's seal reaches. */
+/**
+ * How many pixels out a pose's seal reaches, measured at its middle. A tipped seal's pose bends with distance from
+ * the picture's corner, so the middle's own place is taken out first.
+ */
 export function reachOf(p: Pose): number {
-  return Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3]));
+  return Math.sqrt(Math.abs((p[0] - p[2] * p[6]) * (p[4] - p[5] * p[7]) - (p[1] - p[2] * p[7]) * (p[3] - p[5] * p[6])));
 }
 
 /** Where the middle's edge is in a picture, for drawing over what was found: points round it. */
