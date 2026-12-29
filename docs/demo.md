@@ -11,7 +11,8 @@ the assistant says so. Otherwise you get a card with the question, the agent's r
 | ![An approval card for a deploy](img/demo-approval.png) | ![Always held, showing 1d, 30d and ∞](img/demo-hold.png) |
 
 Swipe right to allow once, or tap Deny and swipe left. Holding Always adds a rule for that
-request and allows it. Holding Deny adds one that blocks it. You can switch from swipes to buttons in Settings.
+request and allows it. Holding Deny adds one that blocks it. You can switch from swipes to buttons in Settings,
+and choose how requests look in the chat.
 
 Purchases get their own card, with the amount and what it's for:
 

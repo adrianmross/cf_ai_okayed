@@ -1,4 +1,5 @@
 import { ActionTile, ApprovalCard, RuleTile, Step, StepJoin, Token, type ApprovalState, type ApprovalWords } from "@okayed/design/okayed";
+import { SiteHeader } from "@okayed/design/site";
 import { cn } from "@okayed/design/lib/utils";
 import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
@@ -9,7 +10,6 @@ import type { Risk } from "@okayed/engine";
 import { GitBranchIcon, UserRoundKeyIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
-import { Logo } from "../components/logo";
 import { DEFAULT_API, TURNSTILE, accessSession, createUser, type Session } from "../lib/session";
 
 /** The old name on purpose: GitHub redirects it once the repository is renamed, and it works before then. */
@@ -73,14 +73,7 @@ export function Welcome({ signedIn, onSession, onOpen, note }: WelcomeProps) {
   };
   return (
     <div className="flex min-h-svh flex-col overflow-x-clip">
-      <header className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-5 md:px-8">
-        <span className="flex items-center gap-2 font-semibold text-lg tracking-tight"><Logo className="size-7" />okayed</span>
-        <nav className="ml-auto flex items-center gap-5 text-muted-foreground text-sm [&_a:hover]:text-foreground" aria-label="okayed">
-          <a href="/playground/">Playground</a>
-          <a href={`${REPO}#documentation`} className="hidden sm:block">Docs</a>
-          <a href={REPO}>GitHub</a>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1">
         <section className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-24 px-5 pt-8 pb-12 md:px-8 lg:min-h-[720px] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:pt-10">

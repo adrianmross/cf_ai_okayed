@@ -65,6 +65,16 @@ export function glyphPoint(glyph: Glyph, t: number): Point {
   return [(0.56 * Math.cos(t)) / d, (0.86 * Math.sin(t) * Math.cos(t)) / d];
 }
 
+/** The finished mark's own strokes. The lines that gather into it run over each other, so only this has a clean edge. */
+function glyphStrokes(glyph: Glyph): Point[][] {
+  if (glyph === "check") return [CHECK];
+  if (glyph === "cross") return [[[-ARM, -ARM], [ARM, ARM]], [[ARM, -ARM], [-ARM, ARM]]];
+  return [Array.from({ length: 121 }, (_, k) => glyphPoint(glyph, (k / 120) * TAU))];
+}
+
+/** A canvas's pixels for each of the page's: all a phone has for a small mark, and no more than two for a large figure. */
+const density = (width: number) => Math.min(width <= 240 ? 3 : 2, devicePixelRatio || 1);
+
 /** A line's radius at an angle: soft petals, or thorns as `thorn` goes to 1, with a tremble on top. */
 export function lineRadius(t: number, phase: number, swell: number, thorn: number, tremble: number, clock: number): number {
   const petal = Math.cos(PETALS * t + phase);
@@ -204,9 +214,9 @@ export function Figure({ className, ...props }: FigureProps) {
       const answered = !!look.glyph && !p.plain;
       if (answered) glyph = look.glyph!;
       else if (yes > 0 && at.form < 0.2) glyph = feel!.mode === "always" ? "forever" : "check";
-      // Answered, it runs to its shape in a second; a swipe only pulls at it.
-      const goal = answered ? 1 : p.plain ? 0 : yes * yes * 0.24;
-      at.form = jump ? goal : answered ? Math.min(1, at.form + dt * 1.15) : near(at.form, goal, 10);
+      // Answered, it runs to its shape in half a second, faster as it closes; a swipe only pulls at it.
+      const goal = answered ? 1 : p.plain ? 0 : yes * yes * 0.3;
+      at.form = jump ? goal : answered ? Math.min(1, at.form + dt * (0.9 + 2.6 * at.form)) : near(at.form, goal, 10);
 
       const tone = p.ink ?? tones[look.tone];
       const pull = Math.max(yes, no, hold);
@@ -226,7 +236,7 @@ export function Figure({ className, ...props }: FigureProps) {
 
     const draw = (fade: number) => {
       const p = now.current;
-      const ratio = Math.min(2, devicePixelRatio || 1);
+      const ratio = density(w);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
       if (!w || !h || at.r <= 0) return;
@@ -247,16 +257,16 @@ export function Figure({ className, ...props }: FigureProps) {
           const phase = weave * share * Math.PI;
           const spun = weave * turn * 0.5;
           // One weave becomes the answer, line after line; the other goes.
-          const f = weave > 0 ? smooth(at.form * 1.5 - share * 0.5) : 0;
+          const f = weave > 0 ? clamp(at.form * 1.5 - share * 0.5) ** 1.5 : 0;
           const swell = weave < 0 ? mix(at.swell, 0.1, at.form) : at.swell;
           // Drawn in as it arrives, and quicker when it's small.
           const age = at.r < 40 ? born * 4 : born;
           const reveal = age < 1.3 && !still.matches ? smooth((age * 1.5 - share * 0.6) / 0.9) : 1;
           const ringed = weave < 0 && !p.plain ? 1 - smooth(at.form * 1.3) : 1;
-          const alpha = clamp(at.alpha * fade * ringed * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f));
+          const alpha = clamp(at.alpha * fade * ringed * (spare && f < 0.5 ? mix(0.12, 1, crowd) : 1) * mix(0.62, 1, f) * (1 - smooth((f - 0.7) / 0.3)));
           if (alpha < 0.01 || reveal <= 0) continue;
           ctx.globalAlpha = alpha;
-          ctx.lineWidth = mix(at.r > 90 ? 0.7 : 0.9, r * GLYPH * 0.2, f ** 3);
+          ctx.lineWidth = at.r > 90 ? 0.7 : 0.9;
           ctx.beginPath();
           const last = Math.round(points * reveal);
           for (let k = 0; k <= last; k++) {
@@ -275,6 +285,21 @@ export function Figure({ className, ...props }: FigureProps) {
           }
           ctx.stroke();
         }
+      }
+      // The mark itself, as the lines arrive: it fills out to its full weight, and is all that's left.
+      const solid = p.plain ? 0 : clamp((at.form - 0.5) / 0.5);
+      if (solid > 0) {
+        ctx.globalAlpha = clamp(at.alpha * 1.2) * fade * smooth(solid * 2);
+        ctx.lineWidth = r * GLYPH * 0.2 * solid ** 1.5;
+        ctx.beginPath();
+        for (const stroke of glyphStrokes(glyph)) {
+          stroke.forEach(([x, y], k) => {
+            const to: Point = [at.x + x * r * GLYPH, at.y + y * r * GLYPH];
+            if (k) ctx.lineTo(...to);
+            else ctx.moveTo(...to);
+          });
+        }
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
     };
@@ -301,7 +326,7 @@ export function Figure({ className, ...props }: FigureProps) {
     const measure = () => {
       w = el.clientWidth;
       h = el.clientHeight;
-      const ratio = Math.min(2, devicePixelRatio || 1);
+      const ratio = density(w);
       el.width = Math.round(w * ratio);
       el.height = Math.round(h * ratio);
       // Resizing clears it, so it's drawn again before the browser paints.

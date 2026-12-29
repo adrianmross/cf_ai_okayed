@@ -1,4 +1,4 @@
-import { Logo } from "./components/logo";
+import { Brand, PAGES } from "@okayed/design/site";
 import { Loading } from "@okayed/design/okayed";
 import { Badge } from "@okayed/design/ui/badge";
 import {
@@ -30,6 +30,8 @@ import { Welcome } from "./views/welcome";
 const ActivityView = lazy(() => import("./views/activity").then((m) => ({ default: m.ActivityView })));
 const RulesView = lazy(() => import("./views/rules").then((m) => ({ default: m.RulesView })));
 const SettingsView = lazy(() => import("./views/settings").then((m) => ({ default: m.SettingsView })));
+
+const DesignView = lazy(() => import("./views/design").then((m) => ({ default: m.DesignView })));
 
 const NAV: { route: ViewName; label: string; icon: typeof MessageCircleIcon }[] = [
   { route: "chat", label: "Chat", icon: MessageCircleIcon },
@@ -66,6 +68,8 @@ export function App() {
     return <Welcome note="An app wants to connect to your okayed. Start, or use your account, and you'll be asked to allow it." signedIn={false} onSession={keep} onOpen={() => undefined} />;
   }
   if (route === "home") return <Welcome signedIn={!!session} onSession={keep} onOpen={() => go("chat")} />;
+  // Anyone can look: it needs no account.
+  if (route === "design") return <Suspense fallback={<Loading className="min-h-svh" />}><DesignView /></Suspense>;
   if (!session) return <Begin onSession={keep} onFail={() => go("home")} />;
   return (
     <OkayedProvider session={session} onSignOut={signOut} onReset={reset}>
@@ -109,10 +113,7 @@ function Shell({ route, go }: { route: ViewName; go: (r: Route) => void }) {
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="inset">
         <SidebarHeader>
-          <a href="/" title="Home" className="flex items-center gap-2 px-1.5 py-1 font-semibold text-lg tracking-tight">
-            <Logo className="size-7 shrink-0" />
-            <span className="group-data-[collapsible=icon]:hidden">okayed</span>
-          </a>
+          <Brand className="mx-0.5 my-1"><span className="group-data-[collapsible=icon]:hidden">okayed</span></Brand>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
@@ -143,6 +144,9 @@ function Shell({ route, go }: { route: ViewName; go: (r: Route) => void }) {
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter className="group-data-[collapsible=icon]:hidden">
+          <nav className="flex gap-4 px-2 pb-1 text-muted-foreground text-sm" aria-label="okayed">
+            {PAGES.filter((p) => p.id !== "demo").map((p) => <a key={p.id} href={`/${p.path}`} className="hover:text-foreground">{p.label}</a>)}
+          </nav>
           {snap?.paused ? (
             <Badge variant="secondary" className="justify-center bg-deny/12 py-1 text-deny">Rules paused</Badge>
           ) : route === "chat" ? null : (
@@ -153,7 +157,7 @@ function Shell({ route, go }: { route: ViewName; go: (r: Route) => void }) {
       <SidebarInset className="min-h-svh overflow-hidden md:min-h-[calc(100svh-1rem)]">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 md:hidden">
           <SidebarTrigger />
-          <span className="font-semibold">{NAV.find((n) => n.route === route)?.label}</span>
+          <Brand />
         </header>
         {/* The chat stays mounted on other pages: remounting it mid-reply lost or reordered the replies. */}
         <div className={route === "chat" ? "contents *:animate-view" : "hidden"}>

@@ -1,0 +1,19 @@
+{
+  "name": "@okayed/messages",
+  "version": "0.1.0",
+  "description": "One request for permission, written for a phone, a watch, Slack, Discord, Teams, email, a text, GitHub, a terminal or a voice.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@okayed/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}
