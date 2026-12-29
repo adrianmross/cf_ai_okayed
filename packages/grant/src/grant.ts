@@ -5,7 +5,7 @@ import { schnorr } from "@noble/curves/secp256k1.js";
 import type { GrantBody, GrantDraft, Request } from "@okayed/engine";
 import { jcs } from "./jcs.ts";
 import { KIND } from "./kinds.ts";
-import { signEvent, tag, verifyEvent, type EventTemplate, type NostrEvent } from "./nostr.ts";
+import { isPublicKey, signEvent, tag, verifyEvent, type EventTemplate, type NostrEvent } from "./nostr.ts";
 
 export type AssuranceMethod = "policy" | "web-click" | "webauthn" | "approver";
 
@@ -49,6 +49,7 @@ export function buildGrant(draft: GrantDraft, iss: string, assurance: Assurance,
     risk: draft.risk,
     assurance,
     from: { ...draft.from },
+    ...(draft.key ? { key: draft.key } : {}),
     nonce,
   };
   return { ...body, id: grantId(body) } as Grant;
@@ -98,6 +99,7 @@ export function openGrantEvent(e: unknown, trusted?: Iterable<string>): GrantChe
   if (!Array.isArray(g.res) || g.res.length === 0 || !Number.isInteger(g.uses) || g.uses < 1) {
     return { ok: false, reason: "grant has no resources or no uses" };
   }
+  if (g.key !== undefined && !isPublicKey(g.key)) return { ok: false, reason: "the grant's key is not a public key" };
   return { ok: true, grant: g };
 }
 
@@ -116,6 +118,8 @@ export interface UseReceipt {
   act: string;
   res: string;
   at: number;
+  /** The id of the signed request this use was spent on, for a grant tied to a key. */
+  proof?: string;
 }
 
 export interface Stop {

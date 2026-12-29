@@ -4,7 +4,7 @@ import { performWithGrant, type Connector } from "./connectors.ts";
 import { bearerOf } from "./identity.ts";
 import type { RelyingParty } from "./passkeys.ts";
 import { OkayedError } from "./records.ts";
-import type { OkayedService } from "./service.ts";
+import type { AsUcan, OkayedService } from "./service.ts";
 
 /**
  * okayed's HTTP API for one person, on any runtime with the Fetch API's Request and Response: a Cloudflare Durable
@@ -19,6 +19,8 @@ export interface ApiHooks {
   origin?: string;
   /** Tools agents act through, at POST /tools/<connector id>. */
   connectors?: Connector<any>[];
+  /** Whether this person may act with the credentials `connectors` hold. Everyone may when it's left out. */
+  mayUseTools?: () => Promise<boolean>;
   /** Turns the browser's claimed origin into a passkey relying party, or throws. Same-origin only by default. */
   relyingParty?: (origin: unknown, req: Request) => RelyingParty;
   /** Other proof that the caller is the person (Cloudflare Access, an OIDC ID token…), besides the owner token. */
@@ -30,6 +32,8 @@ export interface ApiHooks {
    * okayed's `{ act, res, why }`. Return the body unchanged when it's already okayed's.
    */
   readRequest?: (body: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /** Writes a grant as a signed UCAN (`grantAsUcan` in @okayed/interop). Without it, the route is off. */
+  asUcan?: AsUcan;
   /** Runs before an agent's request is filed, e.g. to check a PR's head commit against GitHub. */
   beforeRequest?: (input: Record<string, unknown>) => Promise<void>;
   /** The platform's own routes (voice, archives…). Return undefined when the route isn't theirs. */
@@ -98,6 +102,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     const input: Parameters<OkayedService["verify"]>[0] = { aud: b.aud, act: b.act, res: b.res, consume: b.consume === true };
     if (b.event !== undefined) input.event = b.event;
     if (typeof b.grantId === "string") input.grantId = b.grantId;
+    if (b.proof !== undefined) input.proof = b.proof;
     // Facts about the service from whoever verifies; okayed's own lookups win, and a person's own checks never come from here.
     if (b.facts && typeof b.facts === "object") input.facts = b.facts as never;
     return changed(svc.verify(input));
@@ -125,6 +130,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
       await h.changed?.();
       return ok(out, 202);
     }
+    if (r === "PUT /key") return changed(svc.setAgentKey(agent, b.key));
     const rq = /^GET \/requests\/(r_[0-9a-f]+)$/.exec(r);
     if (rq) {
       const wait = Math.min(Math.max(Number(url.searchParams.get("wait")) || 0, 0), 20);
@@ -136,10 +142,16 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
         await new Promise((res) => setTimeout(res, 500));
       }
     }
+    const out = /^POST \/requests\/(r_[0-9a-f]+)\/ucan$/.exec(r);
+    if (out) {
+      if (!h.asUcan) throw new OkayedError(501, "this okayed doesn't issue UCANs");
+      return changed(svc.takeAsUcan(agent, out[1]!, h.asUcan));
+    }
     const tool = /^POST \/tools\/(.+)$/.exec(r);
     const c = tool && h.connectors?.find((x) => x.id === tool[1]);
     if (tool) {
       if (!c) throw new OkayedError(501, `there's no ${tool[1]} tool here`);
+      if (h.mayUseTools && !(await h.mayUseTools())) throw new OkayedError(403, "this account can't act with this server's credentials; whoever runs it can allow that in TOOL_ACCOUNTS");
       const out = await performWithGrant(svc, c, b, agent);
       h.observe?.("tool", out.ok ? "done" : out.stage, c.act);
       await h.changed?.();
@@ -174,7 +186,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /passkeys") return changed(svc.addPasskey(rp(b.origin), b.response, typeof b.name === "string" ? b.name : undefined), 201);
   if (r === "POST /approvers") return changed(svc.pairApprover(b.pubkey, b.name, b.wake ?? undefined), 201);
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/challenge$/.exec(r))) return ok(await svc.approvalChallenge(x[1]!, rp(b.origin)));
-  if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/confirm$/.exec(r))) return changed(b.assertion ? svc.confirmWithPasskey(x[1]!, rp(b.origin), b.assertion) : svc.confirm(x[1]!, "web-click"));
+  if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/confirm$/.exec(r))) return changed(b.assertion ? svc.confirmWithPasskey(x[1]!, rp(b.origin), b.assertion) : svc.confirmPlain(x[1]!));
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/deny$/.exec(r))) return changed(svc.deny(x[1]!));
   if ((x = /^DELETE \/passkeys\/([A-Za-z0-9_-]+)$/.exec(r))) return changed(svc.removePasskey(x[1]!));
   if (r === "POST /approvers/invite") return ok(await svc.inviteApprover(), 201);
@@ -183,6 +195,8 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   const decoded = decodeURIComponent(r);
   if ((x = /^DELETE \/agents\/(agent:[a-z0-9-]+)$/.exec(decoded))) return changed(svc.removeAgent(x[1]!));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/groups$/.exec(decoded))) return changed(svc.setAgentGroups(x[1]!, b.groups));
+  if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/key$/.exec(decoded))) return changed(svc.setAgentKey(x[1]!, b.key, true));
+  if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/ucan$/.exec(decoded))) return changed(svc.allowUcan(x[1]!, b.allow));
   if ((x = /^POST \/rules\/(.+)\/topup$/.exec(decoded))) return changed(svc.topUp(x[1]!));
   if ((x = /^DELETE \/rules\/(.+)$/.exec(decoded))) return changed(svc.removeRule(x[1]!));
   const extra = await h.extra?.(r, { req, caller, body: b, url });

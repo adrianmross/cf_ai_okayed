@@ -1,6 +1,8 @@
+import { fetchWithGrant, keyFromToken, type AgentKey, type SignedInit } from "./signed.ts";
+
 /**
  * The agent's side of okayed: ask before acting, wait for the person (or their policy), then act with the grant.
- * No dependencies; pass your own `fetch` to run anywhere.
+ * Pass your own `fetch` to run anywhere.
  */
 
 export interface NostrEvent {
@@ -20,6 +22,8 @@ export interface Grant {
   aud: string;
   exp: number;
   uses: number;
+  /** The agent public key it is tied to, if any. */
+  key?: string;
   when: { c: string; v?: string | number; tz?: string }[];
   assurance: { method: string; at: number; policy?: string[] };
 }
@@ -43,6 +47,11 @@ export interface ClientOptions {
   user: string;
   /** The agent token the person minted (agt_…). */
   token: string;
+  /**
+   * The agent's key. Its permissions are tied to it, so a copy of one is no use to anyone else. By default it comes
+   * from the token; `false` leaves permissions untied.
+   */
+  key?: AgentKey | false;
   fetch?: typeof fetch;
 }
 
@@ -57,8 +66,13 @@ export class OkayedError extends Error {
 export class OkayedClient {
   private readonly o: ClientOptions;
   private readonly f: typeof fetch;
+  /** The key this agent signs with, unless it was turned off. */
+  readonly key: AgentKey | null;
+  private tied: Promise<void> | undefined;
   constructor(o: ClientOptions) {
     this.o = o;
+    // Only okayed's own tokens last; a workload's identity token changes, and its key would too.
+    this.key = o.key === false ? null : (o.key ?? (o.token.startsWith("agt_") ? keyFromToken(o.token) : null));
     this.f = o.fetch ?? fetch;
   }
 
@@ -83,8 +97,21 @@ export class OkayedClient {
     return out;
   }
 
+  /** Registers the key before the first request. Safe to repeat: okayed ignores a key it already has. */
+  private tie(): Promise<void> {
+    if (!this.key) return Promise.resolve();
+    this.tied ??= this.useKey(this.key.public).catch((e: unknown) => {
+      // The agent already has another key, or this okayed is too old for keys. A key given on purpose has to work.
+      if (!this.o.key && e instanceof OkayedError && (e.status === 409 || e.status === 404)) return;
+      this.tied = undefined;
+      throw e;
+    });
+    return this.tied;
+  }
+
   /** Files a request for one exact action. A standing policy may grant it at once; otherwise the person decides. */
   async request(act: string, res: string[], why = "", ttl?: number): Promise<Answer> {
+    await this.tie();
     const r = await this.call<{ request: { id: string }; status: Status | "approving"; reason?: string }>("POST", "/requests", { act, res, why, ...(ttl ? { ttl } : {}) });
     const status: Status = r.status === "approving" ? "pending" : r.status;
     return this.answer(r.request.id, { status, ...(r.reason ? { reason: r.reason } : {}) });
@@ -110,6 +137,25 @@ export class OkayedClient {
   async ask(act: string, res: string[], why = "", timeoutSeconds = 300): Promise<Answer> {
     const first = await this.request(act, res, why);
     return first.status === "pending" ? this.waitFor(first.request, timeoutSeconds) : first;
+  }
+
+  /** Makes one request to another API under a grant, signed with this agent's key. */
+  async fetch(event: NostrEvent, url: string | URL, init: SignedInit = {}): Promise<Response> {
+    if (!this.key) throw new Error("this agent has no key to sign with");
+    return fetchWithGrant(event, this.key, url, init);
+  }
+
+  /** Ties this agent's permissions to a public key. It can do this once; asking does it by itself with `key`. */
+  async useKey(key: string): Promise<void> {
+    await this.call("PUT", "/key", { key });
+  }
+
+  /**
+   * The permission as a signed UCAN, for services that take UCANs and don't know okayed. The person has to allow it
+   * for this agent. It lasts five minutes at most, and okayed counts the permission as used.
+   */
+  async asUcan(request: string): Promise<{ ucan: string; cid: string; exp: number }> {
+    return this.call("POST", `/requests/${request}/ucan`, {});
   }
 
   /** Merges a PR through okayed's tool: it verifies and spends the grant, then merges with a token you never hold. */

@@ -3,11 +3,42 @@
   "version": "0.1.0",
   "description": "A small client for agents and tools: ask okayed, wait for the grant, use it.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianmross/okayed.git",
+    "directory": "packages/client"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./signed": "./src/signed.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./signed": {
+        "types": "./dist/signed.d.ts",
+        "default": "./dist/signed.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@okayed/grant": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

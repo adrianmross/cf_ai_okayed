@@ -5,9 +5,17 @@ services:
   okayed:
     build: .
     ports: ["8080:8080"]
+    # Every setting in docs/self-hosting.md can go in .env. The ones below can also come from your shell.
+    env_file:
+      - path: .env
+        required: false
     environment:
       OKAYED_SECRET: ${OKAYED_SECRET:?run openssl rand -hex 32 and keep the result}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      # Fixed by the image, whatever .env says for running without Docker.
+      PORT: 8080
+      OKAYED_DB: /data/okayed.sqlite
+      SITE_DIR: /app/site
       DATABASE_URL: ${DATABASE_URL:-}
       DRAFT_BASE_URL: ${DRAFT_BASE_URL:-}
       DRAFT_API_KEY: ${DRAFT_API_KEY:-}

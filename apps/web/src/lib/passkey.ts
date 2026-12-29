@@ -17,7 +17,7 @@ async function ceremony<T>(run: () => Promise<T>, ms = 45_000): Promise<T> {
     timer = setTimeout(() => {
       silent = true;
       WebAuthnAbortService.cancelCeremony();
-      reject(new PasskeyNoResponse("Your passkey didn't respond in this browser, so it's off here. Swipe again to allow without it."));
+      reject(new PasskeyNoResponse("Your passkey didn't respond in this browser, so it's off here. If you haven't set one up, swipe again to allow without it. Otherwise use another browser."));
     }, ms);
   });
   try {

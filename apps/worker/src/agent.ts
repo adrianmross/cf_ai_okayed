@@ -22,9 +22,9 @@ import {
   type RelyingParty,
   type Snapshot,
 } from "@okayed/core";
-import { checkHeads, connectorsFromEnv, factsFromEnv } from "@okayed/connectors";
+import { checkHeads, connectorsFromEnv, factsFromEnv, mayUseTools } from "@okayed/connectors";
 import { agentLimitName, type Layer } from "@okayed/engine";
-import { accessLimit, readRichRequests } from "@okayed/interop";
+import { accessLimit, grantAsUcan, readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter, withWorkerDecisions } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
@@ -82,10 +82,19 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       lifecycle,
       random: cryptoRandom,
       // Someone can connect a real agent named Assistant, which gets a record of its own and GitHub's real answers.
-      facts: factsFromEnv(this.env, async (agent) => agent === DEMO_AGENT && this.env.DEMO !== "0" && !(await this.ctx.storage.get(DEMO_AGENT))),
+      facts: factsFromEnv(this.env, async (agent) => agent === DEMO_AGENT && this.env.DEMO !== "0" && !(await this.ctx.storage.get(DEMO_AGENT)), () => this.mayUseTools()),
       ...(this.env.APPROVER_WAKE ? { notifier: new QueueNotifier(this.env.APPROVER_WAKE) } : {}),
     });
     return this._svc;
+  }
+
+  private mayUseTools(): Promise<boolean> {
+    return mayUseTools(this.env, this.svc, this.name);
+  }
+
+  /** The Worker calls this once the server's identity provider has said who this person is. */
+  async vouch(): Promise<void> {
+    await this.svc.vouch();
   }
 
   // ---------- WebSocket: live state for the person's tabs ----------
@@ -198,11 +207,19 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
     const path = /^\/api\/u\/[0-9a-f]{32}(\/.*)$/.exec(new URL(req.url).pathname)?.[1] ?? "/";
     return handleApi(this.svc, req, path, {
       connectors: connectorsFromEnv(this.env),
+      mayUseTools: () => this.mayUseTools(),
       relyingParty: (o, r) => this.rp(o, r),
-      isOwner: async (r) => (await personOf(r, issuersFor(this.env)))?.userId === this.name,
+      isOwner: async (r) => {
+        if ((await personOf(r, issuersFor(this.env)))?.userId !== this.name) return false;
+        await this.svc.vouch();
+        return true;
+      },
       allowAgent: async (agent) => !this.env.AGENT_LIMIT || (await this.env.AGENT_LIMIT.limit({ key: `${this.name}:${agent}` })).success,
       readRequest: readRichRequests(),
-      beforeRequest: (input) => checkHeads(this.svc, input, this.env.GITHUB_TOKEN),
+      asUcan: grantAsUcan,
+      beforeRequest: async (input) => {
+        if (await this.mayUseTools()) await checkHeads(this.svc, input, this.env.GITHUB_TOKEN);
+      },
       extra: async (route, { body }) => {
         if (route === "POST /transcribe") return this.transcribe(body.audio);
         if (route === "GET /archive") return this.archived();
@@ -286,7 +303,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
 
   /** Spends the grant for a simulated action. */
   async demoUse(event: NostrEvent, act: string, res: string) {
-    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
+    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, signedIn: true });
     await this.broadcastSnapshot();
     return r.ok ? { ok: true as const, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false as const, reason: r.reason };
   }

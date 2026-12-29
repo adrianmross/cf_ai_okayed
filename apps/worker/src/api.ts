@@ -107,7 +107,7 @@ const INFO = {
     "GET /api/u/:user/state": "owner: policy, cards, requests, grants, audit",
     "POST /api/u/:user/chat": "owner: { text }",
     "POST /api/u/:user/cards/:card/challenge": "owner: { origin } → passkey options bound to this exact request",
-    "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; without one, a plain okay",
+    "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; a plain okay works only until one is set up",
     "POST /api/u/:user/cards/:card/deny": "owner",
     "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up a passkey for approving",
     "POST /api/u/:user/approvers": "owner: { pubkey, name } pairs an approver app on another device",
@@ -127,12 +127,16 @@ const INFO = {
     "POST /api/u/:user/rules/:key/topup": "owner: reset what a rule (its id) or a shared limit (budget:<id>) has used",
     "POST /api/u/:user/requests": "agent: { act, res[], why, ttl? }, or { authorization_details, why } (RFC 9396)",
     "PUT /api/u/:user/agents/:agent/groups": "owner: { groups } rules for group:<name> cover the agent",
+    "PUT /api/u/:user/key": "agent: { key } ties its permissions to its public key, once",
+    "POST /api/u/:user/requests/:id/ucan": "agent: its granted permission as a signed UCAN, which spends it here",
+    "PUT /api/u/:user/agents/:agent/ucan": "owner: { allow } lets the agent do that; off by default",
+    "PUT /api/u/:user/agents/:agent/key": "owner: { key } replaces an agent's key and takes back what the old one held; null removes it",
     "GET /api/u/:user/requests/:id?wait=10": "agent: status, and the grant event once issued",
     "POST /api/u/:user/tools/github/merge": "agent: { grant, owner, repo, number, sha } — merges using okayed's token",
     "POST /api/u/:user/tools/cloudflare/deploy": "agent: { grant, site, env } — deploys a Pages project with a just-in-time Cloudflare API token",
     "POST /api/u/:user/transcribe": "owner: { audio: base64 } → { text } (Whisper on Workers AI)",
     "GET /api/u/:user/archive": "owner: the signed events archived in R2",
-    "POST /api/u/:user/verify": "anyone: { event | grantId, aud, act, res, consume? }",
+    "POST /api/u/:user/verify": "anyone: { event | grantId, aud, act, res, consume?, proof? }",
     "/scim/v2": "an organization's identity provider: SCIM 2.0 Users and Groups (with SCIM_TOKEN); groups set limits, removal stops everything",
     "GET /api/u/:user/issuer": "anyone: the user's issuer key",
   },
@@ -184,10 +188,13 @@ export const app = {
       const me = await signedIn(req, env);
       if (me) {
         // Access already knows who this is; their okayed is theirs, with no owner token to keep.
-        const r = (await (await getAgentByName(env.OkayedAgent, me.userId)).claim()) as unknown as ApiReply;
+        const mine = await getAgentByName(env.OkayedAgent, me.userId);
+        const r = (await mine.claim()) as unknown as ApiReply;
+        await mine.vouch();
         if (r.status === 201 || r.status === 409) await limitsAtSignIn(req, env, me);
         return r.status === 201 || r.status === 409 ? json({ userId: me.userId, access: true }) : send(r);
       }
+      if (issuersFor(env).length && env.OPEN_SIGNUP !== "1") return json({ error: "Sign in with your organization to start here." }, 401);
       if (env.TURNSTILE_SECRET && !(await human(env.TURNSTILE_SECRET, (await body(req)).turnstile, ip))) return json({ error: "The challenge didn't pass. Try again." }, 403);
       const id = newUserId();
       const stub = await getAgentByName(env.OkayedAgent, id);

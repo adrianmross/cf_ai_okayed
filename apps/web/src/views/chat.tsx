@@ -450,7 +450,7 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
           state={approving && stateOf(card) === "pending" ? "approving" : stateOf(card)}
           passkey={passkeysSupported() ? (okayed.snap?.passkeys.length ? "ready" : "setup") : "unsupported"}
           onApprove={() => approve()}
-          onApprovePlain={() => approve(true)}
+          onApprovePlain={okayed.snap?.passkeys.length ? undefined : () => approve(true)}
           onAlwaysAllow={(t) => alwaysAllow(card, t)}
           onBlock={(t) => block(card, t)}
           layout={style.layout}

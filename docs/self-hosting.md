@@ -15,7 +15,7 @@ Start with SQLite. Moving to Postgres later means starting with empty data: ther
 ## Docker
 
 ```bash
-git clone https://github.com/adrianmross/cf_ai_okayed okayed && cd okayed
+git clone https://github.com/adrianmross/okayed okayed && cd okayed
 echo "OKAYED_SECRET=$(openssl rand -hex 32)" >> .env     # keep this: it signs every permission
 docker compose up --build                                # http://localhost:8080
 ```
@@ -25,6 +25,8 @@ For Postgres, add this to `.env` and use `docker compose --profile postgres up -
 ```bash
 DATABASE_URL=postgres://okayed:okayed@postgres:5432/okayed
 ```
+
+Compose passes every setting in `.env` to okayed.
 
 Any host that runs a container works the same way: build the `Dockerfile`, set `OKAYED_SECRET` and `PUBLIC_URL`, and
 either mount a volume at `/data` or set `DATABASE_URL`. `GET /healthz` answers 200 when the database does.
@@ -51,7 +53,11 @@ Put a proxy that handles TLS in front (Caddy, nginx, your platform's own) and se
   one sign-up limit. Leave it unset with no proxy, since then anyone could claim any address.
 
 Anyone who can reach the server can create an account of their own. To keep it to your people, set up OIDC below, or
-put it behind your own sign-in or VPN.
+put it behind your own sign-in or VPN. With OIDC, starting an account takes a sign-in.
+
+Tokens you give the server, such as `GITHUB_TOKEN`, are off until you say whose agents may act with them. Set
+`TOOL_ACCOUNTS` to account ids from Settings, separated by commas, or to `signed-in` for everyone your OIDC provider signs
+in. `everyone` includes strangers, so keep it for a server only you can reach.
 
 ## Settings
 
@@ -68,7 +74,9 @@ Only `OKAYED_SECRET` is required.
 | `WEB_ORIGINS` | Other origins the web app is served from, comma-separated |
 | `DRAFT_BASE_URL`, `MODEL`, `DRAFT_API_KEY` | Any OpenAI-compatible model, for drafting and for the demo chat. Without one, drafting uses the built-in heuristic and the chat is scripted |
 | `DECISION_PROVIDER`, `DECISION_API_KEY`, `DECISION_MODEL`, `DECISION_URL` | A decision model that reads what kind of message each one is, before drafting ([rules.md](rules.md)) |
-| `OIDC_ISSUER`, `OIDC_AUDIENCE` | Accept ID tokens from your provider, sent as the bearer token, in place of owner tokens |
+| `OIDC_ISSUER`, `OIDC_AUDIENCE` | Accept ID tokens from your provider, sent as the bearer token, in place of owner tokens. New accounts then need one |
+| `OPEN_SIGNUP=1` | With OIDC, still lets anyone start an account without signing in |
+| `TOOL_ACCOUNTS` | Whose agents may act with the tokens below: account ids, `signed-in` or `everyone`. Nobody by default |
 | `ORG_POLICY`, `SCIM_TOKEN`, `SCIM_SUBJECT` | An organization's limits and directory ([interop.md](interop.md)) |
 | `CAPABILITY_PACKS`, `CAPABILITY_PACKS_JSON` | More actions to approve ([platform.md](platform.md)) |
 | `GITHUB_TOKEN`, or `GITHUB_APP_ID`, `GITHUB_APP_KEY` and `GITHUB_APP_INSTALLATION` | Real merges |
