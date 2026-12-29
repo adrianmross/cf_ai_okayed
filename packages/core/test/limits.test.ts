@@ -19,7 +19,7 @@ describe("limits from outside the person", () => {
   it("block what the organization doesn't allow, even when the person's rules would", async () => {
     const { svc, ci } = await okayed();
     await svc.setCeiling("organization", org);
-    const deploy = await svc.submitRequest(ci, { act: "site.deploy", res: ["site:openmeadow.org/preview"], why: "preview" });
+    const deploy = await svc.submitRequest(ci, { act: "site.deploy", res: ["site:example.com/preview"], why: "preview" });
     expect(deploy).toMatchObject({ status: "denied", reason: "Refused by your organization: nothing here covers site.deploy." });
     const read = await svc.submitRequest(ci, { act: "github.read", res: ["github:adrianmross/okayed"], why: "notes" });
     expect(read.status).toBe("approving");
@@ -38,6 +38,16 @@ describe("limits from outside the person", () => {
     snap = await svc.snapshot();
     expect(snap.policy.described.map((l) => l.layer)).toEqual(["you"]);
     expect(snap.audit[0]!.text).toBe("Limits from your organization were removed.");
+  });
+
+  it("on one agent go when it's removed, so another of the same name starts without them", async () => {
+    const { svc, ci } = await okayed();
+    await svc.setCeiling(ci, { name: "the access you gave ci", default: "abstain", rules: [{ id: "no", effect: "deny", act: "*", agent: ci }] });
+    const read = () => svc.submitRequest(ci, { act: "github.read", res: ["github:adrianmross/okayed"], why: "notes" });
+    expect(await read()).toMatchObject({ status: "denied", reason: expect.stringContaining("the access you gave ci") });
+    await svc.removeAgent(ci);
+    expect((await svc.addAgent("CI")).id).toBe(ci);
+    expect((await read()).status).toBe("approving");
   });
 
   it("refuse a malformed layer", async () => {
@@ -61,7 +71,7 @@ describe("agent groups", () => {
   it("let one rule cover every agent in a group", async () => {
     const { svc, ci, owner } = await okayed();
     await svc.setRules([{ id: "deployers", effect: "allow", act: "site.deploy", res: "site:*/staging", agent: "group:deployers" }]);
-    const ask = () => svc.submitRequest(ci, { act: "site.deploy", res: ["site:openmeadow.org/staging"], why: "x" });
+    const ask = () => svc.submitRequest(ci, { act: "site.deploy", res: ["site:example.com/staging"], why: "x" });
     expect((await ask()).status).toBe("pending");
     const put = await handleApi(svc, new Request(`http://x/agents/${encodeURIComponent(ci)}/groups`, { method: "PUT", headers: { authorization: `Bearer ${owner}` }, body: JSON.stringify({ groups: ["deployers"] }) }), `/agents/${encodeURIComponent(ci)}/groups`);
     expect(put.status).toBe(200);

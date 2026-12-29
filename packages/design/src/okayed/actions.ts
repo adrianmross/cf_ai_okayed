@@ -3,6 +3,9 @@ import { BookOpenIcon, CreditCardIcon, GitMergeIcon, MessageSquareTextIcon, Puzz
 
 export type Tone = "read" | "comment" | "merge" | "deploy" | "spend" | "policy" | "any";
 
+/** Every colour a tile can have: the actions' own, and three only a rule's own look uses. */
+export type TileTone = Tone | "pink" | "amber" | "green";
+
 export interface ActionMeta {
   act: string;
   /** "Merge a pull request" */
@@ -40,6 +43,7 @@ function registered(act: string): ActionMeta | undefined {
 
 export function actionMeta(act: string): ActionMeta {
   if (ACTIONS[act]) return ACTIONS[act];
+  if (act === "*") return ANY_ACTION;
   if (act === "policy") return POLICY_ACTION;
   const own = registered(act);
   if (own) return own;

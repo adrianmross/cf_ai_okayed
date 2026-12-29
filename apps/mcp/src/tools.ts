@@ -17,21 +17,27 @@ function say(a: Answer): string {
   if (a.status === "granted" && a.grant) {
     const g = a.grant;
     const how = g.assurance.method === "policy" ? `by standing policy ${g.assurance.policy?.join(", ") || ""}`.trim() : `by the person (${g.assurance.method})`;
-    const only = g.when.length ? ` Only if: ${g.when.map((w) => w.c).join(", ")}.` : "";
+    const only = g.when.length ? ` Only if: ${g.when.map((w) => (w.c === "if" ? `${w.v}${w.tz ? ` (${w.tz} time)` : ""}` : w.c)).join(" and ")}.` : "";
     return `Granted ${how}: ${g.act} on ${g.res.join(", ")}, ${g.uses === 1 ? "once" : `${g.uses} uses`}, until ${new Date(g.exp * 1000).toISOString()}.${only} Request ${a.request}.`;
   }
   if (a.status === "pending") return `Waiting for the person to decide (request ${a.request}). Call okayed_status with this id to keep waiting; don't act until it is granted.`;
   return `${a.status === "denied" ? "Refused" : "Expired"} (request ${a.request})${a.reason ? `: ${a.reason.replace(/\.$/, "")}` : ""}. Don't do it.`;
 }
 
+/** Where granted permissions wait until the agent uses them: a Map, or something that outlives the process. */
+export interface GrantCache {
+  get(res: string): NostrEvent | undefined | Promise<NostrEvent | undefined>;
+  set(res: string, event: NostrEvent): unknown;
+  delete(res: string): unknown;
+}
+
 /**
- * Registers okayed's tools on an MCP server. Grants stay inside this process: the agent sees what it may do, never
+ * Registers okayed's tools on an MCP server. Grants stay inside okayed (`grants`): the agent sees what it may do, never
  * a credential, and `okayed_merge_pr` hands the grant to okayed's own merge tool.
  */
-export function registerTools(server: McpServer, client: Client): void {
-  const grants = new Map<string, NostrEvent>();
-  const keep = (a: Answer) => {
-    if (a.event && a.grant) for (const r of a.grant.res) grants.set(r, a.event);
+export function registerTools(server: McpServer, client: Client, grants: GrantCache = new Map<string, NostrEvent>()): void {
+  const keep = async (a: Answer) => {
+    if (a.event && a.grant) for (const r of a.grant.res) await grants.set(r, a.event);
     return a;
   };
   const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
@@ -55,7 +61,7 @@ export function registerTools(server: McpServer, client: Client): void {
         wait_seconds: z.number().int().min(0).max(600).optional(),
       },
     },
-    async ({ action, resources, why, wait_seconds }) => text(say(keep(await client.ask(action, resources, why, wait_seconds ?? 60)))),
+    async ({ action, resources, why, wait_seconds }) => text(say(await keep(await client.ask(action, resources, why, wait_seconds ?? 60)))),
   );
 
   server.registerTool(
@@ -65,7 +71,7 @@ export function registerTools(server: McpServer, client: Client): void {
       description: "Checks a request filed with okayed_request, waiting up to wait_seconds for the person to decide.",
       inputSchema: { request_id: z.string(), wait_seconds: z.number().int().min(0).max(600).optional() },
     },
-    async ({ request_id, wait_seconds }) => text(say(keep(await client.waitFor(request_id, wait_seconds ?? 60)))),
+    async ({ request_id, wait_seconds }) => text(say(await keep(await client.waitFor(request_id, wait_seconds ?? 60)))),
   );
 
   server.registerTool(
@@ -84,11 +90,11 @@ export function registerTools(server: McpServer, client: Client): void {
     },
     async ({ owner, repo, number, sha, method }) => {
       const res = prResource(owner, repo, number, sha);
-      const event = grants.get(res);
-      if (!event) return text(`No grant for ${res} in this session. Ask first with okayed_request.`);
+      const event = await grants.get(res);
+      if (!event) return text(`No grant for ${res} here. Ask first with okayed_request.`);
       try {
         const out = await client.merge(event, { owner, repo, number, sha, ...(method ? { method } : {}) });
-        grants.delete(res);
+        await grants.delete(res);
         return text(`Merged ${owner}/${repo}#${number} as ${out.sha}. The grant has ${out.left} use(s) left.`);
       } catch (e) {
         return { ...text(`Not merged: ${(e as Error).message}`), isError: true };
@@ -106,11 +112,11 @@ export function registerTools(server: McpServer, client: Client): void {
     },
     async ({ site, env }) => {
       const res = `site:${site}/${env}`;
-      const event = grants.get(res);
-      if (!event) return text(`No grant for ${res} in this session. Ask first with okayed_request.`);
+      const event = await grants.get(res);
+      if (!event) return text(`No grant for ${res} here. Ask first with okayed_request.`);
       try {
         const out = await client.deploy(event, { site, env });
-        grants.delete(res);
+        await grants.delete(res);
         return text(`Deployed ${site} (${env}): deployment ${out.id}${out.url ? ` at ${out.url}` : ""}. The grant has ${out.left} use(s) left.`);
       } catch (e) {
         return { ...text(`Not deployed: ${(e as Error).message}`), isError: true };

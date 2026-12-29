@@ -9,6 +9,9 @@ export interface Session {
 /** The Worker serves this app, so the API is on the same origin; in development it's wrangler's port. */
 export const DEFAULT_API = (import.meta.env.VITE_API_BASE as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:8787" : location.origin);
 
+/** Set when starting needs a check that a person is there. */
+export const TURNSTILE = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+
 const KEY = "okayed.session.v0";
 
 export function loadSession(): Session | null {
@@ -68,4 +71,17 @@ export async function accessSession(api: string): Promise<Session | null> {
   } catch {
     return null;
   }
+}
+
+/** What this server offers. Cloudflare's speaks the Agents SDK over WebSockets; others use plain HTTP. */
+export interface ServerInfo {
+  runtime: string;
+  /** Live updates and the chat over HTTP (server-sent events, the AI SDK's stream), instead of the Agents SDK. */
+  http: boolean;
+  voice: boolean;
+}
+
+export async function serverInfo(api: string): Promise<ServerInfo> {
+  const j = await parse<{ runtime?: string; features?: { live?: string; voice?: boolean } }>(await fetch(`${api}/api`));
+  return { runtime: j.runtime ?? "cloudflare", http: j.features?.live === "sse", voice: j.features?.voice ?? true };
 }
