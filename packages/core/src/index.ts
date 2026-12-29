@@ -10,6 +10,7 @@ export * from "./heuristic.ts";
 export * from "./openai.ts";
 export * from "./decisions.ts";
 export * from "./approvers.ts";
+export { readAndroidKey, type AndroidKey, type PinnedKey } from "./attest.ts";
 export * from "./checks.ts";
 export * from "./connectors.ts";
 export * from "./http.ts";

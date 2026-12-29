@@ -47,6 +47,7 @@ import { chatCard, draftOf, grantCard } from "./cards.ts";
 import type { FlowTarget } from "./flow.ts";
 import { agentForWorkload, type WorkloadTrust } from "./identity.ts";
 import { addedPacks, namesFor } from "./packs.ts";
+import { readSecondKeys, type PinnedKey } from "./attest.ts";
 import { bindingFor, readAnswer, readHttpAuth, type ApprovalBinding, type Notifier, type PairedApprover, type PushedApproval } from "./approvers.ts";
 import { approvalOptions, registrationOptions, verifyApproval, verifyRegistration, type RelyingParty, type StoredPasskey } from "./passkeys.ts";
 import type { Clock, DraftContext, Drafter, FactSource, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
@@ -574,15 +575,18 @@ export class OkayedService implements FlowTarget {
   }
 
   /** Pairs an approver app by its public key, so approvals can be pushed to it and answered from there. */
-  async pairApprover(pubkey: unknown, name?: unknown, wake?: unknown): Promise<PairedApprover> {
+  async pairApprover(pubkey: unknown, name?: unknown, wake?: unknown, keys?: PinnedKey[]): Promise<PairedApprover> {
     if (typeof pubkey !== "string" || !/^[0-9a-f]{64}$/.test(pubkey)) throw new OkayedError(400, "pubkey must be 64 hex characters");
     // https, or plain http to this machine for development.
     if (wake !== undefined && (typeof wake !== "string" || !/^(?:https:\/\/|http:\/\/(?:localhost|127\.0\.0\.1)[:/])[^\s]+$/.test(wake))) throw new OkayedError(400, "wake must be an https URL");
     const a: PairedApprover = { pubkey, name: typeof name === "string" && name.trim() ? name.trim().slice(0, 40) : "Approver app", createdAt: this.d.clock.now() };
     if (typeof wake === "string") a.wake = wake;
+    if (keys?.length) a.keys = keys;
     await this.d.store.transaction(async (tx) => {
+      // Pairing again would drop or swap the second key. Only the person can take one off, by unpairing the app.
+      if ((await this.approvers(tx)).some((x) => x.pubkey === pubkey && x.keys?.length)) throw new OkayedError(409, "that app is paired with a second key; remove it in Settings before pairing it again");
       await tx.put("approvers", [...(await this.approvers(tx)).filter((x) => x.pubkey !== pubkey), a]);
-      await this.audit(tx, { type: "approver", text: `Paired ${a.name} for approvals.` });
+      await this.audit(tx, { type: "approver", text: `Paired ${a.name} for approvals${a.keys ? ", with a second key" : ""}.` });
     });
     return a;
   }
@@ -603,20 +607,32 @@ export class OkayedService implements FlowTarget {
     const now = this.d.clock.now();
     const who = readHttpAuth(auth, url, "POST", now, body);
     if (!who.ok) throw new OkayedError(401, who.reason);
-    let b: { code?: unknown; name?: unknown } | null = null;
+    let b: { code?: unknown; name?: unknown; keys?: unknown } | null = null;
     try {
       b = JSON.parse(body);
     } catch {}
     const code = b?.code;
+    const good = async (tx: Pick<Store, "get">) => {
+      const invite = await tx.get<{ hash: string; exp: number }>("ap:invite");
+      return typeof code === "string" && !!invite && invite.exp > now && invite.hash === sha256Hex(code);
+    };
+    const used = () => new OkayedError(403, "that pairing code was used or has expired; make a new one in okayed's Settings");
+    // Only an app with the code gets its keys looked at, and keys that don't check leave the code for another try.
+    if (!(await good(this.d.store))) throw used();
+    let keys: PinnedKey[];
+    try {
+      keys = await readSecondKeys(b?.keys, { url, pubkey: who.pubkey, code: code as string }, { fetch: this.d.fetch });
+    } catch (e) {
+      throw new OkayedError(400, `the second key can't be paired: ${(e as Error).message}`);
+    }
     // Taken in one transaction, so two apps can't both use it.
     const ok = await this.d.store.transaction(async (tx) => {
-      const invite = await tx.get<{ hash: string; exp: number }>("ap:invite");
-      if (typeof code !== "string" || !invite || invite.exp <= now || invite.hash !== sha256Hex(code)) return false;
+      if (!(await good(tx))) return false;
       await tx.delete("ap:invite");
       return true;
     });
-    if (!ok) throw new OkayedError(403, "that pairing code was used or has expired; make a new one in okayed's Settings");
-    const { pubkey, name } = await this.pairApprover(who.pubkey, b?.name);
+    if (!ok) throw used();
+    const { pubkey, name } = await this.pairApprover(who.pubkey, b?.name, undefined, keys);
     return { pubkey, name };
   }
 
@@ -656,17 +672,17 @@ export class OkayedService implements FlowTarget {
   }
 
   /** An app's signed answer (kind 4845). Allowing confirms the card, with the event as the grant's proof. */
-  async answer(e: unknown): Promise<Card> {
+  async answer(e: unknown, also?: unknown): Promise<Card> {
     const cardId = (e as { tags?: unknown })?.tags && Array.isArray((e as NostrEvent).tags) ? (e as NostrEvent).tags.find((t) => t[0] === "card")?.[1] : undefined;
     const pending = cardId ? await this.d.store.get<PushedApproval>(`ap:card:${cardId}`) : undefined;
     if (!cardId || !pending || pending.exp <= this.d.clock.now()) throw new OkayedError(409, "nothing is waiting for that approval");
     const card = await this.d.store.get<Card>(`card:${cardId}`);
     if (!card || card.status !== "open") throw new OkayedError(409, "this isn't waiting for an okay anymore");
     if (bindingFor(cardId, card.draft ?? card.rules ?? card.sentence, pending.binding.nonce).draft !== pending.binding.draft) throw new OkayedError(409, "the request changed after it was sent");
-    const check = readAnswer(e, await this.approvers(), pending.binding);
+    const check = readAnswer(e, await this.approvers(), pending.binding, also);
     if (!check.ok) throw new OkayedError(401, check.reason);
     await this.d.store.delete(`ap:card:${cardId}`);
-    return check.answer.verdict === "allow" ? this.confirm(cardId, "approver", { approver: check.approver.pubkey, event: e }) : this.deny(cardId);
+    return check.answer.verdict === "allow" ? this.confirm(cardId, "approver", { approver: check.approver.pubkey, event: e, ...(check.also ? { also: check.also } : {}) }) : this.deny(cardId);
   }
 
   async requestStatus(agentId: string, id: string): Promise<{ status: RequestStatus; reason?: string; grant?: NostrEvent } | null> {

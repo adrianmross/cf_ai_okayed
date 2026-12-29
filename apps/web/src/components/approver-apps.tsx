@@ -6,6 +6,7 @@ import { CopyIcon, SmartphoneIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { encode } from "uqr";
+import type { Snapshot } from "@okayed/core";
 import { useOkayed } from "../lib/okayed";
 import { Section } from "./page";
 
@@ -55,6 +56,14 @@ function PairPhone({ address }: { address: string }) {
   );
 }
 
+/** What's known about an app's second key. Hardware is said only when the phone's maker vouched for it. */
+function secondKeyText(keys: NonNullable<Snapshot["approvers"][number]["keys"]>): string {
+  const [k] = keys;
+  if (!k) return "";
+  const where = k.hardware ? "Its key is locked in the phone's secure hardware." : k.synced ? "Its passkey may sync to your other devices." : "Nothing shows where its second key is kept.";
+  return k.asks ? `Checks your face, fingerprint or passcode before each allow. ${where}` : where;
+}
+
 /** Pairs an app on another device that answers approvals with its own key (docs/rules.md, "Approvers"). */
 export function ApproverApps() {
   const okayed = useOkayed();
@@ -76,6 +85,7 @@ export function ApproverApps() {
             <ItemContent>
               <ItemTitle>{a.name}</ItemTitle>
               <ItemDescription className="flex flex-wrap items-center gap-x-2">Key <KeyChip value={a.pubkey} /> added {new Date(a.createdAt * 1000).toLocaleDateString()}</ItemDescription>
+              {!!a.keys?.length && <ItemDescription>{secondKeyText(a.keys)}</ItemDescription>}
             </ItemContent>
             <ItemActions><Button size="icon-sm" variant="ghost" aria-label={`Unpair ${a.name}`} onClick={() => okayed.run("DELETE", `/approvers/${a.pubkey}`, undefined, "App unpaired.")}><Trash2Icon /></Button></ItemActions>
           </Item>

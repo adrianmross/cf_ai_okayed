@@ -1,5 +1,6 @@
 import type { Beyond, CapabilityPack, Facts, GrantDraft, Layer, Proposal, Request, Risk, Rule, SharedBudget, Targets, Usage, UseCode } from "@okayed/engine";
 import type { Grant, NostrEvent } from "@okayed/grant";
+import type { PinnedKey } from "./attest.ts";
 import type { CheckView } from "./checks.ts";
 
 /** Everything okayed stores for one person, and the snapshot their browser sees. */
@@ -159,7 +160,7 @@ export interface Snapshot {
   usage: Usage;
   passkeys: { id: string; name: string; rpID: string; createdAt: number }[];
   /** Approver apps paired on other devices. */
-  approvers: { pubkey: string; name: string; createdAt: number }[];
+  approvers: { pubkey: string; name: string; createdAt: number; keys?: PinnedKey[] }[];
   /** Capability packs this deployment approves beyond the built-in ones, as data the browser registers too. */
   packs: CapabilityPack[];
   /** Your own checks, without their secrets. */

@@ -1,4 +1,5 @@
-import { ApproverError, readAddress, type ApprovalCheck, type CheckedApproval, type Verdict } from "@okayed/approver";
+import { ApproverError, joinUrl, pairChallenge, readAddress, readPairingLink, type ApprovalCheck, type CheckedApproval, type Verdict } from "@okayed/approver";
+import { canUsePasskey, createPasskey } from "@okayed/approver/passkey";
 import type { ApprovalState } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
@@ -91,23 +92,82 @@ function Inbox({ pairing, onRemove }: { pairing: Pairing; onRemove: () => void }
   );
 }
 
-/** Pairing: okayed gets this app's public key, and the app gets okayed's address. */
+/** Pairing, with the link behind the code okayed shows. By hand is for an okayed that can't show one. */
 function Pair({ open, onPair }: { open: boolean; onPair: (p: Pairing) => void }) {
   const [key, setKey] = useState(nextKey);
+  const paired = (p: Pairing) => {
+    onPair(p);
+    setKey(replaceNextKey());
+  };
+  return (
+    <details open={open} className="rounded-[26px] border bg-card p-5">
+      <summary className="cursor-pointer font-semibold">Pair with an okayed</summary>
+      <PairByLink secret={key} onPair={paired} />
+      <details className="mt-5 text-sm">
+        <summary className="cursor-pointer text-muted-foreground">Pair by key instead</summary>
+        <PairByKey secret={key} onPair={paired} />
+      </details>
+    </details>
+  );
+}
+
+function PairByLink({ secret, onPair }: { secret: string; onPair: (p: Pairing) => void }) {
+  const [link, setLink] = useState("");
+  const [canAsk, setCanAsk] = useState(false);
+  const [ask, setAsk] = useState(true);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void canUsePasskey().then(setCanAsk), []);
+
+  const pair = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setProblem("");
+    try {
+      const { address, code } = readPairingLink(link);
+      const made = canAsk && ask ? await createPasskey(pairChallenge({ url: joinUrl(address), pubkey: publicKey(secret), code, alg: "webauthn-p256" }), `okayed at ${hostOf(address)}`) : undefined;
+      const p: Pairing = { address, key: secret, ...(made ? { passkey: made.passkey } : {}) };
+      await approverFor(p).join(code, { name: "Sample approver", ...(made ? { keys: [made.second] } : {}) });
+      onPair(p);
+      setLink("");
+    } catch (err) {
+      setProblem(said(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="mt-4 space-y-3 text-sm" onSubmit={(e) => void pair(e)}>
+      <label htmlFor="link" className="block">In okayed, open Settings, then Approver apps. Choose Pair a phone, then Copy, and paste the link here.</label>
+      <Input id="link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…#pair=…" autoComplete="off" inputMode="url" />
+      {canAsk && (
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-0.5 size-4 accent-current" checked={ask} onChange={(e) => setAsk(e.target.checked)} />
+          <span>Ask for my face, fingerprint or passcode each time I allow something</span>
+        </label>
+      )}
+      {problem && <p role="alert" className="text-deny">{problem}</p>}
+      <Button type="submit" className="w-full" disabled={busy || !link.trim()}>{busy ? "Pairing…" : "Pair"}</Button>
+    </form>
+  );
+}
+
+/** By hand: okayed gets this app's public key, and the app gets okayed's address. There's no second key this way. */
+function PairByKey({ secret, onPair }: { secret: string; onPair: (p: Pairing) => void }) {
   const [address, setAddress] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  const pub = publicKey(key);
+  const pub = publicKey(secret);
 
   const connect = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setProblem("");
     try {
-      const p = { address: readAddress(address), key };
+      const p = { address: readAddress(address), key: secret };
       await approverFor(p).inbox();
       onPair(p);
-      setKey(replaceNextKey());
       setAddress("");
     } catch (err) {
       setProblem(err instanceof ApproverError && err.status === 403 ? "That okayed doesn't know this key yet. Do step 1 first." : said(err));
@@ -117,8 +177,6 @@ function Pair({ open, onPair }: { open: boolean; onPair: (p: Pairing) => void })
   };
 
   return (
-    <details open={open} className="rounded-[26px] border bg-card p-5">
-      <summary className="cursor-pointer font-semibold">Pair with an okayed</summary>
       <ol className="mt-4 space-y-5 text-sm">
         <li className="space-y-2">
           <p>1. In okayed, open Settings, then Approver apps. Paste this key and pair it.</p>
@@ -136,6 +194,5 @@ function Pair({ open, onPair }: { open: boolean; onPair: (p: Pairing) => void })
           </form>
         </li>
       </ol>
-    </details>
   );
 }

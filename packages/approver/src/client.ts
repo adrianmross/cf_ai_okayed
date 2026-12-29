@@ -1,6 +1,6 @@
-import { publicKeyOf, signEvent, type NostrEvent } from "@okayed/grant";
+import { alsoSign, publicKeyOf, signEvent, type KeyHolder, type NostrEvent, type Signed } from "@okayed/grant";
 import { checkApproval, type ApprovalCheck, type CheckedApproval } from "./check.ts";
-import { answerTemplate, httpAuth, type Verdict } from "./protocol.ts";
+import { answerTemplate, httpAuth, type JoinBody, type SecondKey, type Verdict } from "./protocol.ts";
 
 export class ApproverError extends Error {
   /** The HTTP status, or 0 when okayed couldn't be reached. */
@@ -29,6 +29,17 @@ export function readAddress(text: string): string {
   return url.href.replace(/\/$/, "");
 }
 
+/** Reads the link behind okayed's pairing code: the address, and a code that works once. */
+export function readPairingLink(text: string): { address: string; code: string } {
+  const [address = "", hash = ""] = text.trim().split("#", 2);
+  const code = /^pair=([0-9a-f]{32})$/.exec(hash)?.[1];
+  if (!code) throw new ApproverError(0, "That isn't a pairing link. In okayed's Settings, choose Pair a phone, then Copy.");
+  return { address: readAddress(address), code };
+}
+
+/** Where an app sends its code. A second key's `pairChallenge` names this URL. */
+export const joinUrl = (address: string) => `${address}/approvers/join`;
+
 /** Signs an answer to a checked request. Only a checked one: an app can't allow what it couldn't read. */
 export function signAnswer(a: CheckedApproval, verdict: Verdict, key: Uint8Array, at = unixNow()): NostrEvent {
   if (a.exp <= at) throw new ApproverError(0, "This request has expired.");
@@ -40,6 +51,8 @@ export interface ApproverOptions {
   address: string;
   /** The app's secret key, 32 bytes. Use a different one for each okayed. */
   key: Uint8Array;
+  /** The second keys it was paired with. Each signs every allow; none is asked to sign a deny. */
+  also?: KeyHolder[];
   fetch?: typeof fetch;
   /** Unix seconds. */
   now?: () => number;
@@ -51,15 +64,24 @@ export class Approver {
   /** What the person pairs in okayed's Settings. */
   readonly pubkey: string;
   private readonly key: Uint8Array;
+  private readonly also: KeyHolder[];
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
 
   constructor(o: ApproverOptions) {
     this.address = readAddress(o.address);
     this.key = o.key;
+    this.also = o.also ?? [];
     this.pubkey = publicKeyOf(o.key);
     this.fetch = o.fetch ?? ((...a) => globalThis.fetch(...a));
     this.now = o.now ?? unixNow;
+  }
+
+  /** Pairs this app with a code from okayed's Settings, and the second keys it made for it. */
+  async join(code: string, { name, keys }: { name?: string; keys?: SecondKey[] } = {}): Promise<void> {
+    const url = joinUrl(this.address);
+    const body = JSON.stringify({ code, ...(name ? { name } : {}), ...(keys?.length ? { keys } : {}) } satisfies JoinBody);
+    await this.call(url, { method: "POST", headers: { "content-type": "application/json", authorization: httpAuth(url, "POST", this.key, this.now(), body) }, body });
   }
 
   /** What's waiting, each checked. Throws `ApproverError` 403 until the person has paired this app's key. */
@@ -72,7 +94,8 @@ export class Approver {
 
   async answer(a: CheckedApproval, verdict: Verdict): Promise<void> {
     const event = signAnswer(a, verdict, this.key, this.now());
-    await this.call(`${this.address}/approvals`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) });
+    const signed: Signed | { event: NostrEvent } = verdict === "allow" && this.also.length ? await alsoSign(event, this.also) : { event };
+    await this.call(`${this.address}/approvals`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(signed) });
   }
 
   private async call(url: string, init: RequestInit): Promise<unknown> {

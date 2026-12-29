@@ -37,7 +37,8 @@ try {
   await phone.goto(APP);
   const key = (await phone.getByTestId("public-key").textContent()).trim();
   const address = `${BASE}${u}`;
-  await phone.getByLabel(/paste it here/).fill(address);
+  await phone.getByText("Pair by key instead").click();
+  await phone.getByLabel(/shown there, and paste it here/).fill(address);
   await phone.getByRole("button", { name: "Connect" }).click();
   await phone.getByText("doesn't know this key yet").waitFor();
   check(true, "the app can't connect before it's paired");
@@ -94,7 +95,7 @@ try {
     const items = await r.json();
     await route.fulfill({ response: r, json: items.map((i) => ({ ...i, draft: { ...i.draft, res: ["site:example.com/staging"] } })) });
   });
-  await ask("site.deploy", "site:example.com/production", "Ship it");
+  const changed = await ask("site.deploy", "site:example.com/production", "Ship it");
   await phone.getByText("The request doesn't match what you'd be signing.").waitFor();
   check((await phone.getByRole("button", { name: "Allow once" }).count()) === 0, "a changed request can't be allowed");
   await shot("changed");
@@ -103,6 +104,48 @@ try {
   await call("DELETE", `${u}/approvers/${key}`, ownerToken);
   await phone.getByText("no longer knows this app").waitFor();
   check(true, "unpaired, the app says so");
+
+  await call("POST", `${u}/cards/${changed.cardId}/deny`, ownerToken, {});
+
+  // Again by the link, on a phone that can ask for a fingerprint.
+  const cdp = await phone.context().newCDPSession(phone);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await phone.evaluate(() => localStorage.clear());
+  await phone.reload();
+  const { code } = await call("POST", `${u}/approvers/invite`, ownerToken, {});
+  await phone.getByLabel(/paste the link here/).fill(`${address}#pair=${code}`);
+  await phone.getByLabel(/each time I allow/).waitFor();
+  await shot("pair-link");
+  await phone.getByRole("button", { name: "Pair", exact: true }).click();
+  await phone.getByText("Nothing is waiting for you.").waitFor();
+  await okayed.reload();
+  await okayed.getByText("Checks your face, fingerprint or passcode before each allow.").waitFor();
+  check(true, "paired by link, with a passkey, and Settings says so");
+  if (SHOTS) await okayed.getByText("Sample approver").locator("xpath=ancestor::section[1]").screenshot({ path: `${SHOTS}/settings.png` });
+
+  const guarded = await ask("github.pr.merge", PR, "Reviewed, CI is green");
+  await phone.getByText(/^You're signing:/).waitFor();
+  await phone.waitForTimeout(500);
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  await swipe("Allow once", true);
+  await phone.getByText(/face or fingerprint check was closed/).waitFor();
+  check((await call("GET", `${u}/requests/${guarded.request.id}`, token)).status === "pending", "without the fingerprint, nothing is allowed and the request stays open");
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
+  await phone.waitForTimeout(500);
+  await swipe("Allow once", true);
+  const both = await status(guarded.request.id);
+  const two = both.grant && JSON.parse(both.grant.content).assurance.proof;
+  check(both.status === "granted" && two.also?.length === 1 && two.also[0].alg === "webauthn-p256", "with it, the permission carries both signatures");
+
+  const refused = await ask("site.deploy", "site:example.com/production", "Ship it again");
+  await phone.getByText(/^You're signing:/).waitFor();
+  await phone.waitForTimeout(500);
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  await phone.getByRole("button", { name: "Deny", exact: true }).click();
+  await phone.waitForTimeout(400);
+  await swipe("Swipe to deny", false);
+  check((await status(refused.request.id)).status === "denied", "a deny doesn't ask for it");
 } catch (e) {
   check(false, String(e));
 } finally {
