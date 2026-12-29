@@ -3,6 +3,7 @@ import { stepCountIs, streamText, type ModelMessage } from "ai";
 import {
   DEMO_AGENT,
   DEMO_SYSTEM,
+  DEMO_TARGETS,
   HeuristicDrafter,
   InlineLifecycle,
   KeySigner,
@@ -166,6 +167,61 @@ describe("the scripted assistant's follow-up questions", () => {
     expect(converse("merge a pull request", "#9 in matrix")).toEqual({ repo: "adrianmross/matrix", number: 9 });
     expect(converse("comment saying ship tests", "#7")).toMatchObject({ number: 7 });
     expect(converse("deploy buzz", "staging")).toEqual({ site: "buzz.dev", environment: "staging" });
+  });
+
+  // Sites come from the demo's own list, so these hold whatever the sites are called.
+  const [one, two] = DEMO_TARGETS.sites.map((s) => s.host) as [string, string];
+  const which = `Which site should I deploy: ${one} or ${two}?`;
+
+  it.each(["Deploy okayed to prod", "deploy the site to production", "deploy", `deploy ${one} and ${two} to production`])("asks which site %j means", (said) => {
+    expect(converse(said)).toBe(which);
+  });
+
+  it("keeps the environment while it asks for the site", () => {
+    expect(converse("Deploy okayed to prod", two)).toEqual({ site: two, environment: "production" });
+    expect(converse("Deploy okayed to prod", `${two} on staging`)).toEqual({ site: two, environment: "staging" });
+    expect(converse("Deploy okayed to prod", "okayed")).toBe(which);
+    expect(converse("deploy okayed", two, "staging")).toEqual({ site: two, environment: "staging" });
+  });
+
+  it("never swaps in a known site for the address that was written", () => {
+    expect(converse(`deploy shop.${two} to staging`)).toEqual({ site: `shop.${two}`, environment: "staging" });
+    expect(converse(`deploy my${one} to staging`)).toEqual({ site: `my${one}`, environment: "staging" });
+  });
+
+  it("doesn't give another target's environment to the site it asked about", () => {
+    expect(converse(`deploy ${two}`, "deploy okayed to staging")).toBe(which);
+    expect(converse(`deploy ${two}`, "deploy it to staging")).toEqual({ site: two, environment: "staging" });
+    expect(converse(`deploy ${two}`, `${one}, staging`)).toEqual({ site: one, environment: "staging" });
+  });
+
+  const whichRepo = "Which repo is the pull request in: adrianmross/okayed, adrianmross/matrix, or adrianmross/pump?";
+
+  it.each(["merge #5 in widgets", "merge widgets#5", "merge PR 5 from the widgets repo", "comment on #5 in widgets saying nice", "merge #5 in okayed and matrix", "merge #5 in okayed.js"])("asks which repo %j means", (said) => {
+    expect(converse(said)).toBe(whichRepo);
+    expect(converse(said, "matrix")).toMatchObject({ repo: "adrianmross/matrix", number: 5 });
+  });
+
+  it("asks which repo to read", () => {
+    const ask = whichRepo.replace("is the pull request in", "should I read");
+    expect(converse("read widgets")).toBe(ask);
+    expect(converse("read widgets", "widgets")).toBe(ask);
+    expect(converse("read widgets", "pump")).toEqual({ repo: "adrianmross/pump" });
+    expect(converse("I want to read adrianmross/repo")).toEqual({ repo: "adrianmross/repo" });
+  });
+
+  it("asks for the repo when an answer names one it doesn't know", () => {
+    expect(converse("merge a pull request", "#9 in widgets")).toBe(whichRepo);
+    expect(converse("merge a pull request", "#9 in widgets", "matrix")).toEqual({ repo: "adrianmross/matrix", number: 9 });
+    expect(converse("merge a pull request in widgets", "matrix", "9")).toEqual({ repo: "adrianmross/matrix", number: 9 });
+  });
+
+  it.each(["merge #182", "merge PR #182 in a minute", "please merge pull request 182 on friday", "go ahead and merge the pull request #182"])("still means okayed when %j names no repo", (said) => {
+    expect(converse(said)).toEqual({ repo: "adrianmross/okayed", number: 182 });
+  });
+
+  it("doesn't read a comment's own words as the repo", () => {
+    expect(converse("comment on #7 saying fixed in widgets")).toEqual({ repo: "adrianmross/okayed", number: 7, comment: "fixed in widgets" });
   });
 
   it("doesn't take other numbers for an answer, and asks again", () => {
