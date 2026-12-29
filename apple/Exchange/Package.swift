@@ -21,10 +21,10 @@ let package = Package(
         .library(name: "OkayedExchange", targets: ["OkayedExchange"]),
         .library(name: "OkayedExchangeUI", targets: ["OkayedExchangeUI"]),
     ],
-    dependencies: crypto,
+    dependencies: crypto + [.package(path: "../Weave")],
     targets: [
         .target(name: "OkayedExchange", dependencies: cryptoTarget),
-        .target(name: "OkayedExchangeUI", dependencies: ["OkayedExchange"]),
+        .target(name: "OkayedExchangeUI", dependencies: ["OkayedExchange", "Weave"]),
         .testTarget(name: "OkayedExchangeTests", dependencies: ["OkayedExchange", "OkayedExchangeUI"], resources: [.copy("vectors.json")]),
     ],
     swiftLanguageModes: [.v6]

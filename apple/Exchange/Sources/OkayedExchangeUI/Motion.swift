@@ -10,7 +10,7 @@ import OkayedExchange
 // lines run together into a check or a cross, and the timing is the same.
 
 /// Everything is in seal widths: the middle is (0, 0), the seal reaches 1, and y grows downward.
-public struct Spot: Equatable, Sendable {
+public struct SealSpot: Equatable, Sendable {
     public var x, y: Double
     public init(_ x: Double, _ y: Double) { self.x = x; self.y = y }
 }
@@ -51,17 +51,17 @@ public struct SealThreads: Sendable {
     }
 }
 
-public struct Stroke: Sendable {
-    public var points: [Spot]
+public struct SealStroke: Sendable {
+    public var points: [SealSpot]
     public var alpha: Double
     public var width: Double
 }
 
 /// One instant of a phone's screen.
-public struct Picture: Sendable {
-    public var strokes: [Stroke] = []
+public struct SealPicture: Sendable {
+    public var strokes: [SealStroke] = []
     /// The finished check or cross, over the lines that ran into it.
-    public var mark: [Stroke] = []
+    public var mark: [SealStroke] = []
     /// The filled round the seal is shown on, and the circle round its middle: how much of each is seen.
     public var ground = 0.0
     public var hub = 0.0
@@ -110,21 +110,21 @@ public struct Motion: Sendable {
     /// How long the lines take to run into their mark, once they start.
     public static let forms = log(1 + 2.6 / 0.9) / 2.6
 
-    public func picture(_ threads: SealThreads, _ scene: ExchangeScene, at now: Date) -> Picture {
-        var p = Picture()
+    public func picture(_ threads: SealThreads, _ scene: ExchangeScene, at now: Date) -> SealPicture {
+        var p = SealPicture()
         switch scene {
         case .shown:
-            p.strokes = threads.lines.map { Stroke(points: wound($0), alpha: 1, width: threads.ink) }
+            p.strokes = threads.lines.map { SealStroke(points: wound($0), alpha: 1, width: threads.ink) }
             p.ground = 1
             p.hub = 1
         case let .waiting(since):
             let t = still ? 0 : now.timeIntervalSince(since)
             let alpha = Self.ghost * (1.35 - 0.35 * cos(t * 1.7))
-            p.strokes = threads.lines.map { Stroke(points: wound($0, turned: $0.way * t * 0.02), alpha: alpha, width: threads.ink) }
+            p.strokes = threads.lines.map { SealStroke(points: wound($0, turned: $0.way * t * 0.02), alpha: alpha, width: threads.ink) }
             p.hub = alpha
         case let .gone(since):
             let alpha = Self.ghost * (1 - smooth(now.timeIntervalSince(since) / 0.6))
-            p.strokes = threads.lines.map { Stroke(points: wound($0), alpha: alpha, width: threads.ink) }
+            p.strokes = threads.lines.map { SealStroke(points: wound($0), alpha: alpha, width: threads.ink) }
             p.hub = alpha
         case let .crossing(c):
             crossing(threads, c, now, &p)
@@ -132,7 +132,7 @@ public struct Motion: Sendable {
         return p
     }
 
-    private func crossing(_ threads: SealThreads, _ c: Exchange.Crossing, _ now: Date, _ p: inout Picture) {
+    private func crossing(_ threads: SealThreads, _ c: Exchange.Crossing, _ now: Date, _ p: inout SealPicture) {
         let t = now.timeIntervalSince(c.start)
         // Never ahead of the proof itself, which on a slow radio is what takes the time.
         let on = min(clamp(t / takes), c.lands == nil ? max(0.02, c.share) : 1)
@@ -170,27 +170,27 @@ public struct Motion: Sendable {
             var alpha = ringed * (1 - smooth((f - 0.7) / 0.3))
             if c.verdict == .old { alpha *= 1 - 0.55 * smooth(landing / 0.5) }
             let standing = wound(line, turned: line.way * turned, r: r, into: shape, f)
-            if resting * alpha > 0.004 { p.strokes.append(Stroke(points: standing, alpha: resting * alpha, width: threads.ink)) }
+            if resting * alpha > 0.004 { p.strokes.append(SealStroke(points: standing, alpha: resting * alpha, width: threads.ink)) }
 
             if c.leaving {
                 if own < 1, landing < 0 {
-                    p.strokes.append(Stroke(points: still ? standing : winding(line, wind), alpha: still ? 1 - own : 1, width: threads.ink))
+                    p.strokes.append(SealStroke(points: still ? standing : winding(line, wind), alpha: still ? 1 - own : 1, width: threads.ink))
                 }
             } else if own > 0 {
                 let bright = still ? own : 1
-                p.strokes.append(Stroke(points: wind >= 1 || still ? standing : winding(line, wind), alpha: bright * alpha, width: threads.ink))
+                p.strokes.append(SealStroke(points: wind >= 1 || still ? standing : winding(line, wind), alpha: bright * alpha, width: threads.ink))
             }
         }
 
         // The mark on its own, as the lines arrive in it: it fills out to its full weight, and is all that's left.
         let solid = clamp((into - 0.5) / 0.5)
         if let shape, solid > 0 {
-            p.mark = shape.strokes.map { Stroke(points: $0.map { Spot($0.x * 2 * r, $0.y * 2 * r) }, alpha: smooth(solid * 2), width: 0.4 * r * pow(solid, 1.5)) }
+            p.mark = shape.strokes.map { SealStroke(points: $0.map { SealSpot($0.x * 2 * r, $0.y * 2 * r) }, alpha: smooth(solid * 2), width: 0.4 * r * pow(solid, 1.5)) }
         }
     }
 
     /// A line where it stands in the seal, turned a little, or on its way into a mark.
-    func wound(_ line: SealThread, turned: Double = 0, r: Double = 1, into mark: Mark? = nil, _ f: Double = 0) -> [Spot] {
+    func wound(_ line: SealThread, turned: Double = 0, r: Double = 1, into mark: Mark? = nil, _ f: Double = 0) -> [SealSpot] {
         let n = line.radii.count - 1
         return (0 ... n).map { k in
             let a = (Double(k) / Double(n) + turned * (1 - f)) * tau
@@ -201,18 +201,18 @@ public struct Motion: Sendable {
                 x = mix(x, g.x * 2 * r, f)
                 y = mix(y, g.y * 2 * r, f)
             }
-            return Spot(x, y)
+            return SealSpot(x, y)
         }
     }
 
     /// A line partly wound on: 1 is all of it, and at 0 it's all above the top of the screen, just out of sight.
-    func winding(_ line: SealThread, _ wind: Double) -> [Spot] {
+    func winding(_ line: SealThread, _ wind: Double) -> [SealSpot] {
         let n = line.radii.count - 1
         // Clockwise from the right, or the other way from the left: there, straight down runs straight into the ring.
         let from = line.way > 0 ? 0.25 : 0.75
         let round = tau * line.radius(from)
         let off = (1 - wind) * (1 + (top + 0.05) / round)
-        var out: [Spot] = []
+        var out: [SealSpot] = []
         out.reserveCapacity(n + 1)
         for k in 0 ... n {
             let at = Double(k) / Double(n) - off
@@ -222,9 +222,9 @@ public struct Motion: Sendable {
                 let y = at * round
                 // Past the top nothing is seen, but one point there keeps the line whole.
                 if y < -top - 0.4 { continue }
-                out.append(Spot(line.way * rad, y))
+                out.append(SealSpot(line.way * rad, y))
             } else {
-                out.append(Spot(rad * sin(turns * tau), -rad * cos(turns * tau)))
+                out.append(SealSpot(rad * sin(turns * tau), -rad * cos(turns * tau)))
             }
         }
         return out
@@ -236,18 +236,18 @@ enum Mark: Sendable {
     case check, cross
 
     private static let arm = 0.33
-    private static let tick = [Spot(-0.42, 0.04), Spot(-0.124, 0.336), Spot(0.44, -0.296)]
+    private static let tick = [SealSpot(-0.42, 0.04), SealSpot(-0.124, 0.336), SealSpot(0.44, -0.296)]
 
-    var strokes: [[Spot]] {
+    var strokes: [[SealSpot]] {
         let a = Self.arm
         return switch self {
         case .check: [Self.tick]
-        case .cross: [[Spot(-a, -a), Spot(a, a)], [Spot(a, -a), Spot(-a, a)]]
+        case .cross: [[SealSpot(-a, -a), SealSpot(a, a)], [SealSpot(a, -a), SealSpot(-a, a)]]
         }
     }
 
     /// Where the point `turns` round a closed line lands, counted clockwise from the right.
-    func spot(_ turns: Double) -> Spot {
+    func spot(_ turns: Double) -> SealSpot {
         let turn = turns - turns.rounded(.down)
         switch self {
         case .check:
@@ -257,12 +257,12 @@ enum Mark: Sendable {
             let a = hypot(p[1].x - p[0].x, p[1].y - p[0].y), b = hypot(p[2].x - p[1].x, p[2].y - p[1].y)
             let d = u * (a + b)
             let (from, to, s) = d <= a ? (p[0], p[1], d / a) : (p[1], p[2], (d - a) / b)
-            return Spot(mix(from.x, to.x, s), mix(from.y, to.y, s))
+            return SealSpot(mix(from.x, to.x, s), mix(from.y, to.y, s))
         case .cross:
             // Out to each corner and back through the middle.
             let reach = pow(abs(cos(2 * (turn * tau - .pi / 4))), 1.5) * Self.arm * 2.0.squareRoot()
             let quarter = .pi / 4 + (turn * 4).rounded(.down) * .pi / 2
-            return Spot(cos(quarter) * reach, sin(quarter) * reach)
+            return SealSpot(cos(quarter) * reach, sin(quarter) * reach)
         }
     }
 }

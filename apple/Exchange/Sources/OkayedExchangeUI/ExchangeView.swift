@@ -23,12 +23,12 @@
     /// The whole of a meeting between two phones, on one of them. It fills the screen.
     ///
     ///     // The phone that shows a permission:
-    ///     ExchangeView(offers: [offer], threads: draw) {
+    ///     ExchangeView(offers: [offer]) {
     ///         Exchange(bluetooth: .show(offer.give), name: "Ada", check: check)
     ///     } onDone: { arrived, verdict in … }
     ///
     ///     // The phone whose camera read a seal of kind 9:
-    ///     ExchangeView(offers: mine, threads: draw) {
+    ///     ExchangeView(offers: mine) {
     ///         Exchange(bluetooth: .read(Handoff(seal: bytes)!), name: "Front desk", hasMore: !mine.isEmpty, check: check)
     ///     } onDone: { arrived, verdict in … }
     public struct ExchangeView: View {
@@ -43,10 +43,11 @@
         @State private var drawn: (seal: Handoff, threads: SealThreads)?
         @State private var spoken = false
 
-        /// `offers` is what this person can give, the one on show first. `threads` draws a seal's lines. `make` starts
+        /// `offers` is what this person can give, the one on show first. `threads` draws a seal's lines,
+        /// as a camera reads them unless said. `make` starts
         /// a meeting, and is called again when the person tries again. `onDone` gets what came from the other phone,
         /// if anything did.
-        public init(offers: [Offer], threads: @escaping (Handoff) -> SealThreads, make: @escaping @MainActor () -> Exchange, onDone: @escaping @MainActor (Arrived?, Verdict?) -> Void) {
+        public init(offers: [Offer], threads: @escaping (Handoff) -> SealThreads = SealThreads.init, make: @escaping @MainActor () -> Exchange, onDone: @escaping @MainActor (Arrived?, Verdict?) -> Void) {
             self.offers = offers
             self.threads = threads
             self.make = make
