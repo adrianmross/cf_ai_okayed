@@ -4,7 +4,7 @@ import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { readChallenge, type Challenge } from "@okayed/grant";
-import { Link2Icon, ScanLineIcon } from "lucide-react";
+import { Link2Icon, NfcIcon, ScanLineIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PERMISSIONS, sealBytes, unlinkedBytes, type Holds, type Stands } from "./data";
 import { onlineSeal } from "./handoff";
@@ -22,7 +22,7 @@ const SAYS: Record<Holds, string> = {
   online: "Four signatures, about 6,000 bytes. The seal says where they are, and what they have to be.",
 };
 
-export function Show({ onCheck, onLink }: { onCheck: () => void; onLink: () => void }) {
+export function Show({ onCheck, onLink, onTap }: { onCheck: () => void; onLink: () => void; onTap: () => void }) {
   const [which, setWhich] = useState(0);
   const [holds, setHolds] = useState<Holds>("stamp");
   const [stands, setStands] = useState<Stands>("good");
@@ -66,6 +66,9 @@ export function Show({ onCheck, onLink }: { onCheck: () => void; onLink: () => v
         <span className="text-sm font-medium text-muted-foreground">okayed</span>
         <Button variant="ghost" size="sm" className="ml-auto" onClick={onLink}>
           <Link2Icon /> Connect
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onTap}>
+          <NfcIcon /> Tap
         </Button>
         <Button variant="ghost" size="sm" onClick={onCheck}>
           <ScanLineIcon /> Check one

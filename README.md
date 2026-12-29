@@ -80,6 +80,7 @@ npm. The merges, deploys and purchases in the demo are fake, but the connectors 
 - [OAuth, OIDC, SAML, SCIM and UCAN](docs/interop.md)
 - [Design system](docs/design-system.md): `npx shadcn add adrianmross/okayed/approval-card`, or `confirmation` for an AI SDK chat
 - [Seals a camera can read](docs/weave.md): a proof in a permission's own lines, with no QR code (experimental)
+- [A card you tap](docs/tap.md): an NFC card that stands for a permission (experimental)
 - [Other signature algorithms](docs/crypto-agility.md): hardware keys, a post-quantum signature and verifiable credentials beside the existing proof (experimental)
 - [The Cloudflare deployment](docs/cloudflare.md)
 - [Prompts](docs/prompts.md) used to build okayed with Claude Code

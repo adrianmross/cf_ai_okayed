@@ -128,6 +128,9 @@ licence: the holder's phone shows a kind 9 seal with no host and advertises, and
 session's keys come from both phones and from the seal's hash, so a photo of the seal and a recording of the radio
 don't add up to the rest.
 
+Between two phones, NFC adds nothing the seal doesn't do, and an iPhone can't act as the card for okayed. A phone and a
+card is another matter: [tap.md](tap.md).
+
 ## Checking it
 
 ```sh
