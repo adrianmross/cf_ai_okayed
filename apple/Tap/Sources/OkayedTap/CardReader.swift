@@ -32,11 +32,13 @@ public final class CardReader: NSObject {
 
     private func hold<T: Sendable>(message: String, working: String, _ work: @Sendable (HeldCard) async throws -> T) async throws -> T {
         guard session == nil else { throw TapError.refused("A card is already being read") }
-        guard let opened = NFCTagReaderSession(pollingOption: .iso14443, delegate: self, queue: .main) else { throw TapError.refused("This iPhone can't read cards") }
+        guard let made = NFCTagReaderSession(pollingOption: .iso14443, delegate: self, queue: .main) else { throw TapError.refused("This iPhone can't read cards") }
+        // Core NFC doesn't mark its session and tags as safe to send, and its async calls run off the main actor.
+        nonisolated(unsafe) let opened = made
         session = opened
         defer { session = nil }
         do {
-            let tag = try await withTaskCancellationHandler {
+            nonisolated(unsafe) let tag = try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { waiting in
                     self.waiting = waiting
                     opened.alertMessage = message
@@ -69,6 +71,7 @@ public final class CardReader: NSObject {
     }
 
     private func arrived(_ result: Result<NFCTag, any Error>) {
+        nonisolated(unsafe) let result = result
         waiting?.resume(with: result)
         waiting = nil
     }
