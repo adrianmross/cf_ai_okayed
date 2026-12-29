@@ -37,7 +37,10 @@
         private let make: @MainActor () -> Exchange
         private let onDone: @MainActor (Arrived?, Verdict?) -> Void
         @State private var exchange: Exchange?
+        /// When this meeting began, for the breathing, and when the phase it's in did.
+        @State private var began = Date()
         @State private var since = Date()
+        @Environment(\.dynamicTypeSize) private var size
         @State private var chosen: String?
         /// The seal on show, and its lines, worked out once.
         @State private var drawn: (seal: Handoff, threads: SealThreads)?
@@ -58,8 +61,16 @@
             ZStack(alignment: .bottom) {
                 Color(.sRGB, red: 0.043, green: 0.047, blue: 0.063).ignoresSafeArea()
                 if let exchange {
-                    if let drawn { SealCanvas(threads: drawn.threads, scene: scene(exchange), takes: exchange.crossingTakes) }
-                    words(exchange)
+                    if let drawn {
+                        SealCanvas(threads: drawn.threads, scene: scene(exchange), takes: exchange.crossingTakes)
+                            // Large words need the seal's room. By now it has been scanned.
+                            .opacity(size.isAccessibilitySize && exchange.phase == .asked ? 0.12 : 1)
+                    }
+                    // It scrolls only when the words are too tall for the screen.
+                    ViewThatFits(in: .vertical) {
+                        words(exchange)
+                        ScrollView { words(exchange) }
+                    }
                         .padding(.horizontal, 20)
                         .padding(.bottom, 12)
                         .frame(maxWidth: 480)
@@ -97,7 +108,8 @@
             let e = make()
             let seal = switch e.start { case let .show(give): Handoff(rest: give.rest); case let .read(seal): seal }
             drawn = (seal, threads(seal))
-            since = Date()
+            began = Date()
+            since = began
             exchange = e
             e.begin()
         }
@@ -106,9 +118,9 @@
 
         private func scene(_ e: Exchange) -> ExchangeScene {
             switch e.phase {
-            case .meeting: isHolder(e) ? .shown : .waiting(since: since)
-            case .asked: isHolder(e) && e.arrived == nil ? .shown : .waiting(since: since)
-            case .asking: .waiting(since: since)
+            case .meeting: isHolder(e) ? .shown : .waiting(since: began)
+            case .asked: isHolder(e) && e.arrived == nil ? .shown : .waiting(since: began)
+            case .asking: .waiting(since: began)
             case let .crossing(c), let .landed(c): .crossing(c)
             case .refused, .failed: .gone(since: since)
             }
@@ -146,7 +158,9 @@
                     Quiet("Cancel") { leave(e) }
                 }
             }
-            .transition(.opacity)
+            // The old words are gone before the new ones come.
+            .id(e.phase.name)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.12))))
         }
 
         @ViewBuilder private func asked(_ e: Exchange) -> some View {
@@ -167,7 +181,8 @@
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 12) {
+            let buttons = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            buttons {
                 Soft("Don’t show") { e.answer(nil) }
                 Main("Show it") { e.answer(offer?.give) }.disabled(offer == nil)
             }
@@ -267,7 +282,7 @@
         let title: String, ground: Color, action: () -> Void
         var body: some View {
             Button(action: action) {
-                Text(title).font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50).background(ground, in: .capsule).contentShape(.capsule)
+                Text(title).font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 12).background(ground, in: .capsule).contentShape(.capsule)
             }
             .buttonStyle(.plain)
         }
