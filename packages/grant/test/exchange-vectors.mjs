@@ -1,7 +1,7 @@
 // Writes apple/Exchange/Tests/OkayedExchangeTests/vectors.json: the Bluetooth exchange's keys (docs/exchange.md),
 // worked out here with other code than the phones use. Run it again after changing the format:
 //
-//     node packages/grant/test/exchange-vectors.ts
+//     node packages/grant/test/exchange-vectors.mjs
 import { p256 } from "@noble/curves/nist.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -19,11 +19,11 @@ const readers = p256.getPublicKey(reader, false);
 const holders = p256.getPublicKey(holder, false);
 const secret = p256.getSharedSecret(reader, holders, true).slice(1);
 const transcript = sha256(concatBytes(text("okayed/v0/ble\n"), hash, readers, holders));
-const key = (what: string, n: number) => hkdf(sha256, secret, hash, concatBytes(text(`okayed/v0/ble/${what}\n`), transcript), n);
+const key = (what, n) => hkdf(sha256, secret, hash, concatBytes(text(`okayed/v0/ble/${what}\n`), transcript), n);
 const nonce = new Uint8Array(12);
 nonce[11] = 1;
 const link = bytesToHex(transcript);
-const lock = (k: Uint8Array, message: Uint8Array) => {
+const lock = (k, message) => {
   const c = createCipheriv("aes-256-gcm", k, nonce);
   return concatBytes(c.update(message), c.final(), c.getAuthTag());
 };

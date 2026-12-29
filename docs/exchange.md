@@ -47,7 +47,7 @@ the message's number, from 0, in 12 bytes. The transcript in hex is the meeting'
 Both phones show the same six digits: the first four bytes of `key("code")`, modulo a million. The reader's first
 message promises its key before it sees the holder's, so someone between the two can't try keys until the digits match.
 
-`node packages/grant/test/exchange-vectors.ts` works all of this out with other code, and the Swift tests compare.
+`node packages/grant/test/exchange-vectors.mjs` works all of this out with other code, and the Swift tests compare.
 
 ## What they say
 

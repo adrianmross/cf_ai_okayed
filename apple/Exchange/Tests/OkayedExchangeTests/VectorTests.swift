@@ -15,7 +15,7 @@ private func unhex(_ s: String) -> Data {
     return out
 }
 
-/// The same numbers as packages/grant/test/exchange-vectors.ts, which works them out with other code.
+/// The same numbers as packages/grant/test/exchange-vectors.mjs, which works them out with other code.
 @Suite struct VectorTests {
     let v: [String: String]
     init() throws {
