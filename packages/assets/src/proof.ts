@@ -1,5 +1,5 @@
 import { actionMeta } from "@okayed/design/actions";
-import { proofAt, proofLines, proofModel, type ProofOf } from "@okayed/design/proof";
+import { proofAt, proofInk, proofLines, proofModel, type ProofOf } from "@okayed/design/proof";
 import { pathOf, type SealStatus } from "@okayed/design/seal";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,7 +36,7 @@ export function proofArt({ status = "active", ink, tones, at = 0, weight = 1, da
   const good = status === "active" && !ink;
   const colour = ink ?? (status === "used" ? from : "#7b8291");
   const stroke = good ? "#fff" : colour;
-  const width = (1.15 * model.reach * weight).toFixed(2);
+  const width = (proofInk(model) * weight).toFixed(2);
   const edge = pathOf(model.edge.map(([x, y]) => [x * 100, y * 100]));
   const lines = proofLines(model, proofAt(model, at)).map((l) => pathOf(l, true, 2)).join("");
   const r = (100 * model.hub).toFixed(2);

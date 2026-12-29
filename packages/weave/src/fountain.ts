@@ -1,4 +1,4 @@
-import { check16, frameBits, roomOf, type Frame } from "./frame.ts";
+import { check16, frameBits, roomOf, type Frame, type Mending } from "./frame.ts";
 import { signsOf, type Layout, type Signs } from "./layout.ts";
 
 // A message longer than one weave holds goes out as an endless run of weaves. The first few are its pieces in order;
@@ -32,8 +32,8 @@ export interface Stream {
 }
 
 /** A message as weaves. One that fits is a single weave, which every `frame(n)` is. */
-export function streamOf(layout: Layout, message: Uint8Array): Stream {
-  const room = roomOf(layout);
+export function streamOf(layout: Layout, message: Uint8Array, mending: Mending = "full"): Stream {
+  const room = roomOf(layout, mending);
   const check = check16(message);
   if (message.length <= room.whole) return { pieces: 1, frame: () => ({ kind: "whole", check, body: message }) };
   // Its length goes first, since the last piece is filled out.
@@ -60,8 +60,8 @@ export function streamOf(layout: Layout, message: Uint8Array): Stream {
 }
 
 /** Weave number `n` of a stream as the leans to draw. */
-export function signsAt(layout: Layout, stream: Stream, n: number): Signs {
-  return signsOf(layout, frameBits(layout, stream.frame(n)));
+export function signsAt(layout: Layout, stream: Stream, n: number, mending: Mending = "full"): Signs {
+  return signsOf(layout, frameBits(layout, stream.frame(n), mending));
 }
 
 /** Gathers weaves as they're read, in any order, until the message is whole. */

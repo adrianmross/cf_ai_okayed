@@ -10,7 +10,7 @@ import type { Lie, Point } from "@/components/okayed/figure-model";
 import { sealEdge, sealShape, type SealOf, type SealShape } from "@/components/okayed/seal-model";
 
 /** Read from a phone at arm's length, or from close by: the larger holds twice as much. */
-export type ProofSize = "open" | "even";
+export type ProofSize = "open" | "even" | "fine" | "dense";
 
 export interface ProofOf extends SealOf {
   /** What the lines say: `markOf`, `stampOf` or `grantProof` from @okayed/grant, or any bytes of an app's own. */
@@ -43,11 +43,14 @@ export interface ProofModel {
  * (a stamp for one reader), and a reader's challenge.
  */
 const BY_KIND = ["lattice", "rings", "flower", "lattice", "flower", "rings"] as const;
+const SIZES: readonly ProofSize[] = ["open", "even", "fine", "dense"];
 
 export function proofModel({ bytes, size, cut, plain, ...of }: ProofOf): ProofModel {
   const named = typeof cut === "object" ? cut : CUTS.find((c) => c.name === (cut ?? BY_KIND[bytes[0]! < BY_KIND.length ? bytes[0]! : 0]))!;
   const fits = (name: ProofSize) => bytes.length <= roomOf(layoutOf(PROFILES.find((p) => p.name === name)!, named)).whole;
-  const profile = PROFILES.find((p) => p.name === (size ?? (fits("open") ? "open" : fits("even") ? "even" : "open")))!;
+  // The coarsest size it fits in, since coarser reads from further off. What fits in none moves, in the size that
+  // a camera reads a moving seal fastest in without needing to be close.
+  const profile = PROFILES.find((p) => p.name === (size ?? SIZES.find(fits) ?? "even"))!;
   const layout = layoutOf(profile, named);
   const shape = plain ? { ...sealShape(of), thorn: 0, swell: 0 } : sealShape(of);
   const edge = sealEdge(shape, 1);

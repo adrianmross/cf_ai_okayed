@@ -182,7 +182,9 @@
       ],
       "files": [
         "src/okayed/proof-model.ts",
-        "src/okayed/proof-seal.tsx"
+        "src/okayed/proof-seal.tsx",
+        "src/okayed/seal-reader.ts",
+        "src/okayed/seal-reader.worker.ts"
       ]
     },
     {

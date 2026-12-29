@@ -45,6 +45,11 @@ export interface ReadOptions {
   with?: Float32Array;
   /** What the last picture from the same camera was read as: looked for there first, which is much quicker. */
   last?: Reading;
+  /**
+   * With `last`: if the seal is still about where it was and can't be read, leave it at that instead of looking for
+   * it all over again. For a moving seal, which is unreadable for a moment each time it changes.
+   */
+  stay?: boolean;
   /** How many places and ways to try in full before giving up: 8 unless said. */
   tries?: number;
   /**
@@ -753,7 +758,7 @@ interface Ground {
   /** How strong a line is. */
   strength: number;
   /** The same with light and dark changed over, for lines darker than their ground. */
-  other: Plane;
+  readonly other: Plane;
 }
 
 /** Lines nearer each other than this many pixels of the picture aren't looked for: there's nothing of them to read. */
@@ -766,26 +771,27 @@ const within = (p: Pose, g: Ground, back = false): Pose => {
   return [p[0] + dx * p[6], p[1] + dx * p[7], p[2] + dx, p[3] + dy * p[6], p[4] + dy * p[7], p[5] + dy, p[6], p[7]];
 };
 
-function groundOf(g: Plane, start: Pose, layout: Layout, kept: Ground[]): Ground | undefined {
+function groundOf(g: Plane, start: Pose, layout: Layout, kept: Ground[], out = 1.3): Ground | undefined {
   const r = Math.sqrt(Math.abs(start[0] * start[4] - start[1] * start[3]));
   if (layout.gap * r < CLOSEST) return undefined;
   // One ground does for every cut of a profile, and for a seal a little larger or smaller: making one is most of the
   // work of a look, and the same middle is tried many ways. So its size goes by the profile and by steps of a tenth.
   const gapPx = ((OUTER - INNER) / layout.lines.length) * 1.1 ** Math.round(Math.log(r) / Math.log(1.1));
-  // Work at a size where the lines are about seven pixels apart. Larger only costs time. Smaller, a line leans by a
-  // pixel or two, and the steps from here on look at whole pixels: so a small seal is made larger first.
-  const by = Math.max(1, Math.floor(gapPx / 7));
-  const up = gapPx < 6 ? Math.min(3, Math.ceil(13 / gapPx) / 2) : 1;
+  // Work at a size where the lines are about seven pixels apart. Larger only costs time, so a large seal is made
+  // smaller, by a whole number and then a little larger again. Smaller, a line leans by a pixel or two, and the steps
+  // from here on look at whole pixels: so a small seal is made larger first.
+  const by = gapPx < 9 ? 1 : Math.ceil(gapPx / 7);
+  const up = gapPx < 6 ? Math.min(3, Math.ceil(13 / gapPx) / 2) : gapPx < 9 ? 1 : (7 * by) / gapPx;
   const scale = up / by;
   const reach = Math.max(2, Math.round(gapPx * scale * 0.45));
   const edge = (out: number) => [Math.max(0, Math.floor(start[2] - r * out)), Math.max(0, Math.floor(start[5] - r * out)), Math.min(g.w, Math.ceil(start[2] + r * out)), Math.min(g.h, Math.ceil(start[5] + r * out))] as const;
-  const need = edge(1.3);
+  const need = edge(out);
   let ground = kept.find((k) => k.scale === scale && k.reach === reach && k.x0 <= need[0] && k.y0 <= need[1] && k.x1 >= need[2] && k.y1 >= need[3]);
   if (ground) return ground;
   // A little more than this one needs, so the next one near it fits inside.
-  const [x0, y0, x1, y1] = edge(1.42);
+  const [x0, y0, x1, y1] = edge(out * 1.09);
   if (x1 - x0 < 16 * by || y1 - y0 < 16 * by) return undefined;
-  const small = up > 1 ? enlarged(part(g, x0, y0, x1 - x0, y1 - y0), up) : shrunk(part(g, x0, y0, x1 - x0, y1 - y0), by);
+  const small = enlarged(shrunk(part(g, x0, y0, x1 - x0, y1 - y0), by), up);
   const { w, h } = small;
   // Lines stand out from what's a little wider than they are: a fine blur less a coarser one.
   const fine = soften(small, 1, 1);
@@ -796,7 +802,15 @@ function groundOf(g: Plane, start: Pose, layout: Layout, kept: Ground[]): Ground
     ridge.v[i] = fine.v[i]! - coarse.v[i]!;
     power += ridge.v[i]! ** 2;
   }
-  ground = { ridge, scale, x0, y0, x1, y1, reach, strength: Math.sqrt(power / ridge.v.length), other: { v: ridge.v.map((v) => -v), w, h } };
+  let other: Plane | undefined;
+  ground = {
+    ridge, scale, x0, y0, x1, y1, reach,
+    strength: Math.sqrt(power / ridge.v.length),
+    // Made when it's first asked for: most seals' lines are light, and those never ask.
+    get other() {
+      return (other ??= { v: ridge.v.map((v) => -v), w, h });
+    },
+  };
   kept.push(ground);
   return ground;
 }
@@ -807,8 +821,8 @@ type Hub = { x: number; y: number; a: number; b: number; d: number };
 interface Start {
   m: Model;
   ground: Ground;
-  /** The ground's lines, light or dark, whichever this start takes them to be. */
-  ridge: Plane;
+  /** Whether this start takes the lines to be darker than what's under them. */
+  dark: boolean;
   hub: Hub;
   at: At;
   score: number;
@@ -830,14 +844,15 @@ const WIDE: readonly (readonly [number, number])[] = [-2, -1, 0, 1, 2].flatMap((
  * inner lines, which are nearest the edge and move least with the far side, with the lines taken as light and as
  * dark, and returns the best few of each, best first.
  */
-function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Ground[], far = WIDE, dark?: boolean): Start[] {
+function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Ground[], far = WIDE, dark?: boolean, only = false): Start[] {
   const m = modelOf(profile, cut);
   const { layout } = m;
-  const ground = groundOf(g, start, layout, kept);
-  if (!ground || ground.strength < 0.4) return [];
   const count = layout.lines.length;
-  const hub: Hub = { x: start[2] - ground.x0, y: start[5] - ground.y0, a: start[0] * HUB, b: start[1] * HUB, d: start[4] * HUB };
   const inner = Math.max(4, count >> 2);
+  // `only` is for telling sizes and cuts apart, which the inner lines do: the ground needn't reach past them.
+  const ground = groundOf(g, start, layout, kept, only ? (layout.lines[inner - 1]!.base + layout.swing + 3 * layout.gap) * 1.1 : undefined);
+  if (!ground || ground.strength < 0.4) return [];
+  const hub: Hub = { x: start[2] - ground.x0, y: start[5] - ground.y0, a: start[0] * HUB, b: start[1] * HUB, d: start[4] * HUB };
   // A sixth of a cell at a time: `follow` takes it from there. Every other cell is plenty to tell a fit from none.
   const period = TAU / (cut.swing ? cut.petals : layout.cells);
   const turns = Math.round((period / (TAU / layout.cells)) * TURNS);
@@ -854,8 +869,8 @@ function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Ground[]
     for (let t = 0; t < turns; t++) {
       const at: At = [gi * 0.09, hi * 0.09, (t / turns) * period, 1];
       const score = measure(m, ground.ridge, posed(hub, at[0], at[1], at[2], at[3]), ground.scale, lean, inner, every, other);
-      if (!top || score > top.score) top = { m, ground, ridge: ground.ridge, hub, at, score, quality: score / full };
-      if (!under || other.dark > under.score) under = { m, ground, ridge: ground.other, hub, at, score: other.dark, quality: other.dark / full };
+      if (!top || score > top.score) top = { m, ground, dark: false, hub, at, score, quality: score / full };
+      if (!under || other.dark > under.score) under = { m, ground, dark: true, hub, at, score: other.dark, quality: other.dark / full };
     }
     light.push(top!);
     darker.push(under!);
@@ -872,7 +887,8 @@ function begin(g: Plane, start: Pose, profile: Profile, cut: Cut, kept: Ground[]
  * at a time, in case the edge itself was seen a little off.
  */
 function follow(start: Start): Pose {
-  const { m, ground, hub, ridge } = start;
+  const { m, ground, hub } = start;
+  const ridge = start.dark ? ground.other : ground.ridge;
   const { layout } = m;
   const { scale } = ground;
   const count = layout.lines.length;
@@ -958,6 +974,26 @@ function chase(m: Model, ground: Ground, ridge: Plane, from: Pose): Pose {
   return polish(m, ground, ridge, moved(at), 0.12, 8);
 }
 
+/**
+ * The old pose slid to wherever, within a gap any way, most line is found. Taking small steps from where it was stops
+ * short when the hand moved half a gap or more, because part of the way there fits worse than not moving at all.
+ */
+function slid(m: Model, ground: Ground, ridge: Plane, from: Pose): Pose {
+  const lean = new Float32Array(m.layout.lines.length * m.layout.cells);
+  const r = Math.sqrt(Math.abs(from[0] * from[4] - from[1] * from[3]));
+  const step = m.layout.gap * r * 0.25;
+  const moved = (dx: number, dy: number): Pose => [from[0] + dx * from[6], from[1] + dx * from[7], from[2] + dx, from[3] + dy * from[6], from[4] + dy * from[7], from[5] + dy, from[6], from[7]];
+  let top = { score: -Infinity, pose: from };
+  for (let i = -4; i <= 4; i++) {
+    for (let j = -4; j <= 4; j++) {
+      const pose = moved(i * step, j * step);
+      const score = measure(m, ridge, pose, ground.scale, lean, m.layout.lines.length, 2);
+      if (score > top.score) top = { score, pose };
+    }
+  }
+  return top.pose;
+}
+
 function polish(m: Model, ground: Ground, ridge: Plane, pose: Pose, step: number, rounds: number, every = 1): Pose {
   const lean = new Float32Array(m.layout.lines.length * m.layout.cells);
   const r = Math.sqrt(Math.abs(pose[0] * pose[4] - pose[1] * pose[3]));
@@ -971,9 +1007,13 @@ interface Try {
   score: number;
 }
 
+/** A bearing line that matches this well is a seal that's still there, whatever its other lines are doing. */
+const STAYED = 0.35;
+
 /** What a pose makes of the picture: which cell is first, whether it's a mirror's picture, and the bits. */
-function finish(m: Model, ground: Ground, ridge: Plane, fit: Pose, opts: ReadOptions): Try {
+function finish(m: Model, ground: Ground, under: boolean, fit: Pose, opts: ReadOptions): Try {
   const { layout } = m;
+  const ridge = under ? ground.other : ground.ridge;
   const cells = layout.cells;
   const lean = new Float32Array(layout.lines.length * cells);
   const score = (p: Pose) => measure(m, ridge, p, ground.scale, lean);
@@ -1019,7 +1059,7 @@ function finish(m: Model, ground: Ground, ridge: Plane, fit: Pose, opts: ReadOpt
   for (let i = cells; i < lean.length; i++) typical += Math.abs(lean[i]!);
   typical = typical / (lean.length - cells) || 1;
   for (let i = 0; i < layout.bits; i++) soft[i] = lean[cells + i]! / typical + (opts.with?.[i] ?? 0);
-  const reading: Reading = { profile: layout.profile, cut: layout.cut, pose: within(pose, ground, true), mirrored, dark: found.inverse !== (ridge === ground.other), colour: 0, match: total ? Math.max(0, again / total) : 0, soft };
+  const reading: Reading = { profile: layout.profile, cut: layout.cut, pose: within(pose, ground, true), mirrored, dark: found.inverse !== under, colour: 0, match: total ? Math.max(0, again / total) : 0, soft };
   const got = reading.match > 0.35 ? readFrame(layout, soft) : undefined;
   if (got) {
     reading.frame = got.frame;
@@ -1056,8 +1096,13 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
       const pose = within(last.mirrored ? [-p[0], p[1], p[2], -p[3], p[4], p[5], -p[6], p[7]] : p, ground);
       // A hand seldom moves far between two pictures. So it's looked for close by first, steering by every other
       // cell, which is quick; only when that reads nothing is it chased from the inner lines out.
-      if (take(finish(m, ground, ridge, polish(m, ground, ridge, pose, 0.25, 6, 2), opts), last.colour)) return best!.reading;
-      if (take(finish(m, ground, ridge, chase(m, ground, ridge, pose), opts), last.colour)) return best!.reading;
+      if (take(finish(m, ground, last.dark, polish(m, ground, ridge, pose, 0.25, 6, 2), opts), last.colour)) return best!.reading;
+      // Moved half a gap or so: found again by sliding the old pose about, which costs a tenth of a fresh look.
+      if (take(finish(m, ground, last.dark, polish(m, ground, ridge, slid(m, ground, ridge, pose), 0.12, 8), opts), last.colour)) return best!.reading;
+      // Still there and not readable: a moving seal between two weaves, most likely. The next picture is the cure.
+      if (opts.stay && best!.reading.match > STAYED) return best!.reading;
+      if (take(finish(m, ground, last.dark, chase(m, ground, ridge, pose), opts), last.colour)) return best!.reading;
+      if (opts.stay && best!.reading.match > STAYED) return best!.reading;
     }
   }
   let tries = 0;
@@ -1069,24 +1114,36 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
     let middles = hubs(seenIn(0), guess);
     if (!middles.length && guess.colour) middles = hubs(g, guess);
     for (const hub of middles) {
-      // Which way it's laid out, and light or dark: the inner lines say well enough to try the likeliest first.
+      // Which size it is, which way it's laid out, and light or dark: the inner lines say well enough to try the
+      // likeliest first, and they're all that's looked at until then, in a ground just large enough to hold them.
       const likely: Start[] = [];
-      for (const profile of opts.profiles ?? PROFILES) for (const cut of opts.cuts ?? CUTS) likely.push(...begin(g, hub, profile, cut, grounds, NEAR));
+      for (const profile of opts.profiles ?? PROFILES) for (const cut of opts.cuts ?? CUTS) likely.push(...begin(g, hub, profile, cut, grounds, NEAR, undefined, true));
       likely.sort((p, q) => q.quality - p.quality);
       const seen = new Set<string>();
       for (const one of likely) {
-        const key = `${one.m.layout.profile.name}/${one.m.layout.cut.name}/${one.ridge === one.ground.other}`;
+        const key = `${one.m.layout.profile.name}/${one.m.layout.cut.name}/${one.dark}`;
         if (seen.has(key)) continue;
         seen.add(key);
         if (seen.size > 3) break;
-        for (const start of begin(g, hub, one.m.layout.profile, one.m.layout.cut, grounds, WIDE, one.ridge === one.ground.other).slice(0, 2)) {
-          if (take(finish(start.m, start.ground, start.ridge, follow(start), opts), guess.colour)) return best!.reading;
+        for (const start of begin(g, hub, one.m.layout.profile, one.m.layout.cut, grounds, WIDE, one.dark).slice(0, 2)) {
+          if (take(finish(start.m, start.ground, start.dark, follow(start), opts), guess.colour)) return best!.reading;
           if (++tries >= (opts.tries ?? 8) || Date.now() > until) return best?.reading;
         }
       }
     }
   }
   return best?.reading;
+}
+
+/** A pose in a picture as the same pose once the picture is made `by` times larger and then moved by (`dx`, `dy`). */
+export function placed(p: Pose, by: number, dx = 0, dy = 0): Pose {
+  const [a, b, x, c, d, y] = [p[0] * by, p[1] * by, p[2] * by, p[3] * by, p[4] * by, p[5] * by];
+  return [a + dx * p[6], b + dx * p[7], x + dx, c + dy * p[6], d + dy * p[7], y + dy, p[6], p[7]];
+}
+
+/** How many pixels out a pose's seal reaches. */
+export function reachOf(p: Pose): number {
+  return Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3]));
 }
 
 /** Where the middle's edge is in a picture, for drawing over what was found: points round it. */

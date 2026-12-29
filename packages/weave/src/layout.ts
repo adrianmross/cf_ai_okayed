@@ -15,10 +15,16 @@ export interface Profile {
   cells: number;
 }
 
-/** Read from a phone at arm's length, and from a phone held close or a sharp print. */
+/**
+ * Read from a phone at arm's length, and from a phone held close or a sharp print. The two after those hold nearly
+ * two and three times as much as `even`, and each needs a picture that much sharper: a seal that fills the camera's
+ * view, in focus. A size finer still (20 lines a set, 120 cells) was tried and read half the time on clean pictures.
+ */
 export const PROFILES: readonly Profile[] = [
   { name: "open", lines: 6, cells: 48 },
   { name: "even", lines: 9, cells: 60 },
+  { name: "fine", lines: 12, cells: 72 },
+  { name: "dense", lines: 16, cells: 96 },
 ];
 
 /** What the lines do besides carry bits: how far they swing round how many petals, and whether the two sets cross. */
@@ -47,6 +53,15 @@ export const OUTER = 0.935;
  * past half a gap the lines turn to zigzags.
  */
 const LEAN = 0.44;
+
+/**
+ * How thick a line is drawn at most, with the seal 100 out. The open size's lines are as thick as the figure's; in
+ * finer sizes a line is two fifths of the gap to the next, so two that lean together still show light between them.
+ */
+export function inkOf(layout: Layout): number {
+  "worklet";
+  return Math.min(1.15, 42 * layout.gap);
+}
 
 export interface Line {
   /** Which set it's in, and which of that set, counted outward. */
@@ -96,7 +111,12 @@ export function layoutOf(profile: Profile, cut: Cut): Layout {
 }
 
 /** Bearings for the profiles' numbers of cells, as hex: found by search to be unlike themselves turned or mirrored. */
-const BEARINGS: Record<number, string> = { 48: "1690cddf3e8a", 60: "de9b871fd8a6498", 72: "270fc05d73e537ddeb" };
+const BEARINGS: Record<number, string> = {
+  48: "1690cddf3e8a",
+  60: "de9b871fd8a6498",
+  72: "270fc05d73e537ddeb",
+  96: "6470ccba4b5be0539d07742b",
+};
 
 /**
  * The bits of the line a reader finds its bearings by, as 1 and -1: always the same for a number of cells, and unlike

@@ -5,18 +5,23 @@
 // What can change without a camera minding: every colour, filled or only lines, the edge's shape, the icon, how heavy
 // the lines are, dashes, and the cut (rings, a lattice, a flower, or an app's own). What can't: the plain circle round
 // the middle, and where the lines run inside the edge.
-import { between, CUTS, HUB, layoutOf, OUTER, PROFILES, roomOf, signsAt, streamOf, weaveLie, weavePaths, type Cut, type Layout, type Signs } from "@okayed/weave";
+import { between, CUTS, HUB, inkOf, layoutOf, OUTER, PROFILES, roomOf, signsAt, streamOf, weaveLie, weavePaths, type Cut, type Layout, type Mending, type Signs } from "@okayed/weave";
 import type { Lie, Point } from "./figure-model";
 import { sealEdge, sealShape, type SealOf, type SealShape } from "./seal-model.ts";
 
-/** Read from a phone at arm's length, or from close by: the larger holds twice as much. */
-export type ProofSize = "open" | "even";
+/** Read from a phone at arm's length, from close by, and from closer and sharper still: 40, 79, 133 and 239 bytes in a still seal. */
+export type ProofSize = "open" | "even" | "fine" | "dense";
 
 export interface ProofOf extends SealOf {
   /** What the lines say: `markOf`, `stampOf` or `grantProof` from @okayed/grant, or any bytes of an app's own. */
   bytes: Uint8Array;
-  /** The smallest that holds the bytes in a still seal, unless said. Bytes too long for either make a seal that moves. */
+  /** The coarsest of open, even and fine that holds the bytes in a still seal, unless said. Bytes too long for those make a seal that moves. */
   size?: ProofSize;
+  /**
+   * How much of the seal is spent on mending what a camera misreads: a third unless said. `light` spends a fifth and
+   * holds a fifth more, for a seal shown large on a clean screen.
+   */
+  mending?: Mending;
   /** One of okayed's by name, or an app's own, which its scanner then has to be given too. */
   cut?: "rings" | "lattice" | "flower" | Cut;
   /** A round edge, for a seal that isn't a permission's: a reader's challenge. */
@@ -43,17 +48,21 @@ export interface ProofModel {
  * (a stamp for one reader), and a reader's challenge.
  */
 const BY_KIND = ["lattice", "rings", "flower", "lattice", "flower", "rings"] as const;
+/** Sizes a seal takes by itself. `dense` needs the camera close and sharp, so it has to be asked for. */
+const SIZES: readonly ProofSize[] = ["open", "even", "fine"];
 
-export function proofModel({ bytes, size, cut, plain, ...of }: ProofOf): ProofModel {
+export function proofModel({ bytes, size, cut, plain, mending, ...of }: ProofOf): ProofModel {
   const named = typeof cut === "object" ? cut : CUTS.find((c) => c.name === (cut ?? BY_KIND[bytes[0]! < BY_KIND.length ? bytes[0]! : 0]))!;
-  const fits = (name: ProofSize) => bytes.length <= roomOf(layoutOf(PROFILES.find((p) => p.name === name)!, named)).whole;
-  const profile = PROFILES.find((p) => p.name === (size ?? (fits("open") ? "open" : fits("even") ? "even" : "open")))!;
+  const fits = (name: ProofSize) => bytes.length <= roomOf(layoutOf(PROFILES.find((p) => p.name === name)!, named), mending).whole;
+  // The coarsest size it fits in, since coarser reads from further off. What fits in none moves, in the size that
+  // a camera reads a moving seal fastest in without needing to be close.
+  const profile = PROFILES.find((p) => p.name === (size ?? SIZES.find(fits) ?? "even"))!;
   const layout = layoutOf(profile, named);
   const shape = plain ? { ...sealShape(of), thorn: 0, swell: 0 } : sealShape(of);
   const edge = sealEdge(shape, 1);
   const inside = Math.min(...edge.map(([x, y]) => Math.hypot(x, y)));
   const reach = (inside - 0.022) / OUTER;
-  const stream = streamOf(layout, bytes);
+  const stream = streamOf(layout, bytes, mending);
   const kept = new Map<number, Signs>();
   return {
     shape,
@@ -68,7 +77,7 @@ export function proofModel({ bytes, size, cut, plain, ...of }: ProofOf): ProofMo
       if (!signs) {
         // A moving seal only ever needs this one and the next.
         if (kept.size > 3) kept.clear();
-        kept.set(at, (signs = signsAt(layout, stream, at)));
+        kept.set(at, (signs = signsAt(layout, stream, at, mending)));
       }
       return signs;
     },
@@ -88,6 +97,11 @@ export function proofAt(m: ProofModel, seconds: number): ArrayLike<number>[] {
   if (into <= 0) return m.signs(n);
   const u = into / PROOF_CHANGE;
   return between(m.signs(n), m.signs(n + 1), u * u * (3 - 2 * u));
+}
+
+/** How thick to draw the lines, with the seal 100 out: thinner in the finer sizes. */
+export function proofInk(m: ProofModel): number {
+  return inkOf(m.layout) * m.reach;
 }
 
 /** The lines as closed runs of points, with the seal `r` out. */

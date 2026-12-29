@@ -1,6 +1,6 @@
 "use client";
 
-import { Scanner, frameBits, hubOf, layoutOf, signsOf, weaveLie, type Reading, type Seen } from "@/lib/okayed/weave";
+import { frameBits, hubOf, inkOf, layoutOf, reachOf, signsOf, weaveLie, wholeView, type Reading, type Seen, type View } from "@/lib/okayed/weave";
 import { ScanLineIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { actionMeta } from "@/components/okayed/actions";
 import { Figure, type FigureProps, type Place } from "@/components/okayed/figure";
 import { proofAt, proofLie, proofLines, proofModel, type ProofOf } from "@/components/okayed/proof-model";
 import { pathOf, type SealStatus } from "@/components/okayed/seal-model";
+import { sealReader } from "@/components/okayed/seal-reader";
 
 export interface ProofSealProps extends ProofOf {
   status?: SealStatus;
@@ -57,7 +58,7 @@ export function ProofSeal({ status = "active", lands, className, ...of }: ProofS
           <linearGradient id={id} x1="0" y1="0" x2="0.6" y2="1"><stop style={{ stopColor: "var(--tile-from)" }} /><stop offset="1" style={{ stopColor: "var(--tile-to)" }} /></linearGradient>
         </defs>
         <path d={pathOf(model.edge.map(([x, y]) => [x * 100, y * 100]))} style={good ? { fill: `url(#${id})` } : { stroke: colour, strokeWidth: 1.5 }} />
-        <path ref={lines} d={drawn(proofLines(model, model.signs(0)))} style={{ stroke: good ? "white" : colour, strokeWidth: 1.15 * model.reach }} />
+        <path ref={lines} d={drawn(proofLines(model, model.signs(0)))} style={{ stroke: good ? "white" : colour, strokeWidth: inkOf(model.layout) * model.reach }} />
         <circle r={r} style={{ fill: good ? "var(--tile-to)" : "none", stroke: good ? "white" : colour, strokeWidth: 1.15 * model.reach }} />
       </svg>
       <Icon className="relative" style={{ color: good ? "white" : colour, width: `${model.hub * 62}%`, height: `${model.hub * 62}%` }} strokeWidth={2.2} />
@@ -76,7 +77,7 @@ export function PlainSeal({ bytes, className }: { bytes: Uint8Array; className?:
     <span aria-hidden="true" className={cn("okayed-challenge relative inline-grid size-40 shrink-0 place-items-center", className)}>
       <svg viewBox="-102 -102 204 204" className="absolute inset-0 size-full" fill="none" stroke="currentColor" strokeLinejoin="round">
         <circle r={100} strokeWidth={1.5} />
-        <path d={drawn(proofLines(model, model.signs(0)))} strokeWidth={1.15 * model.reach} />
+        <path d={drawn(proofLines(model, model.signs(0)))} strokeWidth={inkOf(model.layout) * model.reach} />
         <circle r={100 * model.hub} strokeWidth={1.15 * model.reach} />
       </svg>
       <ScanLineIcon className="relative" style={{ width: `${model.hub * 62}%`, height: `${model.hub * 62}%` }} strokeWidth={2.2} />
@@ -142,14 +143,13 @@ export interface SealScannerProps {
   className?: string;
 }
 
-/** The longest side of what's read, in pixels. A look costs by the seal's size, not the picture's, so it's all of it. */
-const LOOK = 1920;
-/** Milliseconds a look may take before the picture is left for the next one, so the camera's view keeps moving. */
-const WITHIN = 350;
+/** The outline over the camera's picture is drawn no larger than this on its longer side. */
+const OVER = 640;
 
 /**
  * The camera, reading seals. It asks for the camera when it mounts, outlines the middle of a seal it has found, and
- * calls `onRead` once with the seal's bytes; a moving seal takes a second or two. Nothing leaves the device.
+ * calls `onRead` once with the seal's bytes; a moving seal takes a second or two. Pictures are read in a worker, a
+ * small part at a time, so the page stays smooth. Nothing leaves the device.
  */
 export function SealScanner({ onRead, onSeen, paused, round = 0, className }: SealScannerProps) {
   const video = useRef<HTMLVideoElement>(null);
@@ -164,61 +164,88 @@ export function SealScanner({ onRead, onSeen, paused, round = 0, className }: Se
     let stream: MediaStream | undefined;
     let frame = 0;
     let gone = false;
-    const scanner = new Scanner({ within: WITHIN });
-    const small = document.createElement("canvas");
-    const pixels = small.getContext("2d", { willReadFrequently: true });
+    const reader = sealReader();
+    const part = document.createElement("canvas");
+    const pixels = part.getContext("2d", { willReadFrequently: true });
     let done = false;
+    // A picture is with the reader: the next waits for its answer, which also says what part to show it.
+    let busy = false;
+    let next: View | undefined;
+    // Answers to pictures taken before the last "again" are for a seal that's no longer wanted.
+    let turn = 0;
     // A video that was held shows its old picture until the camera's next ones arrive, so those are waited for.
     let fresh = true;
     again.current = () => {
       done = false;
       fresh = false;
+      next = undefined;
+      turn++;
       const v = video.current;
       let arrived = 0;
-      const next = () => {
-        if (++arrived < 2) v?.requestVideoFrameCallback(next);
+      const more = () => {
+        if (++arrived < 2) v?.requestVideoFrameCallback(more);
         else fresh = true;
       };
-      if (v && "requestVideoFrameCallback" in v) v.requestVideoFrameCallback(next);
+      if (v && "requestVideoFrameCallback" in v) v.requestVideoFrameCallback(more);
       else setTimeout(() => (fresh = true), 250);
-      scanner.reset();
+      reader.reset();
       over.current?.getContext("2d")?.clearRect(0, 0, over.current.width, over.current.height);
       void video.current?.play().catch(() => {});
     };
-    const look = () => {
+    const show = (seen: Seen, width: number, height: number) => {
       const v = video.current;
       const o = over.current;
-      if (gone || !v || !o || !pixels) return;
-      if (v.videoWidth && !done && fresh) {
-        const by = Math.min(1, LOOK / Math.max(v.videoWidth, v.videoHeight));
-        small.width = Math.round(v.videoWidth * by);
-        small.height = Math.round(v.videoHeight * by);
-        pixels.drawImage(v, 0, 0, small.width, small.height);
-        const seen = scanner.see(pixels.getImageData(0, 0, small.width, small.height));
-        told.current.onSeen?.(seen);
-        // Round the middle of what it found: faint while it's only found, solid once its lines are read.
-        o.width = small.width;
-        o.height = small.height;
-        const ctx = o.getContext("2d");
-        if (ctx && seen.reading && seen.reading.match > 0.5) {
-          ctx.lineWidth = Math.max(3, small.width / 240);
-          ctx.strokeStyle = "white";
-          ctx.globalAlpha = seen.reading.frame ? 1 : 0.45;
-          ctx.beginPath();
-          hubOf(seen.reading.pose).forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-          ctx.closePath();
-          ctx.stroke();
-        }
-        if (seen.message && seen.reading) {
-          done = true;
-          // The picture it was read from stays up. The video fills its box and is cut to fit, as the outline is.
-          v.pause();
-          const box = v.getBoundingClientRect();
-          const fit = Math.max(box.width / small.width, box.height / small.height);
-          const p = seen.reading.pose;
-          const place = { x: p[2] * fit + (box.width - small.width * fit) / 2, y: p[5] * fit + (box.height - small.height * fit) / 2, r: Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3])) * fit };
-          told.current.onRead(seen.message, { place, reading: seen.reading });
-        }
+      if (!v || !o) return;
+      told.current.onSeen?.(seen);
+      // Round the middle of what it found: faint while it's only found, solid once its lines are read.
+      const by = Math.min(1, OVER / Math.max(width, height));
+      o.width = Math.round(width * by);
+      o.height = Math.round(height * by);
+      const ctx = o.getContext("2d");
+      if (ctx && seen.reading && seen.reading.match > 0.5) {
+        ctx.lineWidth = Math.max(3, o.width / 240);
+        ctx.strokeStyle = "white";
+        ctx.globalAlpha = seen.reading.frame ? 1 : 0.45;
+        ctx.beginPath();
+        hubOf(seen.reading.pose).forEach(([x, y], k) => (k ? ctx.lineTo(x * by, y * by) : ctx.moveTo(x * by, y * by)));
+        ctx.closePath();
+        ctx.stroke();
+      }
+      if (seen.message && seen.reading) {
+        done = true;
+        // The picture stays up. The video fills its box and is cut to fit, as the outline is.
+        v.pause();
+        const box = v.getBoundingClientRect();
+        const fit = Math.max(box.width / width, box.height / height);
+        const p = seen.reading.pose;
+        const place = { x: p[2] * fit + (box.width - width * fit) / 2, y: p[5] * fit + (box.height - height * fit) / 2, r: reachOf(p) * fit };
+        told.current.onRead(seen.message, { place, reading: seen.reading });
+      }
+    };
+    const look = () => {
+      const v = video.current;
+      if (gone || !v || !pixels) return;
+      if (v.videoWidth && !done && fresh && !busy) {
+        const size = { width: v.videoWidth, height: v.videoHeight };
+        // A phone turned on its side changes the picture's shape: a part asked for of the old shape is dropped.
+        const view = next && next.x + next.w <= size.width && next.y + next.h <= size.height ? next : wholeView(size.width, size.height);
+        part.width = Math.max(1, Math.round(view.w / view.by));
+        part.height = Math.max(1, Math.round(view.h / view.by));
+        pixels.drawImage(v, view.x, view.y, view.w, view.h, 0, 0, part.width, part.height);
+        const asked = turn;
+        busy = true;
+        reader
+          .look(pixels.getImageData(0, 0, part.width, part.height), view, size)
+          .then((looked) => {
+            busy = false;
+            if (gone || asked !== turn || done) return;
+            next = looked.next;
+            show(looked.seen, size.width, size.height);
+          })
+          .catch(() => {
+            busy = false;
+            next = undefined;
+          });
       }
       frame = requestAnimationFrame(look);
     };
@@ -227,6 +254,10 @@ export function SealScanner({ onRead, onSeen, paused, round = 0, className }: Se
       .then((s) => {
         if (gone) return s.getTracks().forEach((t) => t.stop());
         stream = s;
+        // A seal is held close: keep focusing, where the camera lets a page say so.
+        const track = s.getVideoTracks()[0];
+        const can = track?.getCapabilities?.() as { focusMode?: string[] } | undefined;
+        if (can?.focusMode?.includes("continuous")) void track!.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {});
         if (video.current) video.current.srcObject = s;
         setState("looking");
         frame = requestAnimationFrame(look);
@@ -238,6 +269,7 @@ export function SealScanner({ onRead, onSeen, paused, round = 0, className }: Se
       again.current = undefined;
       cancelAnimationFrame(frame);
       stream?.getTracks().forEach((t) => t.stop());
+      reader.close();
     };
   }, [paused]);
 
@@ -280,6 +312,8 @@ const TURNED = 560;
 const WORDS = 420;
 const WHITE = [255, 255, 255] as const;
 const MOODS = { good: "allowed", named: "sealed", old: "expired", bad: "denied" } as const;
+/** What to do about a seal that isn't being read, in the fewest words. */
+const HINTS = { closer: "Move closer", steady: "Hold still", light: "More light" } as const;
 
 /**
  * Checking a seal, from the camera to the answer, in the seal's own lines. The camera looks; a seal it reads is
@@ -290,7 +324,7 @@ const MOODS = { good: "allowed", named: "sealed", old: "expired", bad: "denied" 
 export function SealCheck<T extends SealChecked>({ check, children, asking, className }: SealCheckProps<T>) {
   const [round, setRound] = useState(0);
   const [step, setStep] = useState<"looking" | "lifted" | "turning" | "landed">("looking");
-  const [seen, setSeen] = useState<{ found: boolean; progress: number }>({ found: false, progress: 0 });
+  const [seen, setSeen] = useState<{ found: boolean; progress: number; hint?: Seen["hint"] }>({ found: false, progress: 0 });
   const [read, setRead] = useState<{ place: SealPlace; reading: Reading }>();
   const [checked, setChecked] = useState<T>();
   const [words, setWords] = useState(false);
@@ -344,7 +378,7 @@ export function SealCheck<T extends SealChecked>({ check, children, asking, clas
 
   return (
     <div data-step={step} data-verdict={verdict} style={{ "--seal-ink": "white" } as CSSProperties} className={cn("okayed-seal-check dark relative isolate overflow-hidden bg-black text-white", className)}>
-      <SealScanner round={round} onRead={onRead} onSeen={(s) => setSeen({ found: !!s.reading && s.reading.match > 0.5, progress: s.progress })} className="absolute inset-0 aspect-auto rounded-none" />
+      <SealScanner round={round} onRead={onRead} onSeen={(s) => setSeen({ found: !!s.reading && s.reading.match > 0.5, progress: s.progress, hint: s.hint })} className="absolute inset-0 aspect-auto rounded-none" />
       {/* Where to hold a seal, and how much of a moving one is in. */}
       <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 grid place-items-center transition-opacity duration-300", step !== "looking" && "opacity-0")}>
         <svg viewBox="-52 -52 104 104" className={cn("w-[62%] max-w-80 overflow-visible transition-transform duration-300", asking ? "translate-y-[12%]" : "-translate-y-[14%]", seen.found && "scale-95")} fill="none" stroke="white" strokeLinecap="round">
@@ -352,7 +386,7 @@ export function SealCheck<T extends SealChecked>({ check, children, asking, clas
           {seen.progress > 0 && seen.progress < 1 && <circle r="50" strokeWidth="2.2" pathLength={100} strokeDasharray={`${seen.progress * 100} 100`} transform="rotate(-90)" className="transition-[stroke-dasharray] duration-200" />}
         </svg>
       </div>
-      <p className={cn("pointer-events-none absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] text-center text-sm text-white/80 transition-opacity duration-300", step !== "looking" && "opacity-0")}>{seen.progress > 0 && seen.progress < 1 ? "Keep it there" : seen.found ? "Hold still" : "Point at a seal"}</p>
+      <p className={cn("pointer-events-none absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] text-center text-sm text-white/80 transition-opacity duration-300", step !== "looking" && "opacity-0")}>{seen.progress > 0 && seen.progress < 1 ? "Keep it there" : seen.hint ? HINTS[seen.hint] : seen.found ? "Hold still" : "Point at a seal"}</p>
       {step === "looking" && asking && <div className="absolute inset-x-0 top-0">{asking}</div>}
       {/* The picture it was read from goes dark and soft behind the lines. */}
       <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 bg-black/0 backdrop-blur-[0px] transition-[background-color,backdrop-filter] duration-500", step === "lifted" && "bg-black/40", (step === "turning" || step === "landed") && "bg-black/75 backdrop-blur-md")} />

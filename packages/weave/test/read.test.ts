@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Gather, streamOf } from "../src/fountain.ts";
 import { frameBits, type Frame } from "../src/frame.ts";
-import { CUTS, layoutOf, PROFILES, signsOf, type Layout } from "../src/layout.ts";
+import { frameBits as bitsOf, roomOf } from "../src/frame.ts";
+import { between, CUTS, layoutOf, PROFILES, signsOf, type Layout } from "../src/layout.ts";
 import { readWeave, type Reading } from "../src/read.ts";
 import { Scanner } from "../src/scan.ts";
-import { LOOKS, photograph, type Look, type Shot } from "./camera.ts";
+import { LOOKS, photograph, viewed, type Look, type Shot } from "./camera.ts";
 import { bytes, numbers } from "./numbers.ts";
 
 // Photographs here are drawn by test/camera.ts, which shares nothing with the reader but the layout. They stand in
@@ -253,6 +254,84 @@ describe("a scanner", () => {
     expect(seen.progress).toBeCloseTo(1 / two.pieces);
     for (let k = 1; !seen.message && k < 12; k++) seen = scanner.see(seal(layout, two.frame(k), "ember", shot()));
     expect(seen.message).toEqual(other);
+  });
+});
+
+describe("the finer sizes", () => {
+  const profile = (name: string) => PROFILES.find((p) => p.name === name)!;
+
+  it.each([
+    ["fine", "rings", "seal", 1],
+    ["fine", "lattice", "paper", 1],
+    ["dense", "flower", "night", 2],
+    ["dense", "rings", "ember", 2],
+  ] as const)("reads a %s weave of %s on the %s look, full, in a picture %i times as sharp", (size, cutName, look, by) => {
+    const layout = layoutOf(profile(size), cut(cutName));
+    const message = bytes(numbers(51), roomOf(layout).whole);
+    const s = shot({ width: 440 * by, height: 420 * by, x: 222 * by, y: 208 * by, r: 165 * by, turn: 0.7, tilt: 0.2, toward: 2 });
+    const got = readWeave(seal(layout, streamOf(layout, message).frame(0), look, s));
+    expect(got?.profile.name).toBe(size);
+    expect(whole(got)).toEqual(message);
+  });
+
+  it("reads a weave that's mended lightly, which holds a fifth more", () => {
+    const layout = layoutOf(profile("even"), cut("lattice"));
+    const message = bytes(numbers(52), roomOf(layout, "light").whole);
+    const signs = signsOf(layout, bitsOf(layout, streamOf(layout, message, "light").frame(0), "light"));
+    expect(whole(readWeave(photograph(layout, signs, LOOKS.seal!, shot({ turn: 2.1, tilt: 0.25 }))))).toEqual(message);
+  });
+});
+
+describe("a camera much sharper than a seal needs", () => {
+  // What a canvas would draw for each view the scanner asks for, from a camera picture 1280 by 960.
+  const through = (layout: Layout, frames: (look: number) => ReturnType<typeof signsOf> | Float32Array[], look: string, most: number) => {
+    const scanner = new Scanner();
+    const seen: { by: number; across: number; read: boolean; off: number }[] = [];
+    let message: Uint8Array | undefined;
+    for (let k = 0; k < most && !message; k++) {
+      const at = { x: 700 + k, y: 430 - k };
+      const p = photograph(layout, frames(k) as never, LOOKS[look]!, shot({ width: 1280, height: 960, ...at, r: 230, turn: 1.1, tilt: 0.2, toward: 4, seed: 60 + k }));
+      const view = scanner.view(p.width, p.height);
+      const got = scanner.see(viewed(p, view), view);
+      message = got.message;
+      seen.push({ by: view.by, across: Math.round(view.w / view.by), read: !!got.reading?.frame, off: got.reading ? Math.hypot(got.reading.pose[2] - at.x, got.reading.pose[5] - at.y) : Infinity });
+    }
+    return { seen, message };
+  };
+
+  it("finds an open seal in the whole picture made small, and says where it is in the camera's own picture", () => {
+    const layout = layoutOf(PROFILES[0]!, cut("rings"));
+    const message = bytes(numbers(61), 33);
+    const signs = signsOf(layout, frameBits(layout, streamOf(layout, message).frame(0)));
+    const { seen, message: got } = through(layout, () => signs, "seal", 2);
+    expect(got).toEqual(message);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.across).toBeLessThanOrEqual(720);
+    expect(seen[0]!.off).toBeLessThan(3);
+  });
+
+  it("reads a dense seal, too fine for the small picture, from the part of the sharp one it's in", () => {
+    const layout = layoutOf(PROFILES.find((p) => p.name === "dense")!, cut("lattice"));
+    const message = bytes(numbers(62), roomOf(layout).whole);
+    const signs = signsOf(layout, frameBits(layout, streamOf(layout, message).frame(0)));
+    const { seen, message: got } = through(layout, () => signs, "night", 3);
+    expect(got).toEqual(message);
+    // The whole picture first, made smaller; then a part of it as the camera has it.
+    expect(seen[0]!.by).toBeGreaterThan(1.5);
+    expect(seen.at(-1)!.by).toBeLessThan(1.2);
+    expect(seen.at(-1)!.off).toBeLessThan(3);
+  });
+
+  it("waits out a moving seal that's caught between two weaves, and reads the next", () => {
+    const layout = layoutOf(PROFILES[0]!, cut("flower"));
+    const message = bytes(numbers(63), 150);
+    const stream = streamOf(layout, message);
+    const at = (n: number) => signsOf(layout, frameBits(layout, stream.frame(n)));
+    // Weaves 0 and 1, then halfway to 2, then 2 and on.
+    const { seen, message: got } = through(layout, (k) => (k < 2 ? at(k) : k === 2 ? between(at(1), at(2), 0.5) : at(k - 1)), "ember", 12);
+    expect(got).toEqual(message);
+    expect(seen[2]!.read).toBe(false);
+    expect(seen[3]!.read).toBe(true);
   });
 });
 
