@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Gather, streamOf } from "../src/fountain.ts";
 import { frameBits, readFrame, roomOf } from "../src/frame.ts";
 import { CUTS, layoutOf, PROFILES } from "../src/layout.ts";
+import { FILE, fixtures } from "./fixtures.ts";
 import { bytes, numbers } from "./numbers.ts";
 
 const soft = (bits: Uint8Array) => Float32Array.from(bits, (b) => (b ? 1 : -1));
@@ -81,4 +83,8 @@ describe.each(PROFILES)("a $name weave", (profile) => {
     for (let n = 0; !gather.message; n++) gather.add(stream.frame(n));
     expect(gather.message).toEqual(two);
   });
+});
+
+it("still makes the weaves the iPhone app checks itself against", () => {
+  expect(JSON.parse(readFileSync(FILE, "utf8"))).toEqual(JSON.parse(JSON.stringify(fixtures())));
 });
