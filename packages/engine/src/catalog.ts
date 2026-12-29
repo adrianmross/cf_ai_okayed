@@ -173,3 +173,6 @@ export function personalLayer(rules: Rule[] = DEFAULT_POSTURE): Layer {
 export function defaultPolicy(): Policy {
   return { layers: [personalLayer()] };
 }
+
+/** The name of the limit an agent's own access puts on it, so its refusals and the web app name the agent. */
+export const agentLimitName = (agent: string): string => `the access you gave ${agent.replace(/^agent:/, "")}`;
