@@ -17,10 +17,10 @@ import Weave
     let start = Date(timeIntervalSince1970: 1000)
     let seal = Handoff(hash: Data(count: 32))
 
-    func at(_ t: Double, leaving: Bool, _ verdict: Verdict? = nil, share: Double = 1, still: Bool = false) -> Picture {
+    func at(_ t: Double, leaving: Bool, _ verdict: Verdict? = nil, share: Double = 1, still: Bool = false) -> SealPicture {
         Motion(still: still).picture(threads, .crossing(.init(leaving: leaving, seal: seal, start: start, share: share, verdict: verdict, lands: verdict.map { _ in start.addingTimeInterval(2.2) })), at: start.addingTimeInterval(t))
     }
-    func seen(_ p: Picture) -> Int { p.strokes.count { s in s.alpha > 0.5 && s.points.contains { $0.y > -1.6 } } }
+    func seen(_ p: SealPicture) -> Int { p.strokes.count { s in s.alpha > 0.5 && s.points.contains { $0.y > -1.6 } } }
 
     @Test func theLinesGoFromOnePhoneToTheOther() {
         #expect(seen(at(0, leaving: true)) == 12 && seen(at(0, leaving: false)) == 0)
@@ -65,7 +65,7 @@ import Weave
         for verdict in [Verdict.named, .old] {
             let a = at(4, leaving: true, verdict), b = at(4, leaving: false, verdict)
             #expect(a.mark.isEmpty && b.mark.isEmpty)
-            let bright = { (p: Picture) in p.strokes.filter { $0.alpha > 0.2 }.map(\.points) }
+            let bright = { (p: SealPicture) in p.strokes.filter { $0.alpha > 0.2 }.map(\.points) }
             #expect(bright(a).count == 12 && bright(a) == bright(b))
         }
     }

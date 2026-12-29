@@ -49,7 +49,7 @@
             }
         }
 
-        private func draw(_ p: Picture, in context: GraphicsContext, _ middle: CGPoint, _ r: Double) {
+        private func draw(_ p: SealPicture, in context: GraphicsContext, _ middle: CGPoint, _ r: Double) {
             func circle(_ of: Double) -> Path {
                 Path(ellipseIn: CGRect(x: middle.x - of * r, y: middle.y - of * r, width: 2 * of * r, height: 2 * of * r))
             }
@@ -62,7 +62,7 @@
                     startPoint: CGPoint(x: middle.x - r, y: middle.y - r), endPoint: CGPoint(x: middle.x + r * 0.6, y: middle.y + r)
                 ))
             }
-            func stroke(_ s: Stroke, _ cap: CGLineCap) {
+            func stroke(_ s: SealStroke, _ cap: CGLineCap) {
                 guard let first = s.points.first else { return }
                 var path = Path()
                 path.move(to: CGPoint(x: middle.x + first.x * r, y: middle.y + first.y * r))
