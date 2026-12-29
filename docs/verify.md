@@ -43,13 +43,14 @@ await okayed.check({ method: req.method, url: req.originalUrl, headers: req.head
 
 ```ts
 import { OkayedClient } from "@okayed/client";
-import { agentKey, fetchWithGrant } from "@okayed/client/signed";
 
-const key = agentKey(savedSecret);        // or agentKey() for a new one; save key.secret
-await okayed.useKey(key.public);          // once
+const okayed = new OkayedClient({ api, user, token });
 const a = await okayed.ask("invoice.send", ["invoice:acme/7"], "It's due today");
-if (a.status === "granted") await fetchWithGrant(a.event!, key, "https://api.example.com/invoices/7/send", { method: "POST" });
+if (a.status === "granted") await okayed.fetch(a.event!, "https://api.example.com/invoices/7/send", { method: "POST" });
 ```
+
+The client works the agent's key out from its token and registers it before the first request. okayed sees that token, so
+to use a key it can't work out, pass `key: agentKey(savedSecret)` from `@okayed/client/signed`.
 
 An agent sets its key once. After that only the owner can change it (`PUT /agents/:agent/key`), which takes back every
 permission the old key held. Removing the agent does the same.

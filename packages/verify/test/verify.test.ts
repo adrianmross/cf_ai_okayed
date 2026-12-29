@@ -44,8 +44,8 @@ async function setup(o: { withKey?: boolean } = {}) {
   }) as typeof fetch;
 
   const verifier = new Verifier({ packs: [invoices], fetch: okayedFetch, now: () => clock.now() });
-  const client = new OkayedClient({ api: "https://okayed.test", user: "u1", token: agent.token, fetch: okayedFetch });
   const key = agentKey();
+  const client = new OkayedClient({ api: "https://okayed.test", user: "u1", token: agent.token, key: o.withKey !== false && key, fetch: okayedFetch });
   if (o.withKey !== false) await client.useKey(key.public);
   const link = { issuer: svc.issuer, url: OKAYED };
 

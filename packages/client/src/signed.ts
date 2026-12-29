@@ -1,4 +1,4 @@
-import { GRANT_HEADER, PROOF_HEADER, evenSecret, publicKeyOf, signProof, toHeader } from "@okayed/grant";
+import { GRANT_HEADER, PROOF_HEADER, evenSecret, publicKeyOf, sha256Hex, signProof, toHeader } from "@okayed/grant";
 import type { NostrEvent } from "./index.ts";
 
 /** For agents that take their permissions to other APIs: a key of their own, and requests signed with it. */
@@ -13,6 +13,14 @@ export interface AgentKey {
 /** A new key, or the one for a secret you saved. */
 export function agentKey(secret: Uint8Array = crypto.getRandomValues(new Uint8Array(32))): AgentKey {
   return { secret, public: publicKeyOf(secret) };
+}
+
+/**
+ * The key an agent has without saving one: worked out from its okayed token, so the same token always gives the same
+ * key. okayed sees the token, so bring a key of your own if okayed itself mustn't be able to sign as the agent.
+ */
+export function keyFromToken(token: string): AgentKey {
+  return agentKey(Uint8Array.from(sha256Hex(`okayed agent key v0\n${token}`).match(/../g)!, (h) => parseInt(h, 16)));
 }
 
 /** The secret to give a UCAN library as an ES256K key, so its `did:key` is the one okayed's UCANs name. */

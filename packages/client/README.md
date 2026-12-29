@@ -12,12 +12,11 @@ if (a.status === "granted") await okayed.deploy(a.event!, { site: "example.com",
 
 The person creates the token in okayed's Settings.
 
-To use a permission at another API, give the agent a key and sign the request with it:
+To use a permission at another API, sign the request with the agent's key:
 
 ```ts
-import { agentKey, fetchWithGrant } from "@okayed/client/signed";
-
-const key = agentKey(savedSecret);
-await okayed.useKey(key.public);     // once, before asking
-await fetchWithGrant(a.event!, key, "https://api.example.com/deploy/staging", { method: "POST" });
+await okayed.fetch(a.event!, "https://api.example.com/deploy/staging", { method: "POST" });
 ```
+
+The client works the key out from the agent's token and registers it before the first request, so a copied permission is
+no use to anyone else. To use a key okayed never sees, pass `key: agentKey(savedSecret)` from `@okayed/client/signed`.
