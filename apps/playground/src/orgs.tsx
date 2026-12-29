@@ -1,4 +1,4 @@
-import { ActionTile, AgentAvatar, Info, More, MoreList, PHRASE } from "@okayed/design/okayed";
+import { ActionTile, AgentAvatar, Info, More, MoreList, PHRASE, factsToTry } from "@okayed/design/okayed";
 import { Textarea } from "@okayed/design/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { DEFAULT_POSTURE, decideAll, personalLayer, type Layer } from "@okayed/engine";
@@ -124,7 +124,9 @@ export function OrgsView() {
           <MoreList>
             {QUESTIONS.map((q) => {
               const layers = [...(ceiling ? [ceiling] : []), tokenLayer, mine];
-              const d = decideAll({ layers }, q.act, [q.res], NOW, { agent: AGENT });
+              // Nothing is looked up here, so whatever the rules ask about is taken to be fine.
+              const facts = factsToTry(layers.flatMap((l) => l.rules.flatMap((r) => r.when ?? [])), {}).facts;
+              const d = decideAll({ layers }, q.act, [q.res], NOW, { agent: AGENT, facts });
               const by = (l: Layer) => d.layers.find((x) => x.layer === l.name)?.verdict;
               return (
                 <More key={q.label} title={<span className="flex items-center gap-2.5"><ActionTile act={q.act} size="sm" className="size-6 [&_svg]:size-3.5" />{q.label}</span>} now={<span className={`font-semibold ${WORD_CLS[d.verdict]}`}>{WORD[d.verdict]}</span>}>

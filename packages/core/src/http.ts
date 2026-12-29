@@ -1,4 +1,5 @@
 import { KIND } from "@okayed/grant";
+import { handleAuthzen, isAuthzen } from "./authzen.ts";
 import { performWithGrant, type Connector } from "./connectors.ts";
 import { bearerOf } from "./identity.ts";
 import type { RelyingParty } from "./passkeys.ts";
@@ -14,6 +15,8 @@ import type { OkayedService } from "./service.ts";
 export type Caller = { kind: "owner" } | { kind: "agent"; agent: string } | { kind: "anyone" };
 
 export interface ApiHooks {
+  /** The origin people reach this at, when it isn't the request's own (behind a proxy that ends TLS). */
+  origin?: string;
   /** Tools agents act through, at POST /tools/<connector id>. */
   connectors?: Connector<any>[];
   /** Turns the browser's claimed origin into a passkey relying party, or throws. Same-origin only by default. */
@@ -61,6 +64,10 @@ export function sameOrigin(origin: unknown, req: Request): RelyingParty {
 /** Handles one call to a person's okayed. `path` is everything after `/api/u/<user>`, e.g. `/requests`. */
 export async function handleApi(svc: OkayedService, req: Request, path: string, hooks: ApiHooks = {}): Promise<Response> {
   const url = new URL(req.url);
+  if (isAuthzen(path)) {
+    const base = url.pathname.endsWith(path) ? url.pathname.slice(0, -path.length) : "";
+    return handleAuthzen(svc, req, path, (hooks.origin ?? url.origin) + base, hooks);
+  }
   try {
     const out = await route(svc, req, path, url, hooks);
     if (out instanceof Response) return out;
@@ -91,9 +98,12 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     const input: Parameters<OkayedService["verify"]>[0] = { aud: b.aud, act: b.act, res: b.res, consume: b.consume === true };
     if (b.event !== undefined) input.event = b.event;
     if (typeof b.grantId === "string") input.grantId = b.grantId;
+    // Facts about the service from whoever verifies; okayed's own lookups win, and a person's own checks never come from here.
     if (b.facts && typeof b.facts === "object") input.facts = b.facts as never;
     return changed(svc.verify(input));
   }
+  const push = /^POST \/checks\/([a-z][a-z0-9_]*)\/events$/.exec(r);
+  if (push) return changed(svc.pushCheck(push[1]!, req.headers, await req.text()));
   if (r === "GET /approvers/inbox") return ok(await svc.inbox(req.headers.get("authorization"), req.url));
   if (r === "POST /approvals") {
     const b = await readBody(req);
@@ -150,9 +160,14 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /stop") return changed(svc.stop(typeof b.reason === "string" && b.reason ? b.reason : undefined).then((revoked) => ({ revoked })));
   if (r === "POST /resume") return changed(svc.resume());
   if (r === "POST /agents") return changed(svc.addAgent(String(b.name ?? "agent")), 201);
+  if (r === "POST /gateways") return changed(svc.addGateway(b), 201);
+  if ((x = /^DELETE \/gateways\/([a-z0-9-]+)$/.exec(r))) return changed(svc.removeGateway(x[1]!));
   if (r === "POST /trusts") return changed(svc.trustWorkload(b), 201);
   if (r === "PUT /targets") return changed(svc.setTargets(b as never));
   if (r === "PUT /policy") return changed(svc.setRules(b.rules));
+  if (r === "POST /checks") return changed(svc.addCheck(b), 201);
+  if ((x = /^POST \/checks\/([a-z][a-z0-9_]*)\/test$/.exec(r))) return ok(await svc.testCheck(x[1]!));
+  if ((x = /^DELETE \/checks\/([a-z][a-z0-9_]*)$/.exec(r))) return changed(svc.removeCheck(x[1]!));
   if (r === "PUT /budgets") return changed(svc.setBudgets(b.budgets));
   if (r === "POST /passkeys/options") return ok(await svc.passkeyOptions(rp(b.origin)));
   if (r === "POST /passkeys") return changed(svc.addPasskey(rp(b.origin), b.response, typeof b.name === "string" ? b.name : undefined), 201);

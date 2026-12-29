@@ -18,7 +18,7 @@ import { useAgent } from "agents/react";
 import { ArrowUpIcon, CheckIcon, ChevronRightIcon, LightbulbIcon, MicIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useRuleFromCard } from "../components/always-allow";
+import { useRuleFromCard, whyItAsks } from "../components/always-allow";
 import { useLinger } from "../lib/linger";
 import { useApprovalStyle } from "../lib/style";
 import { useOkayed } from "../lib/okayed";
@@ -426,6 +426,7 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
           risk={card.draft.risk}
           why={req?.request.why}
           cuts={card.beyond}
+          asks={whyItAsks(card)}
           what={name === "buy" ? String(input.item ?? "") : undefined}
           method={name === "buy" ? "Demo card •••• 4242" : undefined}
           state={approving && stateOf(card) === "pending" ? "approving" : stateOf(card)}

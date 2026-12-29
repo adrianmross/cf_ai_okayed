@@ -1,10 +1,10 @@
 import type { Card } from "@okayed/core";
-import { ActionTile, Loading, NewRuleTile, PostureSlider, RuleEditor, RuleTile, VerdictPill, agentName, blankRule, tileTitle } from "@okayed/design/okayed";
+import { ActionTile, BetaBadge, Loading, NewRuleTile, PostureSlider, RuleEditor, RuleTile, VerdictPill, blankRule, tileText } from "@okayed/design/okayed";
 import { Button } from "@okayed/design/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@okayed/design/ui/dropdown-menu";
 import { Input } from "@okayed/design/ui/input";
 import { Spinner } from "@okayed/design/ui/spinner";
-import { YOU, describeBudget, ruleParts, type Rule, type SharedBudget } from "@okayed/engine";
+import { YOU, describeBudget, type Rule, type SharedBudget } from "@okayed/engine";
 import { BuildingIcon, CalendarClockIcon, PlusIcon, RotateCcwIcon, UserRoundKeyIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,21 +36,8 @@ export function RulesView() {
           <PostureSlider rules={rules} onMove={move} />
           <div className="okayed-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {rules.map((r) => {
-              const p = ruleParts(r, now, snap.usage);
-              const spent = !!r.budget && /^0 of/.test(p.budget ?? "");
-              const t = tileTitle(r);
-              const sub = [!t.usedWhere && r.res && p.where, r.agent && `for ${agentName(r.agent)}`, p.only && `if ${p.only}`, p.budget, r.until && p.horizon].filter(Boolean).join(" · ");
-              return (
-                <RuleTile
-                  key={r.id}
-                  act={r.act}
-                  effect={r.effect}
-                  spent={spent}
-                  title={t.title}
-                  subtitle={sub}
-                  onClick={() => setEditing({ rule: r, isNew: false })}
-                />
-              );
+              const t = tileText(r, now, snap.usage);
+              return <RuleTile key={r.id} act={r.act} effect={r.effect} look={r.look} spent={t.spent} title={t.title} subtitle={t.subtitle} onClick={() => setEditing({ rule: r, isNew: false })} />;
             })}
             <NewRuleTile onClick={() => setEditing({ rule: blankRule(), isNew: true })} />
           </div>
@@ -150,6 +137,7 @@ function LimitsSection({ budgets }: { budgets: SharedBudget[] }) {
   return (
     <Section
       title="Limits"
+      badge={<BetaBadge />}
       description="A cap across all your rules. When it runs out, okayed asks you. Points weigh risk: a read is 1, a comment 3, a merge 8, a purchase 20."
       action={
         <DropdownMenu>

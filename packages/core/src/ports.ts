@@ -1,5 +1,5 @@
 import type { EventTemplate, NostrEvent } from "@okayed/grant";
-import type { Condition, Effect, Targets } from "@okayed/engine";
+import type { Condition, Effect, Facts, Targets } from "@okayed/engine";
 
 /**
  * The only things okayed needs from a platform. Cloudflare implements them with Durable Objects, Workers AI
@@ -65,6 +65,12 @@ export interface Drafter {
   /** One or two plain sentences about `facts`, or null to use the deterministic wording. */
   explain(facts: string): Promise<string | null>;
 }
+
+/**
+ * Looks up facts about a request from the service it's for, such as a pull request's checks on GitHub, before okayed
+ * decides and again before a permission is used. `names` are the ones a rule needs. Leave out what can't be told.
+ */
+export type FactSource = (need: { aud: string; act: string; res: string[]; names: string[] }) => Promise<Facts>;
 
 export type FlowEvent =
   | { type: "decision"; decision: "confirm"; assurance: { method: "web-click" | "webauthn" | "approver"; at: number; proof?: unknown } }

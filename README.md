@@ -76,7 +76,9 @@ npm. The merges, deploys and purchases in the demo are fake, but the connectors 
 ## More
 
 - [What the demo does](docs/demo.md)
-- [Rules, limits and approver apps](docs/rules.md)
+- [Rules, conditions, limits and approver apps](docs/rules.md)
+- [Your own checks](docs/own-checks.md)
+- [Letting a gateway ask okayed](docs/gateways.md), over AuthZEN
 - [OAuth, OIDC, SAML, SCIM and UCAN](docs/interop.md)
 - [Design system](docs/design-system.md), installable into a shadcn app
 - [The Cloudflare deployment](docs/cloudflare.md)

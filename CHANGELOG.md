@@ -9,6 +9,10 @@ This will be 0.1.0, the first release.
 
 - **Engine:** plain-language okays become the narrowest exact grant, with rules, limits and layered policy decided by
   pure, tested code.
+- **Conditions:** "only if" as a list or a formula, over facts okayed looks up and
+  [checks of your own](docs/own-checks.md). A rule can have its own name, color and icon.
+- **Gateways:** anything that speaks AuthZEN can ask okayed whether an agent may do something
+  ([guide](docs/gateways.md)).
 - **Grants:** signed, expiring and revocable, with atomic use counts and signed receipts
   ([format](docs/grant-format.md)).
 - **Approvals:** passkeys bound to the exact request, paired approver apps, and swipe, hold and money cards.

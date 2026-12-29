@@ -1,4 +1,4 @@
-import { humanDuration, labelRes, parseRes, type Beyond, type Condition, type Risk } from "@okayed/engine";
+import { describeCondition, humanDuration, labelRes, parseRes, type Beyond, type Condition, type Risk } from "@okayed/engine";
 import { ChevronRightIcon, InfoIcon, ScissorsIcon, TriangleAlertIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
@@ -34,6 +34,8 @@ export interface ApprovalCardProps {
   /** The agent's reason, in its words: shown as its claim, under the question. */
   why?: string;
   cuts?: Beyond[];
+  /** Why it's a question, when a rule of the person's would have allowed it: "One of your rules allows this, but it only applies if the amount is at most $25, and it's $40.". */
+  asks?: string;
   state: ApprovalState;
   /** "ready": allow with a passkey; "setup": offer to set it up first; "unsupported": a plain okay. */
   passkey: "ready" | "setup" | "unsupported";
@@ -102,7 +104,7 @@ export function ScopeChips({ res, uses, ttl, when }: Pick<ApprovalCardProps, "re
   }
   chips.push(uses === 1 ? "Once" : `Up to ${uses} times`);
   chips.push(`For ${humanDuration(ttl)}`);
-  if (when.some((c) => c.c === "checks.pass")) chips.push("Only if checks pass");
+  for (const c of when) chips.push(`Only if ${describeCondition(c)}`);
   return (
     <div className="flex flex-wrap gap-1.5">
       {chips.map((c) => (
@@ -167,6 +169,9 @@ export function amountOf(res: string[]): string | null {
   }
 }
 
+/** Why it's a question although a rule of the person's allows such things. */
+const Asks = ({ children, className }: { children: ReactNode; className?: string }) => <p className={cn("rounded-xl bg-ask/12 px-3 py-2 text-sm leading-relaxed", className)}>{children}</p>;
+
 /** What a high-risk action means, said plainly. */
 function warningOf(act: string, res: string[]): string {
   const site = res.map(parseRes).find((r) => r?.kind === "site");
@@ -215,6 +220,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
           onPay={p.onApprove}
           onDecline={p.onDeny}
         />
+        {p.asks && pending && <Asks>{p.asks}</Asks>}
       </div>
     );
   }
@@ -293,6 +299,8 @@ export function ApprovalCard(p: ApprovalCardProps) {
       </div>
       {danger && pending && <p className="mt-2 font-medium text-[15px] text-deny">{warningOf(p.act, p.res)}</p>}
       {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
+
+      {p.asks && pending && <Asks className="mt-3">{p.asks}</Asks>}
 
       {pending && (
         <Collapsible open={more} onOpenChange={setMore} className="mt-3">

@@ -44,7 +44,7 @@ describe("narrowPolicy: what the sentence says", () => {
       budget: { uses: 100 },
     });
     expect(r.beyond.map((b) => b.field).sort()).toEqual(["aud", "res", "until"]);
-    expect(decide(r.policy, "github.pr.merge", PR, NOW, { agent: "agent:assistant" })).toMatchObject({ verdict: "allow", when: [{ c: "checks.pass" }] });
+    expect(decide(r.policy, "github.pr.merge", PR, NOW, { agent: "agent:assistant", facts: { "checks.pass": true } })).toMatchObject({ verdict: "allow", when: [{ c: "checks.pass" }] });
     expect(decide(r.policy, "github.pr.merge", "github:adrianmross/matrix/pull/7@" + SHA, NOW, { agent: "agent:assistant" }).verdict).toBe("ask");
   });
 

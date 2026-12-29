@@ -15,6 +15,8 @@ export function useEditorWorld(): EditorWorld | null {
     budgets: snap.policy.budgets,
     usage: snap.usage,
     now: snap.now,
+    checks: snap.checks.map(({ id, name }) => ({ id, name })),
+    checksHref: "/settings",
     ...(snap.targets.named ? { named: snap.targets.named } : {}),
   };
 }
@@ -22,6 +24,12 @@ export function useEditorWorld(): EditorWorld | null {
 export function useRules(): Rule[] {
   const { snap } = useOkayed();
   return snap?.policy.layers.find((l) => l.name === YOU)?.rules ?? [];
+}
+
+/** Why a card asks although one of your rules allows such things: the condition that wasn't met, or couldn't be checked. */
+export function whyItAsks(card: Card): string | undefined {
+  const mine = card.decision?.layers.find((l) => l.layer === YOU && l.verdict === "ask" && l.unmet);
+  return mine && `One of your rules allows this, but ${mine.unmet}.`;
 }
 
 /**

@@ -7,14 +7,21 @@ import {
   checkRule,
   describeRequestSentence,
   describeRule,
+  factsIn,
+  factsNeeded,
+  factsToLookUp,
   fitsAction,
+  formulaOf,
   labelRes,
   narrowGrant,
   parseRes,
   personalLayer,
   sentenceFor,
+  type Condition,
+  type Facts,
   type GrantDraft,
   type Layer,
+  type Past,
   type Policy,
   type Request,
   type Rule,
@@ -35,19 +42,22 @@ import {
   type Assurance,
   type NostrEvent,
 } from "@okayed/grant";
+import { addressProblem, askCheck, checkFacts, MAX_CHECKS, newSecret, readPush, viewOf, type Asked, type CheckView, type OwnCheck } from "./checks.ts";
 import { chatCard, draftOf, grantCard } from "./cards.ts";
 import type { FlowTarget } from "./flow.ts";
 import { agentForWorkload, type WorkloadTrust } from "./identity.ts";
 import { addedPacks, namesFor } from "./packs.ts";
 import { bindingFor, readAnswer, readHttpAuth, type ApprovalBinding, type Notifier, type PairedApprover, type PushedApproval } from "./approvers.ts";
 import { approvalOptions, registrationOptions, verifyApproval, verifyRegistration, type RelyingParty, type StoredPasskey } from "./passkeys.ts";
-import type { Clock, DraftContext, Drafter, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
+import type { Clock, DraftContext, Drafter, FactSource, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
 import {
   OkayedError,
   type AgentRecord,
   type AuditEntry,
   type Card,
   type ChatMessage,
+  type GatewayRecord,
+  type GatewayView,
   type GrantRecord,
   type Meta,
   type RequestRecord,
@@ -57,6 +67,20 @@ import {
   type VerifyResult,
 } from "./records.ts";
 import { buildSnapshot } from "./views.ts";
+
+/** Who is asking over AuthZEN, and the agents it may ask for: an agent for itself, a gateway for the ones it was given. */
+export interface Asker {
+  agents: string[];
+  /** The gateway's name, when it is one. */
+  gateway?: string;
+}
+
+export type Evaluation = { decision: "yes" } | { decision: "no"; reason: string } | { decision: "ask"; request: Request };
+
+/** Where the latest request that asked the person for exactly this is noted. */
+const askedKey = (agent: string, act: string, res: string[]) => `asked:${sha256Hex(JSON.stringify([agent, act, res]))}`;
+
+const MAX_GATEWAYS = 20;
 
 export interface ServiceDeps {
   userId: string;
@@ -68,8 +92,10 @@ export interface ServiceDeps {
   random: Randomness;
   /** Wakes paired approver apps when an approval is waiting for them. Optional: they can also just poll. */
   notifier?: Notifier;
-  /** For fetching identity providers' keys; the global fetch by default. */
+  /** For fetching identity providers' keys and asking people's own checks; the global fetch by default. */
   fetch?: typeof fetch;
+  /** Looks up what rules' conditions name about the service, such as a pull request's checks. Without it, those ask. */
+  facts?: FactSource;
 }
 
 const AUDIT_MAX = 300;
@@ -79,8 +105,21 @@ const CHAT_CARD_WAIT = 30 * 60;
 
 const GROUP = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
-function slug(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "agent";
+function slug(s: string, or = "agent"): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || or;
+}
+
+/** Every fact these conditions name. */
+function namesIn(when: Condition[] | undefined): string[] {
+  return (when ?? []).flatMap((c) => {
+    const e = formulaOf(c);
+    return e ? factsIn(e) : [];
+  });
+}
+
+/** The person's own checks that rules name, as `check.<id>`. */
+function checksIn(rules: Rule[]): string[] {
+  return [...new Set(rules.flatMap((r) => namesIn(r?.when)).filter((n) => n.startsWith("check.")))];
 }
 
 /**
@@ -173,8 +212,55 @@ export class OkayedService implements FlowTarget {
       const t = await this.targets(tx);
       t.agents = t.agents.filter((a) => a !== id);
       await tx.put("targets", t);
+      // A later agent with the same name is not the one its gateways were given.
+      for (const [key, g] of await tx.list<GatewayRecord>("gateway:")) {
+        if (g.agents.includes(id)) await tx.put<GatewayRecord>(key, { ...g, agents: g.agents.filter((a) => a !== id) });
+      }
       await this.audit(tx, { type: "agent", text: `Removed agent ${id}; its token no longer works.`, ref: id });
     });
+  }
+
+  /**
+   * Lets a gateway or an app ask, over AuthZEN, what the named agents may do. Its token (shown once) can't do anything
+   * else: not act as an agent, read permissions, or change rules.
+   */
+  async addGateway(input: { name?: unknown; agents?: unknown }): Promise<GatewayView & { token: string }> {
+    const name = typeof input.name === "string" ? input.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    if (!name) throw new OkayedError(400, "the gateway needs a name");
+    if (!Array.isArray(input.agents) || !input.agents.length) throw new OkayedError(400, "agents must list who this gateway may ask for");
+    const agents = [...new Set(input.agents as unknown[])];
+    const token = `gtw_${this.d.random.hex(24)}`;
+    const view = await this.d.store.transaction(async (tx) => {
+      const known = await tx.list<AgentRecord>("agent:");
+      for (const a of agents) if (typeof a !== "string" || !known.has(a)) throw new OkayedError(400, `no agent ${String(a)}`);
+      const all = await tx.list<GatewayRecord>("gateway:");
+      if (all.size >= MAX_GATEWAYS) throw new OkayedError(400, `at most ${MAX_GATEWAYS} gateways`);
+      let id = slug(name, "gateway");
+      for (let i = 2; all.has(`gateway:${id}`); i++) id = `${slug(name, "gateway")}-${i}`;
+      const view: GatewayView = { id, name, agents: agents as string[], createdAt: this.d.clock.now() };
+      await tx.put<GatewayRecord>(`gateway:${id}`, { ...view, tokenHash: sha256Hex(token) });
+      await this.audit(tx, { type: "agent", text: `Added gateway “${name}”, which may ask for ${view.agents.join(", ")}.` });
+      return view;
+    });
+    return { ...view, token };
+  }
+
+  async removeGateway(id: string): Promise<void> {
+    await this.d.store.transaction(async (tx) => {
+      const g = await tx.get<GatewayRecord>(`gateway:${id}`);
+      if (!g) throw new OkayedError(404, "no such gateway");
+      await tx.delete(`gateway:${id}`);
+      await this.audit(tx, { type: "agent", text: `Removed gateway “${g.name}”; its token no longer works.` });
+    });
+  }
+
+  /** Who holds this token, as far as asking for decisions goes. */
+  async askerFor(token: string | null | undefined): Promise<Asker | null> {
+    if (!token) return null;
+    const h = sha256Hex(token);
+    for (const g of (await this.d.store.list<GatewayRecord>("gateway:")).values()) if (g.tokenHash === h) return { agents: g.agents, gateway: g.name };
+    const agent = await this.agentFor(token);
+    return agent ? { agents: [agent] } : null;
   }
 
   /** Puts an agent in groups, so rules and limits for `group:<name>` cover it. An empty list takes it out of all. */
@@ -206,6 +292,8 @@ export class OkayedService implements FlowTarget {
         ...(typeof layer.name === "string" && layer.name.trim() ? [] : ["needs a name"]),
         ...(["allow", "ask", "deny", "abstain"].includes(layer.default) ? [] : ["default must be allow, ask, deny or abstain"]),
         ...(Array.isArray(layer.rules) ? layer.rules.flatMap((r, i) => checkRule(r).map((p) => `rule ${i + 1}: ${p}`)) : ["rules must be a list"]),
+        // A person's own check answers for them, so it can't decide a limit someone else set.
+        ...(Array.isArray(layer.rules) && checksIn(layer.rules).length ? ["a limit can't depend on a person's own check"] : []),
       ];
       if (problems.length) throw new OkayedError(400, `limit ${id}: ${problems.join("; ")}`);
     }
@@ -259,7 +347,12 @@ export class OkayedService implements FlowTarget {
 
   // ---------- requests from agents ----------
 
-  async submitRequest(agentId: string, input: { act?: unknown; res?: unknown; why?: unknown; ttl?: unknown; ref?: unknown }): Promise<{ request: Request; status: RequestStatus | "approving"; cardId?: string; reason?: string }> {
+  async submitRequest(
+    agentId: string,
+    input: { act?: unknown; res?: unknown; why?: unknown; ttl?: unknown; ref?: unknown },
+    /** `askOnce`: when it takes the person, and they're being asked for exactly this or just said no, answer with that. */
+    o: { askOnce?: boolean } = {},
+  ): Promise<{ request: Request; status: RequestStatus | "approving"; cardId?: string; reason?: string }> {
     // A caller's own id for this request (a tool call id): asking twice returns the first request, not a second one.
     const ref = typeof input.ref === "string" && input.ref ? input.ref.slice(0, 128) : undefined;
     if (ref) {
@@ -292,6 +385,7 @@ export class OkayedService implements FlowTarget {
       exp: now + ttl,
     };
     const event = await this.d.signer.sign(requestTemplate(request));
+    const facts = await this.factsAbout(agentId, act, res);
 
     const out = await this.d.store.transaction(async (tx) => {
       const meta = await this.meta(tx);
@@ -299,7 +393,13 @@ export class OkayedService implements FlowTarget {
       const policy = await this.policy(tx);
       const targets = await this.targets(tx);
       const usage = await this.usage(tx);
-      const result = narrowGrant({ utterance: "", proposal: request, requests: [request], targets, policy, now, select: request.id, usage, groups: await this.groups(tx) });
+      const result = narrowGrant({ utterance: "", proposal: request, requests: [request], targets, policy, now, select: request.id, usage, groups: await this.groups(tx), facts, past: await this.past(tx, policy) });
+      const allowed = result.kind === "grant" && result.decision.verdict === "allow" && !meta.paused;
+      if (result.kind === "grant" && !allowed) {
+        const before = o.askOnce ? await this.stillAsked(tx, agentId, act, res) : null;
+        if (before) return { rec: before, card: null as Card | null, auto: false };
+        await tx.put(askedKey(agentId, act, res), request.id);
+      }
       const rec: RequestRecord = { request, status: "pending", ...(ref ? { ref } : {}) };
       if (ref) await tx.put(`ref:${agentId}:${ref}`, request.id);
       await this.audit(tx, { type: "request", text: describeRequestSentence(request), ref: request.id, event });
@@ -311,11 +411,12 @@ export class OkayedService implements FlowTarget {
         return { rec, card: null as Card | null, auto: false };
       }
       const card = grantCard(`c_${this.d.random.hex(8)}`, result, "request", now);
+      if (Object.keys(facts).length) card.facts = facts;
       if (result.decision.spent) {
         card.topUp = result.decision.spent;
         card.notes.push(await this.statement(tx, result.decision.spent));
       }
-      const auto = result.decision.verdict === "allow" && !meta.paused;
+      const auto = allowed;
       if (auto) card.status = "confirming";
       rec.cardId = card.id;
       await tx.put(`req:${request.id}`, rec);
@@ -331,10 +432,53 @@ export class OkayedService implements FlowTarget {
       }
     }
     const status = out.auto ? "approving" : out.rec.status;
-    const reply: { request: Request; status: RequestStatus | "approving"; cardId?: string; reason?: string } = { request, status };
-    if (out.card) reply.cardId = out.card.id;
+    const reply: { request: Request; status: RequestStatus | "approving"; cardId?: string; reason?: string } = { request: out.rec.request, status };
+    if (out.rec.cardId) reply.cardId = out.rec.cardId;
     if (out.rec.reason) reply.reason = out.rec.reason;
     return reply;
+  }
+
+  /** The latest request for exactly this, while the person is being asked, or until it would have run out if they said no. */
+  private async stillAsked(tx: Pick<Store, "get">, agentId: string, act: string, res: string[]): Promise<RequestRecord | null> {
+    const id = await tx.get<string>(askedKey(agentId, act, res));
+    const rec = id ? await tx.get<RequestRecord>(`req:${id}`) : undefined;
+    if (!rec?.cardId || rec.request.exp <= this.d.clock.now()) return null;
+    if (rec.status === "pending") return rec;
+    const card = rec.status === "denied" ? await tx.get<Card>(`card:${rec.cardId}`) : undefined;
+    return card?.status === "denied" ? rec : null;
+  }
+
+  async request(id: string): Promise<RequestRecord | null> {
+    return (await this.d.store.get<RequestRecord>(`req:${id}`)) ?? null;
+  }
+
+  async grantExpiry(id: string): Promise<number | null> {
+    return (await this.d.store.get<GrantRecord>(`grant:${id}`))?.grant.exp ?? null;
+  }
+
+  /**
+   * May this agent do this now? A yes is one use of a permission: one the agent already holds, or a new one its rules
+   * allow. Otherwise the person is asked, once, and asking again after their okay is a yes.
+   */
+  async evaluate(agent: string, q: { act: string; res: string; why?: string; approval?: string }): Promise<Evaluation> {
+    const now = this.d.clock.now();
+    const res = canonRes(q.res) ?? q.res;
+    const use = (grantId: string) => this.verify({ grantId, aud: agent, act: q.act, res, consume: true });
+    const held = [...(await this.d.store.list<GrantRecord>("grant:")).values()]
+      .filter(({ grant: g, status, used }) => status === "active" && used < g.uses && g.nbf <= now && g.exp > now && g.aud === agent && g.act === q.act && g.res.includes(res))
+      // The approval the caller names first, then whichever runs out soonest.
+      .sort((a, b) => Number(b.grant.id === q.approval) - Number(a.grant.id === q.approval) || a.grant.exp - b.grant.exp);
+    for (const g of held) if ((await use(g.grant.id)).ok) return { decision: "yes" };
+
+    const out = await this.submitRequest(agent, { act: q.act, res: [res], why: q.why }, { askOnce: true });
+    if (out.status === "pending") return { decision: "ask", request: out.request };
+    if (out.status !== "approving" || !out.cardId) return { decision: "no", reason: out.reason ?? "The person said no." };
+    // The caller is waiting, so issue it now. The lifecycle does the same in its own time, and only one of them can.
+    await this.issue(out.cardId, { method: "policy", at: this.d.clock.now() });
+    const rec = await this.request(out.request.id);
+    if (!rec?.grantId) return { decision: "no", reason: rec?.reason ?? "it couldn't be allowed just now; ask again" };
+    const used = await use(rec.grantId);
+    return used.ok ? { decision: "yes" } : { decision: "no", reason: used.reason };
   }
 
   /** A request by the caller's own ref, as `submitRequest` recorded it. */
@@ -508,12 +652,19 @@ export class OkayedService implements FlowTarget {
     const ctx = await this.draftContext(now);
     await this.d.store.transaction((tx) => this.say(tx, { role: "person", text }));
     const draft = await this.d.drafter.draft(text, ctx);
-
-    const card = await this.d.store.transaction(async (tx) => {
+    const read = async (tx: Pick<Store, "get" | "list">, facts?: Facts): Promise<Card> => {
       const policy = await this.policy(tx);
       const targets = await this.targets(tx);
       const pending = draft.intent === "grant" ? await this.pendingRequests(tx, now) : [];
-      const card = chatCard(`c_${this.d.random.hex(8)}`, text, draft, { policy, targets, pending, now, usage: await this.usage(tx), groups: await this.groups(tx) });
+      return chatCard(`c_${this.d.random.hex(8)}`, text, draft, { policy, targets, pending, now, usage: await this.usage(tx), groups: await this.groups(tx), ...(facts ? { facts } : {}), past: await this.past(tx, policy) });
+    };
+    // Read once to learn what it's about, then again with what the rules need to know about that.
+    const about = draft.intent === "grant" ? (await read(this.d.store)).draft : undefined;
+    const facts = about ? await this.factsAbout(about.aud, about.act, about.res) : {};
+
+    const card = await this.d.store.transaction(async (tx) => {
+      const card = await read(tx, facts);
+      if (Object.keys(facts).length) card.facts = facts;
       card.drafter = this.d.drafter.name;
       await tx.put(`card:${card.id}`, card);
       await this.say(tx, { role: "okayed", text: card.sentence, cardId: card.id });
@@ -634,6 +785,9 @@ export class OkayedService implements FlowTarget {
     if (!Array.isArray(rules)) throw new OkayedError(400, "rules must be a list");
     const problems = rules.flatMap((r, i) => checkRule(r).map((p) => `rule ${i + 1}: ${p}`));
     if (problems.length) throw new OkayedError(400, problems.join("; "));
+    const have = new Set((await this.checks()).map((c) => `check.${c.id}`));
+    const missing = checksIn(rules as Rule[]).find((n) => !have.has(n));
+    if (missing) throw new OkayedError(400, `there's no check called ${missing.slice(6)}; add it in Settings first`);
     const now = this.d.clock.now();
     const next = personalLayer(rules as Rule[]);
     const event = await this.d.signer.sign(policyTemplate({ layers: [next] }, now));
@@ -680,6 +834,106 @@ export class OkayedService implements FlowTarget {
     });
   }
 
+  // ---------- the person's own checks ----------
+
+  private async checks(tx: Pick<Store, "get"> = this.d.store): Promise<OwnCheck[]> {
+    return (await tx.get<OwnCheck[]>("checks")) ?? [];
+  }
+
+  /** Adds a check for rules to use as `check.<id>`. The secret is returned this once. */
+  async addCheck(input: { name?: unknown; mode?: unknown; url?: unknown }): Promise<CheckView & { secret: string }> {
+    const name = typeof input.name === "string" ? input.name.trim().slice(0, 40) : "";
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[_0-9]+|_+$/g, "").slice(0, 32);
+    if (!id) throw new OkayedError(400, "give the check a name that starts with a letter");
+    const mode = input.mode === "push" ? "push" : "ask";
+    const bad = mode === "ask" ? addressProblem(input.url) : null;
+    if (bad) throw new OkayedError(400, bad);
+    const check: OwnCheck = { id, name, mode, ...(mode === "ask" ? { url: input.url as string } : {}), secret: newSecret(this.d.random.hex(32)), createdAt: this.d.clock.now() };
+    await this.d.store.transaction(async (tx) => {
+      const all = await this.checks(tx);
+      if (all.some((c) => c.id === id)) throw new OkayedError(409, `there's already a check called ${id}`);
+      if (all.length >= MAX_CHECKS) throw new OkayedError(400, `you can have ${MAX_CHECKS} checks`);
+      await tx.put("checks", [...all, check]);
+      await this.audit(tx, { type: "check", text: mode === "ask" ? `Added your check “${name}”, asked at ${new URL(check.url!).hostname}.` : `Added your check “${name}”, which sends its own answers.` });
+    });
+    return { ...viewOf(check), secret: check.secret };
+  }
+
+  /** Removes a check, unless a rule still uses it. */
+  async removeCheck(id: string): Promise<void> {
+    await this.d.store.transaction(async (tx) => {
+      const all = await this.checks(tx);
+      const c = all.find((x) => x.id === id);
+      if (!c) throw new OkayedError(404, "no such check");
+      const used = checksIn((await this.layer(tx)).rules).includes(`check.${id}`);
+      if (used) throw new OkayedError(409, "a rule still uses this check; change the rule first");
+      await tx.put("checks", all.filter((x) => x.id !== id));
+      await this.audit(tx, { type: "check", text: `Removed your check “${c.name}”.` });
+    });
+  }
+
+  /** Asks a check about a made-up request, to see that it answers. */
+  async testCheck(id: string): Promise<Asked> {
+    const c = (await this.checks()).find((x) => x.id === id);
+    if (!c) throw new OkayedError(404, "no such check");
+    const now = this.d.clock.now();
+    if (c.mode === "push") return c.answer && now < c.answer.exp ? { decision: c.answer.decision } : { problem: "it hasn't sent an answer that still holds" };
+    return askCheck(c, { aud: "agent:test", act: "github.read", res: ["github:example/example"] }, this.asking(now));
+  }
+
+  /** An answer sent by a check itself. Its signature is the only proof it needs. */
+  async pushCheck(id: string, headers: Headers, body: string): Promise<{ ok: true; until: number }> {
+    return this.d.store.transaction(async (tx) => {
+      const all = await this.checks(tx);
+      const c = all.find((x) => x.id === id && x.mode === "push");
+      if (!c) throw new OkayedError(404, "no such check");
+      const r = await readPush(c, headers, body, this.d.clock.now());
+      if (!r.ok) throw new OkayedError(r.status, r.reason);
+      await tx.put("checks", all.map((x) => (x.id === id ? r.check : x)));
+      if (c.answer?.decision !== r.check.answer!.decision) await this.audit(tx, { type: "check", text: `Your check “${c.name}” now says ${r.check.answer!.decision ? "yes" : "no"}.` });
+      return { ok: true, until: r.check.answer!.exp };
+    });
+  }
+
+  private asking(now: number) {
+    return { fetch: this.d.fetch ?? fetch, now, id: () => `msg_${this.d.random.hex(16)}` };
+  }
+
+  /** Looks up named facts, from the service and the person's own checks. What can't be told is left out. */
+  private async lookUp(q: { aud: string; act: string; res: string[] }, names: string[]): Promise<Facts> {
+    const own = names.filter((n) => n.startsWith("check."));
+    const service = names.filter((n) => !n.startsWith("check."));
+    const [a, b] = await Promise.all([
+      service.length && this.d.facts ? this.d.facts({ ...q, names: service }).catch((): Facts => ({})) : ({} as Facts),
+      own.length ? checkFacts(await this.checks(), own, q, this.asking(this.d.clock.now())) : ({} as Facts),
+    ]);
+    return { ...Object.fromEntries(Object.entries(a).filter(([k]) => service.includes(k))), ...b };
+  }
+
+  /** What the rules that cover this request need to know. Runs before the decision, outside its transaction. */
+  private async factsAbout(aud: string, act: string, res: string[]): Promise<Facts> {
+    const s = this.d.store;
+    const groups = (await this.groups(s))[aud];
+    const names = factsNeeded(await this.policy(s), act, res, this.d.clock.now(), { agent: aud, ...(groups ? { groups } : {}) });
+    return names.length ? this.lookUp({ aud, act, res }, names) : {};
+  }
+
+  /** What was issued in the last week and used, or still can be, when a rule counts it. */
+  private async past(tx: Pick<Store, "list">, policy: Policy): Promise<Past[]> {
+    const counted = policy.layers.some((l) => l.rules.some((r) => namesIn(r.when).some((n) => n.startsWith("spent.") || n.startsWith("times."))));
+    if (!counted) return [];
+    const now = this.d.clock.now();
+    return [...(await tx.list<GrantRecord>("grant:")).values()].flatMap(({ grant: g, used, status }) => {
+      const uses = status === "active" && g.exp > now ? g.uses : used;
+      if (!uses || g.nbf <= now - 7 * 86400) return [];
+      const amount = g.res.reduce((n, r) => {
+        const x = parseRes(r);
+        return x?.kind === "money" && x.currency === "USD" ? n + x.max : n;
+      }, 0);
+      return [{ at: g.nbf, act: g.act, agent: g.aud, ...(amount ? { amount: amount * uses } : {}) }];
+    });
+  }
+
   // ---------- verification ----------
 
   async verify(input: VerifyInput): Promise<VerifyResult> {
@@ -692,6 +946,13 @@ export class OkayedService implements FlowTarget {
     }
     if (!id) return { ok: false, code: "unknown_grant", reason: "pass the grant event or its id" };
     const grantId = id;
+    // Conditions are checked again now. What okayed can look up itself wins over what the caller says it found.
+    const facts: Facts = Object.fromEntries(Object.entries(input.facts ?? {}).filter(([k]) => !k.startsWith("check.")));
+    const held = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
+    if (held?.status === "active" && held.grant.exp > now && held.grant.aud === input.aud && held.grant.act === input.act) {
+      const names = factsToLookUp(held.grant.when);
+      if (names.length) Object.assign(facts, await this.lookUp({ aud: held.grant.aud, act: held.grant.act, res: held.grant.res }, names));
+    }
 
     const result = await this.d.store.transaction(async (tx): Promise<VerifyResult & { use?: number }> => {
       const rec = await tx.get<GrantRecord>(`grant:${grantId}`);
@@ -701,7 +962,7 @@ export class OkayedService implements FlowTarget {
       }
       const meta = await this.meta(tx);
       const state = { revoked: rec.status === "revoked", used: rec.used, issuedAt: rec.grant.nbf, ...(meta.stoppedAt !== undefined ? { stoppedAt: meta.stoppedAt } : {}) };
-      const check = checkUse(rec.grant, { aud: input.aud, act: input.act, res: input.res, now }, state, input.facts ?? {});
+      const check = checkUse(rec.grant, { aud: input.aud, act: input.act, res: input.res, now }, state, facts);
       if (!check.ok) {
         await this.audit(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${check.reason}.`, ref: grantId });
         return check;
@@ -741,10 +1002,11 @@ export class OkayedService implements FlowTarget {
     const ttl = card.ttl ?? card.draft.exp - card.draft.nbf;
     const draft: GrantDraft = { ...card.draft, nbf: now, exp: now + ttl };
     const groups = (await this.groups(this.d.store))[draft.aud];
-    const ctx = { agent: draft.aud, ...(groups ? { groups } : {}) };
+    const ctx = { agent: draft.aud, ...(groups ? { groups } : {}), ...(card.facts ? { facts: card.facts } : {}) };
     // A policy approval names the policies it draws on; the transaction below re-checks them before charging.
     if (assurance.method === "policy") {
-      const planned = decideAll(await this.policy(this.d.store), draft.act, draft.res, now, { ...ctx, usage: await this.usage(this.d.store) });
+      const policy = await this.policy(this.d.store);
+      const planned = decideAll(policy, draft.act, draft.res, now, { ...ctx, usage: await this.usage(this.d.store), past: await this.past(this.d.store, policy) });
       assurance = { ...assurance, policy: planned.charges.map((c) => c.key) };
     }
     const grant = buildGrant(draft, this.d.signer.pubkey, assurance, this.d.random.hex(8));
@@ -759,11 +1021,15 @@ export class OkayedService implements FlowTarget {
         c.closedReason = reason;
         await tx.put(`card:${cardId}`, c);
         await this.audit(tx, { type: "deny", text: `Not issued: ${reason}`, ref: cardId });
+        // Nobody will answer this one now, so the agent hears it and can ask again.
+        const asked = assurance.method === "policy" && draft.from.request ? await tx.get<RequestRecord>(`req:${draft.from.request}`) : undefined;
+        if (asked?.status === "pending") await tx.put<RequestRecord>(`req:${asked.request.id}`, { ...asked, status: "denied", reason });
         return null;
       };
       if (assurance.method === "policy" && meta.paused) return close("rules are paused after Stop everything");
       const usage = await this.usage(tx);
-      const decision = decideAll(await this.policy(tx), draft.act, draft.res, now, { ...ctx, usage });
+      const policy = await this.policy(tx);
+      const decision = decideAll(policy, draft.act, draft.res, now, { ...ctx, usage, past: await this.past(tx, policy) });
       if (decision.verdict === "deny") return close(decision.reason);
       // Auto-approvals draw on every budget that allowed them; your own okays draw only on pools that count them.
       let draws = decision.tallies;
@@ -835,7 +1101,8 @@ export class OkayedService implements FlowTarget {
     const s = this.d.store;
     const who = { userId: this.d.userId, issuer: this.d.signer.pubkey, drafter: this.d.drafter.name };
     const snap = await buildSnapshot(s, who, await this.meta(s), await this.policy(s), await this.targets(s), await this.usage(s), this.d.clock.now());
-    return { ...snap, passkeys: (await this.passkeys(s)).map(({ id, name, rpID, createdAt }) => ({ id, name, rpID, createdAt })), approvers: await this.approvers(s), packs: addedPacks() };
+    const gateways = [...(await s.list<GatewayRecord>("gateway:")).values()].map(({ tokenHash: _t, ...g }) => g);
+    return { ...snap, passkeys: (await this.passkeys(s)).map(({ id, name, rpID, createdAt }) => ({ id, name, rpID, createdAt })), approvers: await this.approvers(s), packs: addedPacks(), checks: (await this.checks(s)).map(viewOf), gateways };
   }
 
   async events(): Promise<NostrEvent[]> {
