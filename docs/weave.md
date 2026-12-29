@@ -342,9 +342,9 @@ The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its c
 ## Limits
 
 - Tried through one phone's camera and not measured there. Expect the reader to need tuning on real photos.
-- On the bench of worse pictures, 96 of 138 read in `open` and 85 in `even`. What still fails: a hand moving 10
-  pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim picture with heavy
-  grain, where the middle's edge is lost.
+- On the bench of worse pictures, 94 of 138 read from one picture in `open` and 84 in `even`. What still fails: a
+  hand moving 10 pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim
+  picture with heavy grain, where the middle's edge is lost.
 - `fine` and `dense` trade reach for room. The same shake or soft focus costs them more, since their lines are closer
   together: on the same bench in pictures twice as sharp, `fine` reads 56 of 138. It reads every clean, tipped and
   banded picture and loses the ones a hand moved in. Nobody has shown either to a real lens yet, where focus at close
