@@ -137,6 +137,9 @@ importers:
       '@okayed/grant':
         specifier: workspace:*
         version: link:../../packages/grant
+      '@okayed/link':
+        specifier: workspace:*
+        version: link:../../packages/link
       '@okayed/proofs':
         specifier: workspace:*
         version: link:../../packages/proofs

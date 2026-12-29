@@ -4,9 +4,10 @@ import { Button } from "@okayed/design/ui/button";
 import { Input } from "@okayed/design/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
 import { readChallenge, type Challenge } from "@okayed/grant";
-import { ScanLineIcon } from "lucide-react";
+import { Link2Icon, ScanLineIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PERMISSIONS, sealBytes, unlinkedBytes, type Holds, type Stands } from "./data";
+import { onlineSeal } from "./handoff";
 
 /** A stamp is signed again this often, in seconds: a picture of an old one is only a picture. */
 const RENEW = 15;
@@ -18,9 +19,10 @@ const SAYS: Record<Holds, string> = {
   fact: "Only what it allows. Where, for whom and how often stay hidden. Finer lines: hold it close.",
   group: "One of three signed it. It doesn't say which. Finer lines: hold it close.",
   unlinked: "Only what it allows, and new every time. Two of these can't be matched.",
+  online: "Four signatures, about 6,000 bytes. The seal says where they are, and what they have to be.",
 };
 
-export function Show({ onCheck }: { onCheck: () => void }) {
+export function Show({ onCheck, onLink }: { onCheck: () => void; onLink: () => void }) {
   const [which, setWhich] = useState(0);
   const [holds, setHolds] = useState<Holds>("stamp");
   const [stands, setStands] = useState<Stands>("good");
@@ -43,15 +45,16 @@ export function Show({ onCheck }: { onCheck: () => void }) {
   // One that can't be matched takes a moment to make. Until it's there the seal keeps the lines it had.
   const [made, setMade] = useState<Uint8Array>();
   useEffect(() => {
-    if (holds !== "unlinked") return setMade(undefined);
+    const online = holds === "online" && !challenge;
+    if (holds !== "unlinked" && !online) return setMade(undefined);
     let stale = false;
-    void unlinkedBytes(p, stands, challenge).then((bytes) => stale || setMade(bytes));
+    void (online ? onlineSeal(p, stands) : unlinkedBytes(p, stands, challenge)).then((bytes) => stale || setMade(bytes), () => stale || setMade(undefined));
     return () => {
       stale = true;
     };
   }, [p, holds, stands, challenge, tick]);
   const last = useRef(drawn);
-  const bytes = holds === "unlinked" ? (made ?? last.current) : drawn;
+  const bytes = holds === "unlinked" || (holds === "online" && !challenge) ? (made ?? last.current) : drawn;
   last.current = bytes;
   const hides = holds === "unlinked" || ((holds === "fact" || holds === "group") && !challenge);
   // These two fit one still seal in the finest size, which is the size there is to try. Longer, they'd move.
@@ -61,6 +64,9 @@ export function Show({ onCheck }: { onCheck: () => void }) {
     <main className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-5 pt-4 pb-8">
       <header className="flex w-full items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground">okayed</span>
+        <Button variant="ghost" size="sm" className="ml-auto" onClick={onLink}>
+          <Link2Icon /> Connect
+        </Button>
         <Button variant="ghost" size="sm" onClick={onCheck}>
           <ScanLineIcon /> Check one
         </Button>
@@ -98,6 +104,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
             <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="fact">Part</ToggleGroupItem>
             <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="group">Group</ToggleGroupItem>
             <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="unlinked">Private</ToggleGroupItem>
+            <ToggleGroupItem className="px-2! min-[400px]:px-3!" value="online">Online</ToggleGroupItem>
           </ToggleGroup>
           <p className="-mt-2 max-w-xs text-center text-sm text-muted-foreground">{SAYS[holds]}</p>
         </>

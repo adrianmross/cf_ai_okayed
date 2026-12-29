@@ -30,6 +30,8 @@ export interface Link {
   send(message: unknown): void;
   /** The next message. Rejects when the link closes or nothing comes in time. */
   next(timeout?: number): Promise<unknown>;
+  /** The other device's address, as this browser has it. Not every browser says. */
+  route(): Promise<string | undefined>;
   close(): void;
 }
 
@@ -104,6 +106,13 @@ function linked(pc: RTCPeerConnection, channel: Promise<RTCDataChannel>, id: str
               const late = setTimeout(() => (waiting.splice(waiting.indexOf(w), 1), no(new Error("nothing came"))), wait);
               waiting.push(w);
             });
+          },
+          async route() {
+            const all = new Map<string, Record<string, unknown>>();
+            (await pc.getStats()).forEach((v: { id: string }) => all.set(v.id, v as never));
+            const used = [...all.values()].find((v) => v.type === "candidate-pair" && v.state === "succeeded" && v.nominated);
+            const address = all.get(String(used?.remoteCandidateId))?.address;
+            return typeof address === "string" && address ? address : undefined;
           },
           close,
         });

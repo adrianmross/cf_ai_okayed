@@ -30,8 +30,8 @@ import {
 import type { GrantDraft } from "@okayed/engine";
 import { groupSeal, unlinkedKey, unlinkedSeal, vouchUnlinked } from "@okayed/proofs";
 
-const KEY = hexToBytes("5e".repeat(32));
-const STRANGER = hexToBytes("7a".repeat(32));
+export const KEY = hexToBytes("5e".repeat(32));
+export const STRANGER = hexToBytes("7a".repeat(32));
 const DEVICE = hexToBytes("33".repeat(32));
 export const ISSUER = publicKeyOf(KEY);
 /** A group the reader knows: this site's okayed and two more. A group's seal could be from any of the three. */
@@ -83,7 +83,7 @@ export const PERMISSIONS: Permission[] = DRAFTS.map(({ title, where, draft: d })
 });
 
 /** What the seal carries, and how the permission stands: good, taken back, signed a while ago, or signed by a stranger. */
-export type Holds = "mark" | "stamp" | "grant" | "fact" | "group" | "unlinked";
+export type Holds = "mark" | "stamp" | "grant" | "fact" | "group" | "unlinked" | "online";
 export type Stands = "good" | "revoked" | "old" | "forged";
 
 /** A seal's bytes for a permission, signed just now. With a challenge it's an answer to it, whatever `holds` says. */
@@ -101,6 +101,8 @@ export function sealBytes(p: Permission, holds: Holds, stands: Stands, challenge
     return groupSeal(stands === "forged" ? [publicKeyOf(STRANGER), ...OTHERS] : GROUP, key, { status: said.status, at: said.at }, salted, ["act"]);
   }
   const status = statusEvent(said, key);
+  // "online" is made in handoff.ts, which takes a moment: a stamp stands in until then.
+  if (holds === "online") return stampOf(status);
   return holds === "stamp" ? stampOf(status) : grantProof(p.event, status);
 }
 

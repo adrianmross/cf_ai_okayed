@@ -3,9 +3,11 @@ import { SealCheck, type SealChecked, type Verdict } from "@okayed/design/okayed
 import { Switch } from "@okayed/design/ui/switch";
 import { checkFacts, checkProof, newChallenge, type Challenge, type FactsCheck, type ProofCheck } from "@okayed/grant";
 import { checkGroup, checkUnlinked, type GroupCheck, type UnlinkedCheck } from "@okayed/proofs";
-import { BadgeCheckIcon, CheckIcon, MinusIcon, XIcon } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { BadgeCheckIcon, Link2Icon } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { GROUP, ISSUER, PERMISSIONS, UNLINKED_ISSUER } from "./data";
+import { checkBehind, RestResult, type CheckedRest } from "./handoff";
+import { Line } from "./line";
 
 interface Checked extends SealChecked {
   proof: ProofCheck;
@@ -39,16 +41,6 @@ function headline({ verdict, proof }: Checked): string {
   if (!proof.ok) return /challenge/.test(proof.reason) ? "Not an answer to you" : /issuer/.test(proof.reason) ? "Not its issuer's signature" : "Not a seal okayed made";
   if (proof.found && !proof.known) return "Signed by a stranger";
   return proof.found && proof.now.good === false ? (WHY[proof.now.reason] ?? "No longer good") : "Not good";
-}
-
-function Line({ mark, children }: { mark: "yes" | "no" | "none"; children: ReactNode }) {
-  const Icon = mark === "yes" ? CheckIcon : mark === "no" ? XIcon : MinusIcon;
-  return (
-    <li className="flex items-center gap-2.5 text-sm">
-      <Icon className={mark === "yes" ? "size-4 text-allow" : mark === "no" ? "size-4 text-deny" : "size-4 text-muted-foreground"} strokeWidth={2.6} />
-      {children}
-    </li>
-  );
 }
 
 function Result({ checked }: { checked: Checked }) {
@@ -124,14 +116,19 @@ function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
   );
 }
 
-export function Check({ onShow }: { onShow: () => void }) {
+export function Check({ onShow, onLink }: { onShow: () => void; onLink: () => void }) {
   const [challenge, setChallenge] = useState<Challenge>();
   const asked = useRef(challenge);
   asked.current = challenge;
   const id = useId();
 
-  const check = async (bytes: Uint8Array): Promise<Checked | CheckedFacts> => {
+  const check = async (bytes: Uint8Array): Promise<Checked | CheckedFacts | CheckedRest> => {
     const now = Math.floor(Date.now() / 1000);
+    if (bytes[0] === 9) {
+      const behind = await checkBehind(bytes, asked.current);
+      if (asked.current) setChallenge(newChallenge());
+      return behind;
+    }
     if (bytes[0] === 8) {
       const facts = await checkUnlinked(bytes, { now, trusted: [await UNLINKED_ISSUER], ...(asked.current ? { challenge: asked.current } : {}) });
       if (asked.current) setChallenge(newChallenge());
@@ -157,6 +154,9 @@ export function Check({ onShow }: { onShow: () => void }) {
             <button type="button" onClick={onShow} aria-label="Show a seal" className="grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
               <BadgeCheckIcon className="size-5" />
             </button>
+            <button type="button" onClick={onLink} aria-label="Connect two devices" className="mr-auto ml-2 grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
+              <Link2Icon className="size-5" />
+            </button>
             <label htmlFor={id} className="flex items-center gap-2 rounded-full bg-white/15 py-2 pr-2.5 pl-3.5 text-sm backdrop-blur">
               Ask first
               <Switch id={id} checked={!!challenge} onCheckedChange={(on) => setChallenge(on ? newChallenge() : undefined)} />
@@ -171,7 +171,7 @@ export function Check({ onShow }: { onShow: () => void }) {
         </div>
       }
     >
-      {(checked) => ("facts" in checked ? <Facts checked={checked} /> : <Result checked={checked} />)}
+      {(checked) => ("behind" in checked ? <RestResult checked={checked} /> : "facts" in checked ? <Facts checked={checked} /> : <Result checked={checked} />)}
     </SealCheck>
   );
 }

@@ -1,6 +1,6 @@
 # A small seal for a large proof (v0)
 
-Status: experimental, not reviewed by anyone outside. No screen in okayed uses it yet.
+Status: experimental, not reviewed by anyone outside. The trial site ([`apps/scan`](../apps/scan)) shows both kinds; okayed's own app doesn't yet.
 
 A still seal holds 79 bytes. A signed permission is 300 to 600, and with a hardware key's signature, a post-quantum
 one and a credential it runs to several thousand. So the seal carries 32 bytes, and everything else, **the rest**,
@@ -143,5 +143,9 @@ node scripts/e2e-link.ts                  # two browsers, their seals read off s
 sudo node scripts/e2e-link.ts --apart     # the same, each on its own network with no internet (Linux)
 ```
 
-In both runs a rest of 5,766 bytes with four signatures came over in under 0.1 s once the seals were read. That was
+```sh
+pnpm --filter @okayed/scan build && node scripts/e2e-scan.mjs   # the trial site in two windows, each seeing the other's screen
+```
+
+In both runs of `e2e-link` a rest of 5,766 bytes with four signatures came over in under 0.1 s once the seals were read. That was
 Chromium on both ends, over a virtual cable. It hasn't been tried in Safari, on a phone or over Wi-Fi.

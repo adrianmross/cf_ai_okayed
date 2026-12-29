@@ -20,6 +20,7 @@ function pair(a = "aa", b = a): [Link, Link] {
       else queues[1 - i]!.push(m);
     },
     next: () => (queues[i].length ? Promise.resolve(queues[i].shift()) : new Promise((yes) => waiting[i].push(yes))),
+    route: async () => undefined,
     close() {},
   });
   return [end(0, a), end(1, b)];
