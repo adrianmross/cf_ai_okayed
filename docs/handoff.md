@@ -10,7 +10,7 @@ travels another way and is checked against them.
 |---|---|---|
 | online | one, kind 9 | the issuer's okayed, or anywhere else that kept it |
 | offline, both are web pages | two, kind 10 | the other page, over WebRTC on the same network |
-| offline, both are native apps | one, kind 9 | the other phone, over Bluetooth. [Designed below](#bluetooth-between-native-apps), not built |
+| offline, both are native apps | one, kind 9 | the other phone, [over Bluetooth](exchange.md) |
 
 ## The rest
 
@@ -122,17 +122,11 @@ person before a page connects this way.
 
 ## Bluetooth, between native apps
 
-Not built: okayed has no native app. It follows [ISO 18013-5](https://italia.github.io/eid-wallet-it-docs/versione-corrente/en/proximity-flow.html),
-the mobile driving licence, where the holder's phone is the peripheral and the reader connects to it.
-
-1. The holder shows a kind 9 seal with no host, and advertises the service UUID
-   `HKDF-SHA256(hash, info "okayed/v0/handoff/ble")`, 16 bytes. Only someone who read the seal knows what to look for.
-2. The reader connects and sends a new P-256 public key. The holder answers with one of its own. The session's keys come
-   from both and from the seal's hash, so a photo of the seal and a recording of the radio don't add up to the rest.
-3. The rest is the same as over a link: who's asking, a yes, then the rest, a status, and the approver's signature
-   over both public keys in place of the certificates.
-
-NFC adds nothing the seal doesn't do, and on iPhone okayed couldn't use it.
+Built for iPhone in [`apple/Exchange`](../apple/Exchange), and [described there](exchange.md). It follows
+[ISO 18013-5](https://italia.github.io/eid-wallet-it-docs/versione-corrente/en/proximity-flow.html), the mobile driving
+licence: the holder's phone shows a kind 9 seal with no host and advertises, and the reader connects to it. The
+session's keys come from both phones and from the seal's hash, so a photo of the seal and a recording of the radio
+don't add up to the rest.
 
 ## Checking it
 
