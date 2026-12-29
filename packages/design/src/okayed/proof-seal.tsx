@@ -400,3 +400,73 @@ export function SealCheck<T extends SealChecked>({ check, children, asking, clas
     </div>
   );
 }
+
+/** A seal that came some other way than a camera draws itself, then stands whole for this long before it's checked. */
+const WOVEN = 1250;
+
+export interface SealArriveProps<T extends SealChecked = SealChecked> {
+  /** The seal's bytes, once they're here. Until then the lines turn, waiting. */
+  bytes?: Uint8Array;
+  /** What they prove, once that's known. */
+  checked?: T;
+  /** What was proved, in words, under the mark. */
+  children: (checked: T) => ReactNode;
+  /** Under the lines while there's nothing yet. */
+  waiting?: ReactNode;
+  /** Shown under the words, for a way on from here. */
+  after?: ReactNode;
+  className?: string;
+}
+
+/**
+ * A seal that arrived over a tap or a network, where no camera saw it. The lines weave into the very seal its bytes
+ * draw, turn while it's checked, and run into the answer, as `SealCheck` ends. Give two screens the same bytes and
+ * both show the same seal and the same answer.
+ */
+export function SealArrive<T extends SealChecked>({ bytes, checked, children, waiting, after, className }: SealArriveProps<T>) {
+  const [step, setStep] = useState<"waiting" | "woven" | "turning" | "landed">("waiting");
+  const [words, setWords] = useState(false);
+  const known = useRef(checked);
+  known.current = checked;
+  const into = useMemo(() => {
+    if (!bytes) return undefined;
+    const model = proofModel({ act: "", res: [], bytes, plain: true });
+    return { lines: model.layout.profile.lines, lie: weaveLie(model.layout, model.signs(0)), colour: "--seal-ink" };
+  }, [bytes]);
+  useEffect(() => {
+    setWords(false);
+    setStep(bytes ? "woven" : "waiting");
+    if (!bytes) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const turn = setTimeout(() => setStep("turning"), still ? 0 : WOVEN);
+    return () => clearTimeout(turn);
+  }, [bytes]);
+  const ready = !!checked;
+  useEffect(() => {
+    if (step !== "turning" || !ready) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const land = setTimeout(() => {
+      setStep("landed");
+      navigator.vibrate?.(known.current?.verdict === "good" ? 18 : [28, 70, 28]);
+    }, still ? 0 : TURNED);
+    return () => clearTimeout(land);
+  }, [step, ready]);
+  useEffect(() => {
+    if (step !== "landed") return;
+    const say = setTimeout(() => setWords(true), WORDS);
+    return () => clearTimeout(say);
+  }, [step]);
+  const place = useMemo(() => (w: number, h: number): Place => ({ x: w / 2, y: h * 0.36, r: Math.min(w, h * 0.6) * 0.34 }), []);
+  const verdict = step === "landed" ? checked?.verdict : undefined;
+  const mood = verdict ? MOODS[verdict] : step === "woven" ? "sealed" : "checking";
+  return (
+    <div data-step={step} data-verdict={verdict} style={{ "--seal-ink": "white" } as CSSProperties} className={cn("okayed-seal-check dark relative isolate overflow-hidden bg-black text-white", className)}>
+      <Figure mood={mood} busy={step === "turning"} ink={verdict && verdict !== "named" ? undefined : (WHITE as unknown as [number, number, number])} lines={into?.lines ?? 18} {...(into ? { into } : {})} place={place} colors={verdict === "bad" ? { quiet: "var(--deny)" } : undefined} className="absolute inset-0 size-full" />
+      {step === "waiting" && waiting && <div className="absolute inset-x-0 top-[62%] bottom-0 flex flex-col items-center gap-4 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">{waiting}</div>}
+      <div role="status" className={cn("absolute inset-x-0 bottom-0 translate-y-full rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-card-foreground shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.2,0.9,0.3,1)]", words && "translate-y-0")}>
+        {checked && words && children(checked)}
+        {words && after}
+      </div>
+    </div>
+  );
+}

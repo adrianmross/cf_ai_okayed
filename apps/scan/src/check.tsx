@@ -3,7 +3,7 @@ import { SealCheck, type SealChecked, type Verdict } from "@okayed/design/okayed
 import { Switch } from "@okayed/design/ui/switch";
 import { checkFacts, checkProof, newChallenge, type Challenge, type FactsCheck, type ProofCheck } from "@okayed/grant";
 import { checkGroup, checkUnlinked, type GroupCheck, type UnlinkedCheck } from "@okayed/proofs";
-import { BadgeCheckIcon, Link2Icon } from "lucide-react";
+import { BadgeCheckIcon, Link2Icon, NfcIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { GROUP, ISSUER, PERMISSIONS, UNLINKED_ISSUER } from "./data";
 import { checkBehind, RestResult, type CheckedRest } from "./handoff";
@@ -103,6 +103,8 @@ function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
           <Line mark="yes">{"group" in facts ? `Signed by one of ${facts.group} you know` : "Signed by okayed"}</Line>
           {"group" in facts && <Line mark="none">It doesn't say which</Line>}
           {"answered" in facts && <Line mark={facts.answered ? "yes" : "none"}>{facts.answered ? "Made just now, for you" : "Can't be matched with another showing"}</Line>}
+          {Array.isArray(facts.shown.res) && <Line mark="none">{facts.shown.res.map((r) => r.replace(/^[a-z]+:/, "").replace(/@.*$/, "")).join(", ")}</Line>}
+          {typeof facts.shown.exp === "number" && <Line mark="none">Until {new Date(facts.shown.exp * 1000).toLocaleString("en", { weekday: "long", hour: "numeric", minute: "2-digit" })}</Line>}
           <Line mark="none">{facts.hidden} other details kept back</Line>
           {facts.now.good === undefined && <Line mark="no">Signed over a minute ago. It may be a picture.</Line>}
         </ul>
@@ -116,32 +118,40 @@ function Facts({ checked: { verdict, facts } }: { checked: CheckedFacts }) {
   );
 }
 
-export function Check({ onShow, onLink }: { onShow: () => void; onLink: () => void }) {
+/** Any seal's bytes against what this device knows. A reader's challenge has to be answered by the kinds that can. */
+export async function checkSeal(bytes: Uint8Array, challenge?: Challenge): Promise<Checked | CheckedFacts | CheckedRest> {
+  const now = Math.floor(Date.now() / 1000);
+  const asked = challenge ? { challenge } : {};
+  if (bytes[0] === 9) return checkBehind(bytes, challenge);
+  if (bytes[0] === 8) {
+    const facts = await checkUnlinked(bytes, { now, trusted: [await UNLINKED_ISSUER], ...asked });
+    return { facts, verdict: verdictOfFacts(facts) };
+  }
+  if ((bytes[0] === 6 || bytes[0] === 7) && !challenge) {
+    const facts = bytes[0] === 6 ? checkFacts(bytes, { now, trusted: [ISSUER] }) : checkGroup(bytes, { now, ring: GROUP });
+    return { facts, verdict: verdictOfFacts(facts) };
+  }
+  const proof = checkProof(bytes, { now, trusted: [ISSUER], held: PERMISSIONS.map((p) => p.event), ...asked });
+  return { verdict: verdictOf(proof), proof };
+}
+const verdictOfFacts = (facts: CheckedFacts["facts"]): Verdict => (!facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old");
+
+/** What a check came to, in words. */
+export function SealResult({ checked }: { checked: Checked | CheckedFacts | CheckedRest }) {
+  return "behind" in checked ? <RestResult checked={checked} /> : "facts" in checked ? <Facts checked={checked} /> : <Result checked={checked} />;
+}
+
+export function Check({ onShow, onLink, onTap }: { onShow: () => void; onLink: () => void; onTap: () => void }) {
   const [challenge, setChallenge] = useState<Challenge>();
   const asked = useRef(challenge);
   asked.current = challenge;
   const id = useId();
 
-  const check = async (bytes: Uint8Array): Promise<Checked | CheckedFacts | CheckedRest> => {
-    const now = Math.floor(Date.now() / 1000);
-    if (bytes[0] === 9) {
-      const behind = await checkBehind(bytes, asked.current);
-      if (asked.current) setChallenge(newChallenge());
-      return behind;
-    }
-    if (bytes[0] === 8) {
-      const facts = await checkUnlinked(bytes, { now, trusted: [await UNLINKED_ISSUER], ...(asked.current ? { challenge: asked.current } : {}) });
-      if (asked.current) setChallenge(newChallenge());
-      return { facts, verdict: !facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old" };
-    }
-    if ((bytes[0] === 6 || bytes[0] === 7) && !asked.current) {
-      const facts = bytes[0] === 6 ? checkFacts(bytes, { now, trusted: [ISSUER] }) : checkGroup(bytes, { now, ring: GROUP });
-      return { facts, verdict: !facts.ok || facts.now.good === false ? "bad" : facts.now.good ? "good" : "old" };
-    }
-    const proof = checkProof(bytes, { now, trusted: [ISSUER], held: PERMISSIONS.map((p) => p.event), ...(asked.current ? { challenge: asked.current } : {}) });
+  const check = async (bytes: Uint8Array) => {
+    const checked = await checkSeal(bytes, asked.current);
     // A challenge is good for one answer: the next seal gets a new one.
     if (asked.current) setChallenge(newChallenge());
-    return { verdict: verdictOf(proof), proof };
+    return checked;
   };
 
   return (
@@ -154,8 +164,11 @@ export function Check({ onShow, onLink }: { onShow: () => void; onLink: () => vo
             <button type="button" onClick={onShow} aria-label="Show a seal" className="grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
               <BadgeCheckIcon className="size-5" />
             </button>
-            <button type="button" onClick={onLink} aria-label="Connect two devices" className="mr-auto ml-2 grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
+            <button type="button" onClick={onLink} aria-label="Connect two devices" className="ml-2 grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
               <Link2Icon className="size-5" />
+            </button>
+            <button type="button" onClick={onTap} aria-label="Tap a card" className="mr-auto ml-2 grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur">
+              <NfcIcon className="size-5" />
             </button>
             <label htmlFor={id} className="flex items-center gap-2 rounded-full bg-white/15 py-2 pr-2.5 pl-3.5 text-sm backdrop-blur">
               Ask first
@@ -171,7 +184,7 @@ export function Check({ onShow, onLink }: { onShow: () => void; onLink: () => vo
         </div>
       }
     >
-      {(checked) => ("behind" in checked ? <RestResult checked={checked} /> : "facts" in checked ? <Facts checked={checked} /> : <Result checked={checked} />)}
+      {(checked) => <SealResult checked={checked} />}
     </SealCheck>
   );
 }

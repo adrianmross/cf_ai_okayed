@@ -72,6 +72,14 @@ export async function handleApi(svc: OkayedService, req: Request, path: string, 
   }
 }
 
+/** A challenge as its eight characters, or with the reader's name as `{ code, who }`. */
+function challengeIn(b: Record<string, unknown>): { challenge?: { code: string; who?: string } } {
+  if (!b.challenge) return {};
+  const asked = (typeof b.challenge === "string" ? { code: b.challenge } : b.challenge) as { code: string; who?: string };
+  if (typeof asked.code !== "string" || (asked.who !== undefined && typeof asked.who !== "string")) throw new OkayedError(400, "a challenge is a code, and who's asking");
+  return { challenge: asked };
+}
+
 async function route(svc: OkayedService, req: Request, path: string, url: URL, h: ApiHooks): Promise<Response | { status: number; body: unknown }> {
   const r = `${req.method} ${path}`;
   const token = bearerOf(req);
@@ -100,6 +108,13 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   // Whoever read a handoff seal, which is the only way to know the address (docs/handoff.md).
   const handed = /^GET \/handoff\/([0-9a-f]{32})$/.exec(r);
   if (handed) return ok(await svc.handedOver(handed[1]!));
+  // Whoever's phone read a card (docs/tap.md). Only a link its chip just made gets anything.
+  if (r === "POST /tap") {
+    const b = await readBody(req);
+    return changed(svc.tags.tapped({ tap: b.tap, live: b.live === true, ...challengeIn(b) }));
+  }
+  const reading = /^POST \/tap\/([0-9a-f]{32})$/.exec(r);
+  if (reading) return ok(await svc.tags.next("tap", reading[1]!, (await readBody(req)).heard));
   if (r === "GET /approvers/inbox") return ok(await svc.inbox(req.headers.get("authorization"), req.url));
   if (r === "POST /approvals") {
     const b = await readBody(req);
@@ -171,9 +186,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/revoke$/.exec(r))) return changed(svc.revoke(x[1]!, typeof b.reason === "string" && b.reason ? b.reason : undefined));
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/handoff$/.exec(r))) return ok(await svc.handoff(x[1]!), 201);
   if ((x = /^POST \/grants\/([0-9a-f]{64})\/stamp$/.exec(r))) {
-    // A challenge as its eight characters, or with the reader's name as `{ code, who }`.
-    const asked = typeof b.challenge === "string" ? { code: b.challenge } : b.challenge && typeof b.challenge === "object" ? (b.challenge as { code: string; who?: string }) : undefined;
-    if (asked && (typeof asked.code !== "string" || (asked.who !== undefined && typeof asked.who !== "string"))) throw new OkayedError(400, "a challenge is a code, and who's asking");
+    const { challenge: asked } = challengeIn(b);
     // Single facts of it, for a seal that keeps the rest back: `{ show: ["act"] }`.
     if (Array.isArray(b.show)) {
       if (asked) throw new OkayedError(400, "a seal of facts can't answer a challenge yet");
@@ -183,6 +196,11 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     if (asked) await h.changed?.();
     return ok({ status });
   }
+  if (r === "GET /tags") return ok({ tags: await svc.tags.list() });
+  if ((x = /^POST \/grants\/([0-9a-f]{64})\/tags$/.exec(r))) return ok(await svc.tags.add(x[1]!, { uid: b.uid, page: b.page, name: b.name, show: b.show }), 201);
+  if ((x = /^POST \/tags\/([0-9a-f]{32})$/.exec(r))) return changed(svc.tags.next("add", x[1]!, b.heard));
+  if ((x = /^PUT \/tags\/([0-9a-f]{14})$/.exec(r))) return changed(svc.tags.change(x[1]!, b));
+  if ((x = /^DELETE \/tags\/([0-9a-f]{14})$/.exec(r))) return changed(svc.tags.remove(x[1]!));
   const decoded = decodeURIComponent(r);
   if ((x = /^DELETE \/agents\/(agent:[a-z0-9-]+)$/.exec(decoded))) return changed(svc.removeAgent(x[1]!));
   if ((x = /^PUT \/agents\/(agent:[a-z0-9-]+)\/groups$/.exec(decoded))) return changed(svc.setAgentGroups(x[1]!, b.groups));

@@ -132,7 +132,8 @@ the mobile driving licence, where the holder's phone is the peripheral and the r
 3. The rest is the same as over a link: who's asking, a yes, then the rest, a status, and the approver's signature
    over both public keys in place of the certificates.
 
-NFC adds nothing the seal doesn't do, and on iPhone okayed couldn't use it.
+Between two phones, NFC adds nothing the seal doesn't do, and an iPhone can't act as the card for okayed. A phone and a
+card is another matter: [tap.md](tap.md).
 
 ## Checking it
 

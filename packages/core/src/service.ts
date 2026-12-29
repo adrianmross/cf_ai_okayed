@@ -64,6 +64,7 @@ import { agentForWorkload, type WorkloadTrust } from "./identity.ts";
 import { addedPacks, namesFor } from "./packs.ts";
 import { bindingFor, readAnswer, readHttpAuth, type ApprovalBinding, type Notifier, type PairedApprover, type PushedApproval } from "./approvers.ts";
 import { approvalOptions, registrationOptions, verifyApproval, verifyRegistration, type RelyingParty, type StoredPasskey } from "./passkeys.ts";
+import { Tags } from "./tags.ts";
 import type { Clock, DraftContext, Drafter, Lifecycle, Randomness, Signer, Store } from "./ports.ts";
 import {
   OkayedError,
@@ -120,8 +121,22 @@ interface HandoffRecord {
 
 export class OkayedService implements FlowTarget {
   private readonly d: ServiceDeps;
+  /** NFC cards that stand for a permission (docs/tap.md). */
+  readonly tags: Tags;
   constructor(d: ServiceDeps) {
     this.d = d;
+    this.tags = new Tags({
+      store: d.store,
+      clock: d.clock,
+      random: d.random,
+      stamp: (grant, challenge) => this.stamp(grant, challenge),
+      facts: (grant, show) => this.facts(grant, show),
+      grant: async (id, from = d.store) => {
+        const rec = await from.get<GrantRecord>(`grant:${id}`);
+        return rec && { event: rec.event, sentence: sentenceFor(draftOf(rec.grant)) };
+      },
+      audit: (tx, entry) => this.audit(tx, entry),
+    });
   }
 
   get userId(): string {

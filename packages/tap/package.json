@@ -1,0 +1,24 @@
+{
+  "name": "@okayed/tap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Experimental: an NFC card that stands for a permission. Checks the link its chip signs at every tap, and sets up a blank NTAG 424 DNA through a phone that never sees its keys.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pretend": "./src/pretend.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.5"
+  }
+}

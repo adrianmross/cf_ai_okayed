@@ -19,6 +19,7 @@
     "@okayed/grant": "workspace:*",
     "@okayed/link": "workspace:*",
     "@okayed/proofs": "workspace:*",
+    "@okayed/tap": "workspace:*",
     "lucide-react": "^1.64.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

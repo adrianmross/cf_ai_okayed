@@ -4,6 +4,7 @@ export * from "./records.ts";
 export * from "./cards.ts";
 export * from "./views.ts";
 export * from "./service.ts";
+export type { TagRecord, TagStep, TapProof } from "./tags.ts";
 export * from "./memory.ts";
 export * from "./prompts.ts";
 export * from "./heuristic.ts";
