@@ -64,6 +64,9 @@ JSON, as over a [link](handoff.md#kind-10-link), with bytes in base64url.
 The first proof has to hash to the seal that was read. Any proof has to hash to what `coming` said. If it doesn't, the
 verdict is `bad` and `check` isn't asked.
 
+`here` is only matched to this meeting and this proof. `check` has to check its signature, and that its key is the
+approver named in the grant, before a screen says the approving device is present.
+
 ## On both screens
 
 The holder's seal is wound threads. Once its person says yes, they come off over the top of the screen, outermost

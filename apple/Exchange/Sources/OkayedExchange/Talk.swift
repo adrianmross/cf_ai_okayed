@@ -33,7 +33,8 @@ public struct Give: Sendable {
 public struct Arrived: Equatable, Sendable {
     public var rest: Data
     public var status: Data?
-    /// An event signed for this meeting and this proof. Its signature isn't checked here, nor whose key it is.
+    /// An event that names this meeting and this proof. Before a screen says the approving device is here, `check` has
+    /// to check its signature, and that its key is the approver named in the grant, as `presentIn` in packages/link does.
     public var present: Data?
 
     public init(rest: Data, status: Data? = nil, present: Data? = nil) {
