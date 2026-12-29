@@ -84,9 +84,12 @@ export function proofModel({ bytes, size, cut, plain, mending, ...of }: ProofOf)
   };
 }
 
-/** A moving seal holds each weave still for this long, in seconds, then takes this long to become the next. */
-export const PROOF_HOLD = 0.11;
-export const PROOF_CHANGE = 0.06;
+/**
+ * A moving seal holds each weave still for this long, in seconds, then takes this long to become the next: nine
+ * weaves a second. A camera's pictures come a thirtieth of a second apart, so each weave is still in two of them.
+ */
+export const PROOF_HOLD = 0.07;
+export const PROOF_CHANGE = 0.04;
 
 /** The leans to draw `seconds` in: a weave held, or part of the way to the next. A still seal's never change. */
 export function proofAt(m: ProofModel, seconds: number): ArrayLike<number>[] {
