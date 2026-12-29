@@ -22,6 +22,12 @@ struct SettingsScreen: View {
           TextField("Your name", text: $name)
           TextField("Trial site", text: $site).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
         }
+        Section {
+          Button("Time ten reads") {
+            dismiss()
+            model.time(true)
+          }
+        }
         if let took = model.last {
           Section("Last read") {
             row("From first sight", String(format: "%.2f s", took.sinceFound))

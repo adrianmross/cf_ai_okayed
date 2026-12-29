@@ -23,6 +23,8 @@ struct ScanScreen: View {
       }
       if let result = model.result {
         ResultScreen(result: result) { model.again() }.transition(.opacity).id(result.id)
+      } else if let timed = model.timed {
+        TimedScreen(timed: timed, again: { model.time(true) }, done: { model.time(false) })
       } else {
         controls
       }
@@ -93,6 +95,35 @@ private struct Round: View {
   let symbol: String
   init(_ symbol: String) { self.symbol = symbol }
   var body: some View { Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).background(.ultraThinMaterial, in: .circle) }
+}
+
+/// Ten reads in a row and the middle one's time, counted as the web's page counts it: from the first picture the seal
+/// was seen in to the one that finished it.
+private struct TimedScreen: View {
+  let timed: [Took]
+  let again: () -> Void
+  let done: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Spacer()
+      let all = timed.map(\.sinceFound)
+      Text(all.isEmpty ? "Point at the seal" : String(format: "%.2f s", all.sorted()[all.count / 2])).font(.largeTitle.weight(.semibold))
+      Text(all.map { String(format: "%.2f", $0) }.joined(separator: "  ")).font(.subheadline)
+      if let last = timed.last {
+        Text(last.camera + String(format: ", %.0f ms a look", timed.map(\.each).reduce(0, +) / Double(timed.count))).font(.footnote).foregroundStyle(.white.opacity(0.7))
+      }
+      HStack {
+        if timed.count == ScanModel.times { Button("Time ten more", action: again).buttonStyle(.borderedProminent).tint(accent) }
+        Button("Done", action: done).buttonStyle(.bordered)
+      }
+    }
+    .monospacedDigit()
+    .foregroundStyle(.white)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(20)
+    .background(alignment: .bottom) { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom).frame(height: 280).ignoresSafeArea() }
+  }
 }
 
 /// The seal's own lines run into the answer, and then it's said.

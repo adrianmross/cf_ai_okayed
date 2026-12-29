@@ -30,6 +30,9 @@ import UIKit
   /// A seal that another phone near here is holding the rest of.
   var meeting: Handoff?
   var showing: Held?
+  /// Reads timed one after another, to hold against the web's scanner (apps/scan/pace.html).
+  private(set) var timed: [Took]?
+  static let times = 10
 
   let camera = Camera()
   let overlay = Preview.Overlay()
@@ -83,10 +86,21 @@ import UIKit
     if words != hint { (hint, hinted) = (words, .now) }
   }
 
+  /// Starts timing, or stops.
+  func time(_ on: Bool) {
+    timed = on ? [] : nil
+    again()
+  }
+
   // MARK: checking
 
   private func read(_ seal: ReadSeal) async {
     last = seal.took
+    if let so = timed, so.count < Self.times {
+      timed = so + [seal.took]
+      if so.count + 1 < Self.times { camera.look() }
+      return
+    }
     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     let threads = SealThreads(seal.bytes, profile: seal.profile, cut: seal.cut)
     if seal.bytes.first == Handoff.kind, let handoff = Handoff(seal: seal.bytes), asked == nil {
