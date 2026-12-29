@@ -107,7 +107,7 @@ const INFO = {
     "GET /api/u/:user/state": "owner: policy, cards, requests, grants, audit",
     "POST /api/u/:user/chat": "owner: { text }",
     "POST /api/u/:user/cards/:card/challenge": "owner: { origin } → passkey options bound to this exact request",
-    "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; without one, a plain okay",
+    "POST /api/u/:user/cards/:card/confirm": "owner: { origin, assertion } approves with a passkey; a plain okay works only until one is set up",
     "POST /api/u/:user/cards/:card/deny": "owner",
     "POST /api/u/:user/passkeys/options | /passkeys": "owner: set up a passkey for approving",
     "POST /api/u/:user/approvers": "owner: { pubkey, name } pairs an approver app on another device",
@@ -188,10 +188,13 @@ export const app = {
       const me = await signedIn(req, env);
       if (me) {
         // Access already knows who this is; their okayed is theirs, with no owner token to keep.
-        const r = (await (await getAgentByName(env.OkayedAgent, me.userId)).claim()) as unknown as ApiReply;
+        const mine = await getAgentByName(env.OkayedAgent, me.userId);
+        const r = (await mine.claim()) as unknown as ApiReply;
+        await mine.vouch();
         if (r.status === 201 || r.status === 409) await limitsAtSignIn(req, env, me);
         return r.status === 201 || r.status === 409 ? json({ userId: me.userId, access: true }) : send(r);
       }
+      if (issuersFor(env).length && env.OPEN_SIGNUP !== "1") return json({ error: "Sign in with your organization to start here." }, 401);
       if (env.TURNSTILE_SECRET && !(await human(env.TURNSTILE_SECRET, (await body(req)).turnstile, ip))) return json({ error: "The challenge didn't pass. Try again." }, 403);
       const id = newUserId();
       const stub = await getAgentByName(env.OkayedAgent, id);

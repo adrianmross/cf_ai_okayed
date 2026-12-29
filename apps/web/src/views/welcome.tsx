@@ -10,10 +10,10 @@ import { GitBranchIcon, UserRoundKeyIcon, SlidersHorizontalIcon, Undo2Icon } fro
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/logo";
-import { DEFAULT_API, TURNSTILE, accessSession, createUser, type Session } from "../lib/session";
+import { ApiError, DEFAULT_API, TURNSTILE, accessSession, createUser, type Session } from "../lib/session";
 
 /** The old name on purpose: GitHub redirects it once the repository is renamed, and it works before then. */
-const REPO = "https://github.com/adrianmross/cf_ai_okayed";
+const REPO = "https://github.com/adrianmross/okayed";
 
 declare global {
   interface Window {
@@ -66,7 +66,7 @@ export function Welcome({ signedIn, onSession, onOpen, note }: WelcomeProps) {
       onSession(await createUser(api.replace(/\/$/, ""), human));
       onOpen();
     } catch (e) {
-      toast.error(`Couldn't reach ${api}: ${(e as Error).message}`);
+      toast.error(e instanceof ApiError ? e.message : `Couldn't reach ${api}: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -99,8 +99,8 @@ export function Welcome({ signedIn, onSession, onOpen, note }: WelcomeProps) {
               <CollapsibleTrigger className="rounded-md text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">Use an existing account</CollapsibleTrigger>
               <CollapsibleContent className="mt-3 space-y-2">
                 <Input value={api} onChange={(e) => setApi(e.target.value)} aria-label="Server" />
-                <Input value={user} onChange={(e) => setUser(e.target.value)} placeholder="User id" aria-label="User id" />
-                <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Owner token (own_…)" aria-label="Owner token" />
+                <Input value={user} onChange={(e) => setUser(e.target.value)} placeholder="Account id" aria-label="Account id" />
+                <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Account token (own_…)" aria-label="Account token" type="password" autoComplete="off" />
                 <Button variant="secondary" disabled={!user || !token} onClick={() => { onSession({ api: api.replace(/\/$/, ""), userId: user.trim(), ownerToken: token.trim() }); onOpen(); }}>Use this account</Button>
               </CollapsibleContent>
             </Collapsible>}

@@ -3,6 +3,7 @@
 // setting; only OKAYED_SECRET is required.
 
 import { fileURLToPath } from "node:url";
+import { connectorsFromEnv } from "@okayed/connectors";
 import { readOrgPolicy } from "@okayed/interop";
 import { okayedServer } from "./server.ts";
 
@@ -31,6 +32,7 @@ function start() {
     limits: { signups: count("SIGNUP_LIMIT"), agent: count("AGENT_LIMIT"), chat: count("CHAT_LIMIT") },
     allowPrivate: flag(env.ALLOW_PRIVATE_URLS),
     demo: env.DEMO !== "0",
+    openSignup: flag(env.OPEN_SIGNUP),
     env,
   });
 }
@@ -42,6 +44,7 @@ try {
   console.error((e as Error).message);
   process.exit(1);
 }
+if (!env.TOOL_ACCOUNTS && connectorsFromEnv(env).length) console.warn("No account may use this server's credentials yet: set TOOL_ACCOUNTS (docs/self-hosting.md).");
 const port = count("PORT") ?? 8788;
 server.listen(port, () => console.log(`okayed on Node: ${env.PUBLIC_URL ?? `http://localhost:${port}`}`));
 

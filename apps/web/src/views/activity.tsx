@@ -102,7 +102,7 @@ export function ActivityView() {
                   state={stateOf(c)}
                   passkey={passkeysSupported() ? (snap.passkeys.length ? "ready" : "setup") : "unsupported"}
                   onApprove={() => okayed.approve(c.id)}
-                  onApprovePlain={() => okayed.approve(c.id, true)}
+                  onApprovePlain={snap.passkeys.length ? undefined : () => okayed.approve(c.id, true)}
                   onAlwaysAllow={(t) => alwaysAllow(c, t)}
                   onBlock={(t) => block(c, t)}
                   layout={style.layout}

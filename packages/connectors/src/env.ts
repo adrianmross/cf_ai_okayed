@@ -17,6 +17,18 @@ export interface ConnectorEnv {
   CF_DNS_ZONES?: string;
   SLACK_BOT_TOKEN?: string;
   SLACK_WORKSPACE?: string;
+  /** Which accounts may act with this server's credentials: account ids, `signed-in`, or `everyone`. Nobody by default. */
+  TOOL_ACCOUNTS?: string;
+}
+
+/**
+ * Whether an account may act with the credentials above, which belong to whoever runs the server. `signed-in` covers
+ * people the server's identity provider vouched for; an id covers that one account.
+ */
+export async function mayUseTools(env: ConnectorEnv, svc: Pick<OkayedService, "vouched">, userId: string): Promise<boolean> {
+  const allowed = (env.TOOL_ACCOUNTS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (allowed.includes("everyone") || allowed.includes(userId)) return true;
+  return allowed.includes("signed-in") && (await svc.vouched());
 }
 
 function githubCredential(env: ConnectorEnv): CredentialSource | null {
@@ -28,10 +40,10 @@ function githubCredential(env: ConnectorEnv): CredentialSource | null {
 }
 
 /** What rules' conditions can know about the service: GitHub's word, except for the demo assistant's pretend actions. */
-export function factsFromEnv(env: ConnectorEnv, isDemo: (agent: string) => Promise<boolean>): FactSource {
+export function factsFromEnv(env: ConnectorEnv, isDemo: (agent: string) => Promise<boolean>, allowed: () => Promise<boolean>): FactSource {
   const credential = githubCredential(env);
   const github = credential ? githubFacts({ credential }) : null;
-  return async (need) => ((await isDemo(need.aud)) ? demoFacts(need) : ((await github?.(need)) ?? {}));
+  return async (need) => ((await isDemo(need.aud)) ? demoFacts(need) : github && (await allowed()) ? github(need) : {});
 }
 
 /** The tools a deployment can act through, from its configuration. */

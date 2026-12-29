@@ -24,6 +24,10 @@ export interface Env {
   WEB_ORIGINS?: string;
   /** "0" turns off the demo's starting repos and sites. */
   DEMO?: string;
+  /** With Access or OIDC, "1" still lets anyone start an account without signing in. */
+  OPEN_SIGNUP?: string;
+  /** Which accounts may act with the credentials below: account ids, "signed-in" or "everyone". Nobody by default. */
+  TOOL_ACCOUNTS?: string;
   GITHUB_TOKEN?: string;
 
   /** "workers-ai" (default), "openai-compatible" or "heuristic". */

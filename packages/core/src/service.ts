@@ -173,6 +173,19 @@ export class OkayedService implements FlowTarget {
     return !!(await this.d.store.get<Meta>("meta"));
   }
 
+  /** Records that the server's identity provider vouched for this person. Only for the platform, never the API. */
+  async vouch(): Promise<void> {
+    if (await this.vouched()) return;
+    await this.d.store.transaction(async (tx) => {
+      const meta = await tx.get<Meta>("meta");
+      if (meta && !meta.vouched) await tx.put<Meta>("meta", { ...meta, vouched: true });
+    });
+  }
+
+  async vouched(): Promise<boolean> {
+    return !!(await this.d.store.get<Meta>("meta"))?.vouched;
+  }
+
   async isOwner(token: string | null | undefined): Promise<boolean> {
     if (!token) return false;
     const meta = await this.d.store.get<Meta>("meta");
@@ -801,6 +814,12 @@ export class OkayedService implements FlowTarget {
   }
 
   // ---------- the person's decisions ----------
+
+  /** Allows a card with a tap. Someone who has set up a passkey allows with it, so their token alone isn't enough. */
+  async confirmPlain(cardId: string): Promise<Card> {
+    if ((await this.passkeys()).length) throw new OkayedError(403, "allow this with your passkey");
+    return this.confirm(cardId, "web-click");
+  }
 
   async confirm(cardId: string, assurance: Assurance["method"] = "web-click", proof?: unknown): Promise<Card> {
     const now = this.d.clock.now();

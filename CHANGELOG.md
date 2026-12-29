@@ -27,4 +27,6 @@ This will be 0.1.0, the first release.
   and becomes its answer ([design system](docs/design-system.md)).
 - **Runtimes:** a Cloudflare Worker, or your own server on Node or Docker with SQLite or Postgres
   ([guide](docs/self-hosting.md)).
+- **Server credentials:** a server's GitHub, Cloudflare and Slack tokens work only for the accounts in `TOOL_ACCOUNTS`. With
+  Access or OIDC set up, starting an account takes a sign-in.
 - **Access for MCP clients:** a client can be held to certain actions when you connect it.

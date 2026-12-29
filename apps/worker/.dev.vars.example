@@ -3,6 +3,8 @@
 ISSUER_SECRET=
 # Optional: a fine-grained token with pull-request write access to your demo repo only.
 GITHUB_TOKEN=
+# Whose agents may use it: account ids from Settings, or everyone (fine on your own machine).
+TOOL_ACCOUNTS=
 # Use "heuristic" to run without Workers AI (no Cloudflare login needed).
 DRAFTER=heuristic
 # Or draft with any OpenAI-compatible endpoint (OpenAI, OpenRouter, a local model). Off unless you set these.

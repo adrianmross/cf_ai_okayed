@@ -215,7 +215,7 @@ that exact draft.
 - `policy`: a rule allowed it, and `assurance.policy` names the rules and limits it drew on.
 - `webauthn`: a passkey. The assertion, the binding and the public key ride on the grant as `assurance.proof`.
 - `approver`: a paired app. Its signed answer and public key ride on the grant as `assurance.proof`.
-- `web-click`: a plain tap, where the browser has no passkey.
+- `web-click`: a plain tap, for someone who hasn't set up a passkey. Once they have, okayed refuses it.
 
 A hardware key fits the passkey slot, and any app that can hold a key can be a pushed approver.
 
@@ -276,7 +276,8 @@ can be fetched as Nostr JSON, but are not pushed to relays.
 ## Limitations (v0)
 
 - Without Access or an OIDC provider, identity is a bearer owner token per user and minted agent tokens. Passkeys
-  sign approvals, but don't yet sign you in.
+  sign approvals, but don't yet sign you in. The owner token can still remove a passkey, add one, or change rules, so it
+  needs keeping like a password.
 - The demo's tools are simulated. The connectors in `packages/connectors` are real and take the same grants.
 - SAML assertions aren't verified by okayed itself (put Access or a SAML library in front).
 - One action per grant. An agent can't pass a narrower grant on, and events are not yet published to relays.

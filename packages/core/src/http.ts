@@ -19,6 +19,8 @@ export interface ApiHooks {
   origin?: string;
   /** Tools agents act through, at POST /tools/<connector id>. */
   connectors?: Connector<any>[];
+  /** Whether this person may act with the credentials `connectors` hold. Everyone may when it's left out. */
+  mayUseTools?: () => Promise<boolean>;
   /** Turns the browser's claimed origin into a passkey relying party, or throws. Same-origin only by default. */
   relyingParty?: (origin: unknown, req: Request) => RelyingParty;
   /** Other proof that the caller is the person (Cloudflare Access, an OIDC ID token…), besides the owner token. */
@@ -149,6 +151,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
     const c = tool && h.connectors?.find((x) => x.id === tool[1]);
     if (tool) {
       if (!c) throw new OkayedError(501, `there's no ${tool[1]} tool here`);
+      if (h.mayUseTools && !(await h.mayUseTools())) throw new OkayedError(403, "this account can't act with this server's credentials; whoever runs it can allow that in TOOL_ACCOUNTS");
       const out = await performWithGrant(svc, c, b, agent);
       h.observe?.("tool", out.ok ? "done" : out.stage, c.act);
       await h.changed?.();
@@ -183,7 +186,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   if (r === "POST /passkeys") return changed(svc.addPasskey(rp(b.origin), b.response, typeof b.name === "string" ? b.name : undefined), 201);
   if (r === "POST /approvers") return changed(svc.pairApprover(b.pubkey, b.name, b.wake ?? undefined), 201);
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/challenge$/.exec(r))) return ok(await svc.approvalChallenge(x[1]!, rp(b.origin)));
-  if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/confirm$/.exec(r))) return changed(b.assertion ? svc.confirmWithPasskey(x[1]!, rp(b.origin), b.assertion) : svc.confirm(x[1]!, "web-click"));
+  if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/confirm$/.exec(r))) return changed(b.assertion ? svc.confirmWithPasskey(x[1]!, rp(b.origin), b.assertion) : svc.confirmPlain(x[1]!));
   if ((x = /^POST \/cards\/(c_[0-9a-f]+)\/deny$/.exec(r))) return changed(svc.deny(x[1]!));
   if ((x = /^DELETE \/passkeys\/([A-Za-z0-9_-]+)$/.exec(r))) return changed(svc.removePasskey(x[1]!));
   if (r === "POST /approvers/invite") return ok(await svc.inviteApprover(), 201);

@@ -88,6 +88,12 @@ export function SettingsView() {
 
         <Section title="Account">
           <MoreList>
+            {!okayed.session.access && (
+              <More title="Use this account elsewhere">
+                <p className="text-muted-foreground text-sm">Choose “Use an existing account” on the home page of another browser, and enter these. Anyone with the token can use your account, so keep it like a password.</p>
+                <AccountKeys />
+              </More>
+            )}
             {!okayed.session.access && <ResetDemo />}
             <More title="Advanced">
               <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[max-content_1fr]">
@@ -102,11 +108,43 @@ export function SettingsView() {
               </dl>
               <a href="/playground/#orgs" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">Company sign-in<ChevronRightIcon className="size-4" /></a>
             </More>
-            <button type="button" onClick={okayed.signOut} className="flex min-h-12 w-full items-center px-4 text-left font-medium text-sm outline-none hover:bg-muted/40 focus-visible:bg-muted/40">Sign out</button>
+            <SignOut />
           </MoreList>
         </Section>
       </div>
     </Page>
+  );
+}
+
+/** What it takes to get back into this account. */
+function AccountKeys() {
+  const { session } = useOkayed();
+  const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied.`), () => toast.error("Couldn't copy here."));
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" onClick={() => copy(session.userId, "Account id")}><CopyIcon />Copy account id</Button>
+      <Button size="sm" variant="outline" onClick={() => copy(session.ownerToken, "Account token")}><CopyIcon />Copy account token</Button>
+    </div>
+  );
+}
+
+/** Signing out forgets the token, and nothing else can bring it back, so say so first. */
+function SignOut() {
+  const okayed = useOkayed();
+  const row = "flex min-h-12 w-full items-center px-4 text-left font-medium text-sm outline-none hover:bg-muted/40 focus-visible:bg-muted/40";
+  if (okayed.session.access) return <button type="button" onClick={okayed.signOut} className={row}>Sign out</button>;
+  return (
+    <Dialog>
+      <DialogTrigger className={row}>Sign out</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Sign out of this browser?</DialogTitle>
+          <DialogDescription>You'll need your account id and token to come back. okayed can't recover them, so save both first.</DialogDescription>
+        </DialogHeader>
+        <AccountKeys />
+        <Button variant="destructive" onClick={okayed.signOut}>Sign out</Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 

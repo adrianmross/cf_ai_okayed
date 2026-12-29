@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { checkHeads, connectorsFromEnv, factsFromEnv } from "@okayed/connectors";
+import { checkHeads, connectorsFromEnv, factsFromEnv, mayUseTools } from "@okayed/connectors";
 import {
   DEMO_AGENT,
   DEMO_TARGETS,
@@ -67,6 +67,8 @@ export interface NodeOptions {
   allowPrivate?: boolean;
   /** A new account starts with the demo's repos and sites. On by default. */
   demo?: boolean;
+  /** With an identity provider, still lets anyone start an account without it. Off by default. */
+  openSignup?: boolean;
   env?: Record<string, string | undefined>;
 }
 
@@ -98,8 +100,8 @@ export function okayedServer(o: NodeOptions): Server {
       const lifecycle = new DurableLifecycle({ userId, store, timers: db.timers, clock, random: cryptoRandom });
       // The demo assistant's actions are pretend, and so is what's known about them. An agent someone connected as
       // Assistant has a record of its own and gets real answers.
-      const facts = o.facts ?? factsFromEnv(env, async (agent) => agent === DEMO_AGENT && o.demo !== false && !(await store.get(DEMO_AGENT)));
-      const svc = new OkayedService({ userId, store, clock, signer: KeySigner.forUser(o.secret, userId), drafter, lifecycle, random: cryptoRandom, notifier, fetch: outbound, facts });
+      const facts = o.facts ?? factsFromEnv(env, async (agent) => agent === DEMO_AGENT && o.demo !== false && !(await store.get(DEMO_AGENT)), () => mayUseTools(env, svc, userId));
+      const svc: OkayedService = new OkayedService({ userId, store, clock, signer: KeySigner.forUser(o.secret, userId), drafter, lifecycle, random: cryptoRandom, notifier, fetch: outbound, facts });
       lifecycle.target = svc;
       if (people.size >= 1000) people.clear();
       people.set(userId, (p = { svc, lifecycle }));
@@ -107,7 +109,11 @@ export function okayedServer(o: NodeOptions): Server {
     return p;
   };
   const person = (userId: string): OkayedService => okayedOf(userId).svc;
-  const isOwner = async (req: Request, userId: string) => issuers.length > 0 && (await personOf(req, issuers))?.userId === userId;
+  const isOwner = async (req: Request, userId: string) => {
+    if (!issuers.length || (await personOf(req, issuers))?.userId !== userId) return false;
+    await person(userId).vouch();
+    return true;
+  };
 
   const policy: OrgPolicy = o.org?.policy ?? { name: "your organization", default: "abstain", grants: [] };
   const directory = o.org?.scimToken
@@ -127,6 +133,7 @@ export function okayedServer(o: NodeOptions): Server {
     const me = issuers.length ? await personOf(req, issuers) : null;
     if (!me) return null;
     await claim(me.userId);
+    await person(me.userId).vouch();
     // Without a directory pushing them, an organization's limits come from the groups in the sign-in token.
     if (o.org?.policy && !directory) await person(me.userId).setCeiling("organization", ceilingFor(fromOidcClaims(me.claims), o.org.policy));
     return me.userId;
@@ -158,6 +165,7 @@ export function okayedServer(o: NodeOptions): Server {
       if (!signups.allow(from)) return json({ error: "Too many new accounts from here. Try again in a minute." }, 429);
       const me = await signedIn(req);
       if (me) return json({ userId: me, access: true });
+      if (issuers.length && !o.openSignup) return json({ error: "Sign in with your organization to start here." }, 401);
       const id = cryptoRandom.hex(16);
       return json({ userId: id, ownerToken: await claim(id), issuer: person(id).issuer }, 201);
     }
@@ -170,9 +178,12 @@ export function okayedServer(o: NodeOptions): Server {
     return handleApi(svc, req, m[2]!, {
       origin,
       connectors,
+      mayUseTools: () => mayUseTools(env, svc, userId),
       readRequest: readRichRequests(),
       asUcan: grantAsUcan,
-      beforeRequest: (input) => checkHeads(svc, input, env.GITHUB_TOKEN),
+      beforeRequest: async (input) => {
+        if (await mayUseTools(env, svc, userId)) await checkHeads(svc, input, env.GITHUB_TOKEN);
+      },
       allowAgent: async (agent) => perAgent.allow(`${userId}:${agent}`),
       relyingParty: (origin, r) => {
         const allowed = [new URL(r.url).origin, ...(o.origins ?? [])];

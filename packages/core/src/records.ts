@@ -16,6 +16,8 @@ export interface Meta {
   userId: string;
   createdAt: number;
   ownerTokenHash: string;
+  /** An identity provider this server trusts has said who this person is. */
+  vouched?: true;
   /** Latest emergency stop. Grants issued at or before it are dead. */
   stoppedAt?: number;
   /** Auto-approval is off after a stop until the person resumes. */

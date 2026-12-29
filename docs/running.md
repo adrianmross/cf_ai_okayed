@@ -45,7 +45,7 @@ curl -s -X POST $API/api/u/$U/requests -H "authorization: Bearer $AGENT" \
 
 # 2. The person says yes in the web app ("I approve merging #182"), or:
 curl -s -X POST $API/api/u/$U/chat -H "authorization: Bearer $OWNER" -d '{"text":"I approve merging #182"}'
-curl -s -X POST $API/api/u/$U/cards/<card id>/confirm -H "authorization: Bearer $OWNER"
+curl -s -X POST $API/api/u/$U/cards/<card id>/confirm -H "authorization: Bearer $OWNER"   # only while no passkey is set up
 
 # 3. The agent collects the signed grant (long-polls up to 20 s).
 curl -s "$API/api/u/$U/requests/<request id>?wait=10" -H "authorization: Bearer $AGENT"
@@ -123,8 +123,9 @@ Or add the `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ISSUER_SECRET` r
 | Route model calls through **AI Gateway** (logs, caching, rate limits) | Var `AI_GATEWAY` (the gateway id) |
 | **Real deploys** with just-in-time API tokens | Secret `CF_API_TOKEN` (permission: Account API Tokens: Edit, nothing else); vars `CF_ACCOUNT_ID` and `CF_PAGES_SITES`, e.g. `{"okayed.dev":{"project":"okayed-site","branches":{"production":"main","staging":"staging"}}}` |
 | Archive every signed event to **R2** | Uncomment `r2_buckets` in `wrangler.jsonc` (R2 needs billing enabled on the account) |
+| Say **who may use this server's credentials** | Var `TOOL_ACCOUNTS`: account ids from Settings, `signed-in` (everyone Access or OIDC signs in) or `everyone`. The merges, deploys, DNS changes and Slack posts below stay off until you set it |
 | Merge real PRs | A GitHub App (vars `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION`, secret `GITHUB_APP_KEY`), or secret `GITHUB_TOKEN`: fine-grained, pull-request write on the demo repo only |
-| Sign in with **another OIDC provider** | Vars `OIDC_ISSUER` and `OIDC_AUDIENCE`; the provider's ID token is the bearer token |
+| Sign in with **another OIDC provider** | Vars `OIDC_ISSUER` and `OIDC_AUDIENCE`; the provider's ID token is the bearer token. With this or Access, starting an account takes a sign-in, unless `OPEN_SIGNUP` is `1` |
 | Approve **other services' actions** | Var `CAPABILITY_PACKS` (e.g. `slack,email,cloudflare-dns,aws-s3`) or `CAPABILITY_PACKS_JSON` |
 | Post to **Slack** | Secret `SLACK_BOT_TOKEN`, var `SLACK_WORKSPACE`, and the `slack` pack |
 | Change **DNS** with zone-scoped tokens | Var `CF_DNS_ZONES` (`{"okayed.dev":"<zone id>"}`), with `CF_ACCOUNT_ID`, `CF_API_TOKEN` and the `cloudflare-dns` pack |
