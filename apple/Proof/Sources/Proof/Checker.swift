@@ -13,6 +13,10 @@ public struct Answer: Codable, Equatable, Sendable {
     public enum Mark: String, Codable, Sendable { case yes, no, none }
     public let mark: Mark
     public let text: String
+
+    public init(mark: Mark, text: String) {
+      (self.mark, self.text) = (mark, text)
+    }
   }
   public let verdict: Verdict
   public let headline: String
