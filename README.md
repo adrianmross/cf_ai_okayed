@@ -78,7 +78,7 @@ npm. The merges, deploys and purchases in the demo are fake, but the connectors 
 - [What the demo does](docs/demo.md)
 - [Rules, limits and approver apps](docs/rules.md)
 - [OAuth, OIDC, SAML, SCIM and UCAN](docs/interop.md)
-- [Design system](docs/design-system.md), installable into a shadcn app
+- [Design system](docs/design-system.md): `npx shadcn add adrianmross/okayed/approval-card`, or `confirmation` for an AI SDK chat
 - [The Cloudflare deployment](docs/cloudflare.md)
 - [Prompts](docs/prompts.md) used to build okayed with Claude Code
 
