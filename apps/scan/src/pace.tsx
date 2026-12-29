@@ -2,7 +2,7 @@ import "./styles.css";
 // How long a moving seal takes to read, timed the same way as the iPhone app times it (apple/App). One screen shows
 // the seal at a size and pace that can be changed, and the other reads it over and over: `pace.html` and
 // `pace.html#read`. Not linked from the site, since it's for whoever is tuning the reader.
-import { proofInk, proofLines, proofModel, type ProofSize } from "@okayed/design/proof";
+import { PROOF_CHANGE, PROOF_HOLD, proofInk, proofLines, proofModel, type ProofSize } from "@okayed/design/proof";
 import { followSystemTheme } from "@okayed/design/lib/theme";
 import { Button } from "@okayed/design/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@okayed/design/ui/toggle-group";
@@ -13,7 +13,7 @@ import { sealReader } from "../../../packages/design/src/okayed/seal-reader";
 import { PERMISSIONS, sealBytes } from "./data";
 
 /** Seconds a weave is held, and seconds it takes to become the next. */
-const PACES = { now: [0.11, 0.06], twice: [0.05, 0.034], fastest: [0.034, 0.017] } as const;
+const PACES = { now: [PROOF_HOLD, PROOF_CHANGE], twice: [0.034, 0.017] } as const;
 const SIZES = ["even", "fine", "dense"] as const satisfies readonly ProofSize[];
 const TIMES = 10;
 
@@ -54,7 +54,6 @@ function Show() {
         <ToggleGroup type="single" variant="outline" size="sm" value={pace} aria-label="Pace" onValueChange={(v) => v && setPace(v as keyof typeof PACES)}>
           <ToggleGroupItem value="now">As it is</ToggleGroupItem>
           <ToggleGroupItem value="twice">Twice as fast</ToggleGroupItem>
-          <ToggleGroupItem value="fastest">Three times</ToggleGroupItem>
         </ToggleGroup>
       </div>
       <p className="text-sm text-muted-foreground tabular-nums">{model.pieces} weaves</p>

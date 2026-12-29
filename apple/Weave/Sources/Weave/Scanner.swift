@@ -13,11 +13,13 @@ public struct View: Equatable, Sendable {
   }
 }
 
-/// What would help when nothing was read: the seal nearer the camera, a steadier hand, or more light.
-public enum Hint: Sendable { case closer, steady, light }
+/// What would help when nothing was read: the seal nearer the camera, all of it in the picture, a steadier hand, or more
+/// light.
+public enum Hint: Sendable { case closer, centre, steady, light }
 
 public struct Seen: Sendable {
-  /// What this picture was read as, placed in the camera's whole picture.
+  /// What this picture was read as, placed in the camera's whole picture. While a moving seal changes from one weave
+  /// to the next, it's where the seal was last read, with no frame.
   public var reading: Reading?
   /// How much of the message is in, from 0 to 1.
   public var progress: Double
@@ -45,13 +47,17 @@ public struct SealScanner: Sendable {
   /// Where the small picture showed something like a seal that it couldn't read: looked at sharp next.
   private var near: Near?
   private var missed = 0
+  /// Pictures in a row with nothing like a seal in them.
+  private var blank = 0
   /// Pictures since one was read.
   private var unread = lost + 1
   /// The last weave read was one of several.
   private var moving = false
   /// What unread pictures of one seal made of its bits, added up, and how many of them.
   private var sum: (of: Model, soft: [Float], count: Int)?
-  private var side = 0
+  /// The camera's picture, as `view` was last told it.
+  private var width = 0
+  private var height = 0
   private let options: ReadOptions
   /// How many weaves were read, each new one counted once however many pictures showed it.
   public private(set) var weaves = 0
@@ -65,7 +71,7 @@ public struct SealScanner: Sendable {
   /// What to show `see` next, of a camera picture this size: all of it made small until a seal is found, then only the
   /// part the seal is in, as sharp as its lines need.
   public mutating func view(_ width: Int, _ height: Int) -> View {
-    side = min(width, height)
+    (self.width, self.height) = (width, height)
     if let at = last.map({ Near(x: $0.pose.x, y: $0.pose.y, r: $0.pose.reach) }) ?? near {
       let half = at.r * 1.5
       // A pose can run off to nowhere before it's given up on, and an Int can't hold that.
@@ -80,7 +86,15 @@ public struct SealScanner: Sendable {
         }
       }
     }
-    return View(x: 0, y: 0, w: width, h: height, by: max(1, Double(max(width, height)) / wholeSide))
+    // Nothing yet. A seal held far off is too small to make out in the whole picture made small, and the person is
+    // pointing the camera at it: so between looks at the whole picture, the middle is looked at sharper, and then the
+    // very middle as sharp as the camera has it.
+    let all = max(1, Double(max(width, height)) / wholeSide)
+    let side = min(width, height)
+    let across = blank % 3 == 1 ? side : min(side, Int(wholeSide))
+    let by = max(1, Double(across) / wholeSide)
+    if blank % 3 == 0 || by > all / 1.3 { return View(x: 0, y: 0, w: width, h: height, by: all) }
+    return View(x: (width - across) / 2, y: (height - across) / 2, w: across, h: across, by: by)
   }
 
   /// Looks at one picture: the part of the camera's picture that `view` asked for.
@@ -101,10 +115,11 @@ public struct SealScanner: Sendable {
     if let r = reading { reading!.pose = r.pose.placed(by: by, dx: vx, dy: vy) }
     let looked = near != nil
     near = nil
+    blank = reading == nil ? blank + 1 : 0
     if stay, let r = reading, r.frame == nil {
       // Its lines were between two weaves, which says nothing true of where it lies: the last good pose is kept.
       unread += 1
-      return seen(reading, picture, view)
+      return kept()
     }
     if let r = reading, r.frame == nil, r.match > 0.5 { add(&reading!) }
     if let r = reading, let frame = r.frame {
@@ -132,7 +147,15 @@ public struct SealScanner: Sendable {
       // Its lines may be too fine for a picture made small. The same place is looked at sharp next, once.
       if let r = reading, last == nil, !looked, by > 1.2 { near = Near(x: r.pose.x, y: r.pose.y, r: r.pose.reach) }
     }
-    return seen(reading, picture, view)
+    return stay && last != nil && reading?.frame == nil ? kept() : seen(reading, picture, view)
+  }
+
+  /// A moving seal between two weaves is being read well enough: there's nothing to tell the person, and it's shown
+  /// where it was last read.
+  private func kept() -> Seen {
+    var reading = last
+    reading?.frame = nil
+    return Seen(reading: reading, progress: gather.progress, message: gather.message)
   }
 
   private func seen(_ reading: Reading?, _ picture: Picture, _ view: View) -> Seen {
@@ -145,8 +168,15 @@ public struct SealScanner: Sendable {
       let sum = some.reduce(Float(0)) { $0 + 0.299 * Float(picture.data[$1]) + 0.587 * Float(picture.data[$1 + 1]) + 0.114 * Float(picture.data[$1 + 2]) }
       return sum / Float(max(1, picture.width * picture.height / 61)) < tooDark ? .light : nil
     }
-    if reading.match <= 0.5 && near == nil { return nil }
-    return reading.pose.reach < far * Double(side > 0 ? side : min(view.w, view.h)) ? .closer : .steady
+    let (w, h) = (Double(width > 0 ? width : view.w), Double(height > 0 ? height : view.h))
+    let (x, y, r) = (reading.pose.x, reading.pose.y, reading.pose.reach)
+    if reading.match <= 0.5 && near == nil {
+      // Hardly a seal, in a picture as sharp as the camera has it: if it is one, it's too far off to tell.
+      return Double(view.w) / Double(picture.width) <= 1.2 && r < far * min(w, h) ? .closer : nil
+    }
+    // Part of it is past the picture's edge, and no steadier hand will bring that back.
+    if x - r < 0 || y - r < 0 || x + r > w || y + r > h { return .centre }
+    return r < far * min(w, h) ? .closer : .steady
   }
 
   /// A picture that found a seal and couldn't read it, added to the others like it. Only a whole message is taken this
@@ -160,6 +190,17 @@ public struct SealScanner: Sendable {
     guard let got = readFrame(m.layout, sum!.soft), case .whole = got.frame else { return }
     reading.frame = got.frame
     reading.fixed = got.fixed
+  }
+
+  /// The camera's picture is of somewhere else now, as when its zoom changed: the seal is looked for afresh. What was
+  /// read of it is kept.
+  public mutating func moved() {
+    last = nil
+    near = nil
+    missed = 0
+    blank = 0
+    unread = lost + 1
+    sum = nil
   }
 
   /// Forgets what it has, to read another seal.

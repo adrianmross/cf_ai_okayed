@@ -180,6 +180,7 @@ final class Camera: NSObject, @unchecked Sendable {
     guard (try? device.lockForConfiguration()) != nil else { return }
     device.videoZoomFactor = by
     device.unlockForConfiguration()
+    scanner.moved()
   }
 
   private func steer(_ seen: Seen, _ width: Int, _ height: Int) {

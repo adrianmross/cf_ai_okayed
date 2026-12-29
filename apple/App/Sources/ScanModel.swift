@@ -79,6 +79,7 @@ import UIKit
     guard hinted.timeIntervalSinceNow < -1 else { return }
     let words: String? = switch look.hint {
     case .closer: "Move closer"
+    case .centre: "Get all of it in"
     case .steady where look.progress == 0: "Hold still"
     case .light: "More light"
     default: nil
