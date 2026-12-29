@@ -6,6 +6,7 @@ Bluetooth and NFC parts plug in. Every folder is a Swift package of its own, but
 | Folder | What it is |
 |---|---|
 | [`Weave`](Weave) | A seal's lines and the reader, as in [`packages/weave`](../packages/weave), in Swift. No dependencies, runs on Linux too |
+| [`Exchange`](Exchange) | A proof from one phone to another over Bluetooth, and the screen both show ([docs/exchange.md](../docs/exchange.md)) |
 
 iOS 18 or later, Swift 6.
 

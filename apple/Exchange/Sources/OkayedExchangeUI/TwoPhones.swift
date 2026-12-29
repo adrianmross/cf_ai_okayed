@@ -12,7 +12,7 @@
         @State private var run = 0
         @State private var radios = LoopbackRadio.pair()
 
-        public init(mine: Offer, theirs: Offer? = nil, threads: @escaping (Handoff) -> SealThreads, check: @escaping @MainActor (Arrived) async -> Verdict) {
+        public init(mine: Offer, theirs: Offer? = nil, threads: @escaping (Handoff) -> SealThreads = SealThreads.init, check: @escaping @MainActor (Arrived) async -> Verdict) {
             self.mine = mine
             self.theirs = theirs
             self.threads = threads

@@ -1,6 +1,7 @@
 import Foundation
 import OkayedExchange
 import Testing
+import Weave
 
 @testable import OkayedExchangeUI
 
@@ -42,6 +43,16 @@ import Testing
                 let run = m.winding(line, w)
                 #expect(zip(run, run.dropFirst()).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.12 })
             }
+        }
+    }
+
+    @Test func aSealsOwnLinesAreTheOnesWound() throws {
+        let threads = SealThreads(seal)
+        #expect(threads.lines.count == 12 && threads.lines[0].share == 0 && threads.lines[11].share == 1)
+        let layout = Layout(.open, .lattice)
+        let paths = layout.paths(layout.signs(try #require(Weave.Stream(layout, seal.seal)).frame(0).bits(layout)), steps: 8)
+        for (line, path) in zip(threads.lines, paths) {
+            for (a, b) in zip(Motion().wound(line), path) { #expect(hypot(a.x - b.x, a.y - b.y) < 1e-9) }
         }
     }
 
