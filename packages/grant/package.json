@@ -3,9 +3,32 @@
   "version": "0.1.0",
   "description": "okayed grant format v0: JCS ids, Nostr events, BIP-340 signatures.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianmross/okayed.git",
+    "directory": "packages/grant"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },

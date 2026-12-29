@@ -24,7 +24,7 @@ import {
 } from "@okayed/core";
 import { checkHeads, connectorsFromEnv, factsFromEnv } from "@okayed/connectors";
 import { agentLimitName, type Layer } from "@okayed/engine";
-import { accessLimit, readRichRequests } from "@okayed/interop";
+import { accessLimit, grantAsUcan, readRichRequests } from "@okayed/interop";
 import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter, withWorkerDecisions } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
@@ -202,6 +202,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       isOwner: async (r) => (await personOf(r, issuersFor(this.env)))?.userId === this.name,
       allowAgent: async (agent) => !this.env.AGENT_LIMIT || (await this.env.AGENT_LIMIT.limit({ key: `${this.name}:${agent}` })).success,
       readRequest: readRichRequests(),
+      asUcan: grantAsUcan,
       beforeRequest: (input) => checkHeads(this.svc, input, this.env.GITHUB_TOKEN),
       extra: async (route, { body }) => {
         if (route === "POST /transcribe") return this.transcribe(body.audio);
@@ -286,7 +287,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
 
   /** Spends the grant for a simulated action. */
   async demoUse(event: NostrEvent, act: string, res: string) {
-    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
+    const r = await this.svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, signedIn: true });
     await this.broadcastSnapshot();
     return r.ok ? { ok: true as const, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false as const, reason: r.reason };
   }

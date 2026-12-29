@@ -1,6 +1,7 @@
 {
   "name": "@okayed/core",
   "version": "0.1.0",
+  "private": true,
   "description": "okayed service logic behind provider-neutral ports, with in-memory adapters.",
   "license": "MIT",
   "type": "module",

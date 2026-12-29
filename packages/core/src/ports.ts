@@ -24,6 +24,8 @@ export interface Clock {
 export interface Signer {
   pubkey: string;
   sign(template: EventTemplate): Promise<NostrEvent>;
+  /** ES256K by the same key in its even form, for formats that need plain ECDSA. Without it, UCANs are off. */
+  es256k?(message: Uint8Array): Promise<Uint8Array>;
 }
 
 export interface Randomness {

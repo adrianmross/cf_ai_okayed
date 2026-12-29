@@ -78,9 +78,9 @@ export async function performWithGrant<I>(svc: OkayedService, c: Connector<I>, b
     }
     const token = cred?.token ?? null;
     const facts = c.facts ? await c.facts(input, token) : {};
-    const dry = await svc.verify({ event: body.grant, aud, act: c.act, res, consume: false, facts });
+    const dry = await svc.verify({ event: body.grant, aud, act: c.act, res, consume: false, facts, signedIn: true });
     if (!dry.ok) return { ok: false, stage: "grant", reason: dry.reason };
-    const used = await svc.verify({ event: body.grant, aud, act: c.act, res, consume: true, facts });
+    const used = await svc.verify({ event: body.grant, aud, act: c.act, res, consume: true, facts, signedIn: true });
     if (!used.ok) return { ok: false, stage: "grant", reason: used.reason };
     try {
       const out = await c.perform(input, { token, grant: opened.grant });

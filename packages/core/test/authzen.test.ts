@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Rule } from "@okayed/engine";
+import { publicKeyOf } from "@okayed/grant";
 import { authzenMetadata, authzenUser, HeuristicDrafter, InlineLifecycle, KeySigner, ManualClock, MemoryStore, OkayedService, cryptoRandom, handleApi, settle } from "../src/index.ts";
 
 const NOW = 1_761_735_600;
@@ -39,6 +40,13 @@ async function okayed() {
 }
 
 describe("answering AuthZEN questions", () => {
+  it("counts a use for an agent with a key, since the gateway is signed in", async () => {
+    const t = await okayed();
+    await t.svc.setAgentKey(t.bot.id, publicKeyOf(new Uint8Array(32).fill(5)));
+    await t.svc.setRules([deploys()]);
+    expect((await t.evaluate()).json).toEqual({ decision: true });
+  });
+
   it("says yes when a rule allows it, and counts each yes toward the rule's limit", async () => {
     const t = await okayed();
     await t.svc.setRules([deploys({ budget: { uses: 2 } })]);
