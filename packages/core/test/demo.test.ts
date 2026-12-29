@@ -12,6 +12,7 @@ import {
   cryptoRandom,
   demoTools,
   scriptedModel,
+  scriptedStep,
   settle,
   type DemoBackend,
 } from "../src/index.ts";
@@ -111,5 +112,76 @@ describe("the demo assistant", () => {
     const out = await turn(backend, [{ role: "user", content: "let assistant merge anything in okayed for 2 weeks, up to 30 merges" }]);
     expect(out.text).toMatch(/^Here's the rule I'd add/);
     expect((await svc.snapshot()).cards.find((c) => c.kind === "policy")?.status).toBe("open");
+  });
+
+  it("takes a reply to its own question as the rest of the ask", async () => {
+    const { svc, backend } = setup();
+    await svc.claim();
+    await svc.setRules([]);
+    const asked = await turn(backend, [{ role: "user", content: "pay for my burger" }]);
+    expect(asked.text).toBe("How much may I spend?");
+    await turn(backend, [...asked.messages, { role: "user", content: "$10" }]);
+    const snap = await svc.snapshot();
+    expect(snap.cards.find((c) => c.status === "open")?.draft).toMatchObject({ act: "spend.money", res: ["money:card-1/USD/10"] });
+    expect(JSON.stringify(snap.requests)).toContain("I want to buy burger for you.");
+  });
+});
+
+/** Runs the person's messages through the scripted assistant, keeping its replies; returns its last step. */
+function converse(...said: string[]) {
+  const prompt: Parameters<typeof scriptedStep>[0] = [];
+  let step: ReturnType<typeof scriptedStep> = { text: "" };
+  for (const text of said) {
+    prompt.push({ role: "user", content: [{ type: "text", text }] });
+    step = scriptedStep(prompt);
+    prompt.push({ role: "assistant", content: [{ type: "text", text: "text" in step ? step.text : "Done." }] });
+  }
+  return "text" in step ? step.text : step.input;
+}
+
+describe("the scripted assistant's follow-up questions", () => {
+  const burger = { item: "burger", amount_usd: 10 };
+
+  it.each(["$10", "10", "10 bucks", "up to 10 dollars", "spend $10", "It was $10."])("reads %j as the amount", (reply) => {
+    expect(converse("pay for my burger", reply)).toEqual(burger);
+  });
+
+  it.each(["pay for my burger of $10", "pay $10 for my burger", "buy me a burger for $10", "buy a $10 burger", "spend $10 on a burger, please"])("names the item in %j", (said) => {
+    expect(converse(said)).toEqual(burger);
+  });
+
+  it("asks what to buy when nothing is named, then how much", () => {
+    expect(converse("buy something")).toBe("What should I buy?");
+    expect(converse("buy something", "a burger")).toBe("How much may I spend?");
+    expect(converse("buy something", "a burger", "$10")).toEqual(burger);
+    expect(converse("pay $10", "my burger")).toEqual(burger);
+  });
+
+  it("reads amounts with thousands separators whole", () => {
+    expect(converse("buy a laptop for $1,200")).toEqual({ item: "laptop", amount_usd: 1200 });
+  });
+
+  it("completes merges, comments and deploys too", () => {
+    expect(converse("merge a pull request", "182")).toEqual({ repo: "adrianmross/okayed", number: 182 });
+    expect(converse("merge a pull request", "#9 in matrix")).toEqual({ repo: "adrianmross/matrix", number: 9 });
+    expect(converse("comment saying ship tests", "#7")).toMatchObject({ number: 7 });
+    expect(converse("deploy buzz", "staging")).toEqual({ site: "buzz.dev", environment: "staging" });
+  });
+
+  it("doesn't take other numbers for an answer, and asks again", () => {
+    expect(converse("merge a pull request", "in 5 minutes")).toBe("Which pull request in adrianmross/okayed should I merge?");
+    expect(converse("pay for my burger", "not sure", "$10")).toEqual(burger);
+  });
+
+  it("lets the person change their mind", () => {
+    expect(converse("pay for my burger", "never mind")).toBe("Okay, I won't.");
+    expect(converse("pay for my burger", "never mind", "$10")).toMatch(/^I can read repos/);
+    expect(converse("pay for my burger", "merge #182")).toMatchObject({ number: 182 });
+    expect(converse("pay for my burger", "buy a coffee for $4")).toEqual({ item: "coffee", amount_usd: 4 });
+  });
+
+  it("ignores an amount when it never asked for one", () => {
+    expect(converse("$10")).toMatch(/^I can read repos/);
+    expect(converse("pay for my burger", "$10", "$20")).toMatch(/^I can read repos/);
   });
 });
