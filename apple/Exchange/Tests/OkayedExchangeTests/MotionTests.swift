@@ -50,7 +50,8 @@ import Weave
         let threads = SealThreads(seal)
         #expect(threads.lines.count == 12 && threads.lines[0].share == 0 && threads.lines[11].share == 1)
         let layout = Layout(.open, .lattice)
-        let paths = layout.paths(layout.signs(try #require(Weave.Stream(layout, seal.seal)).frame(0).bits(layout)), steps: 8)
+        let stream = Weave.Stream(layout, seal.seal)
+        let paths = layout.paths(layout.signs(try #require(stream).frame(0).bits(layout)), steps: 8)
         for (line, path) in zip(threads.lines, paths) {
             for (a, b) in zip(Motion().wound(line), path) { #expect(hypot(a.x - b.x, a.y - b.y) < 1e-9) }
         }
