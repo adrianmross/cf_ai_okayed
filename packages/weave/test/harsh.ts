@@ -1,8 +1,10 @@
 // How the reader does on pictures worse than the tests': run with
-// `node packages/weave/test/harsh.ts [trials] [part of a name, or -] [open or even]`.
+// `node packages/weave/test/harsh.ts [trials] [part of a name, or -] [a size, or -] [sharper] [light]`.
+// `sharper` is how many times the detail the camera sees: 1 is a seal 150 pixels out in a picture 640 across, 2 is
+// 300 out in 1280. What's wrong with the picture grows with it, as it would for the same hand, lens and screen.
 // These are drawn pictures, as everything in test/camera.ts is. They show what breaks first, not what a phone does.
 import { streamOf } from "../src/fountain.ts";
-import { frameBits } from "../src/frame.ts";
+import { frameBits, roomOf, type Mending } from "../src/frame.ts";
 import { CUTS, layoutOf, PROFILES, signsOf } from "../src/layout.ts";
 import { readWeave } from "../src/read.ts";
 import { Scanner } from "../src/scan.ts";
@@ -11,7 +13,9 @@ import { bytes, numbers } from "./numbers.ts";
 
 const TRIALS = Number(process.argv[2] ?? 12);
 const ONLY = process.argv[3] === "-" ? undefined : process.argv[3];
-const SIZE = process.argv[4];
+const SIZE = process.argv[4] === "-" ? undefined : process.argv[4];
+const SHARPER = Number(process.argv[5] ?? 1);
+const MENDING = (process.argv[6] ?? "full") as Mending;
 const LOOK = ["seal", "night", "ember", "paper"];
 
 export const HARSH: [string, Partial<Shot>][] = [
@@ -40,17 +44,32 @@ export const HARSH: [string, Partial<Shot>][] = [
   ["a lot of everything", { streak: { by: 5, toward: 1 }, blur: 1.5, bands: { every: 46, depth: 0.4 }, grid: { pitch: 2.3, turn: 0.21, depth: 0.45 }, tilt: 0.6, noise: 12, dim: 0.55, veil: 0.3 }],
 ];
 
-export function shotFor(trial: number, picture: number, over: Partial<Shot>): Shot {
+export function shotFor(trial: number, picture: number, over: Partial<Shot>, by = 1): Shot {
   const next = numbers(1000 + trial * 31 + picture);
   // The hand holding it drifts a little from one picture to the next.
   const pose = numbers(500 + trial);
-  return { width: 640, height: 480, x: 320 + (pose() - 0.5) * 30 + (next() - 0.5) * 4, y: 240 + (pose() - 0.5) * 20 + (next() - 0.5) * 4, r: 150, turn: pose() * 6.28, tilt: 0.15, toward: pose() * 6.28, blur: 0.8, noise: 3, seed: trial * 97 + picture, ...over };
+  const shot: Shot = { width: 640, height: 480, x: 320 + (pose() - 0.5) * 30 + (next() - 0.5) * 4, y: 240 + (pose() - 0.5) * 20 + (next() - 0.5) * 4, r: 150, turn: pose() * 6.28, tilt: 0.15, toward: pose() * 6.28, blur: 0.8, noise: 3, seed: trial * 97 + picture, ...over };
+  if (by === 1) return shot;
+  // The same scene in more pixels: everything measured in pixels grows, but a pixel is still about as sharp and as grainy.
+  return {
+    ...shot,
+    width: Math.round(shot.width * by),
+    height: Math.round(shot.height * by),
+    x: shot.x * by,
+    y: shot.y * by,
+    r: shot.r * by,
+    blur: over.blur ? over.blur * by : shot.blur,
+    streak: shot.streak && { ...shot.streak, by: shot.streak.by * by },
+    bands: shot.bands && { ...shot.bands, every: shot.bands.every * by },
+    grid: shot.grid && { ...shot.grid, pitch: shot.grid.pitch * by },
+  };
 }
 
 function run() {
   console.log(`${"".padEnd(30)} ${"one picture".padStart(14)} ${"four pictures".padStart(14)} ${"ms each".padStart(8)}`);
+  // The two sizes a phone at arm's length reads, unless another is asked for.
   for (const profile of PROFILES) {
-    if (SIZE && profile.name !== SIZE) continue;
+    if (SIZE ? profile.name !== SIZE : profile.lines > 9) continue;
     for (const [name, over] of HARSH) {
       if (ONLY && !name.includes(ONLY)) continue;
       let one = 0;
@@ -59,13 +78,13 @@ function run() {
       let seen = 0;
       for (let trial = 0; trial < TRIALS; trial++) {
         const layout = layoutOf(profile, CUTS[trial % CUTS.length]!);
-        const message = bytes(numbers(trial + 7), profile.name === "open" ? 33 : 79);
-        const signs = signsOf(layout, frameBits(layout, streamOf(layout, message).frame(0)));
+        const message = bytes(numbers(trial + 7), profile.name === "open" && MENDING === "full" ? 33 : roomOf(layout, MENDING).whole);
+        const signs = signsOf(layout, frameBits(layout, streamOf(layout, message, MENDING).frame(0), MENDING));
         const same = (got: Uint8Array | undefined) => !!got && got.length === message.length && got.every((b, i) => b === message[i]);
         const scanner = new Scanner();
         let read = false;
         for (let picture = 0; picture < 4 && !read; picture++) {
-          const p = photograph(layout, signs, LOOKS[LOOK[trial % LOOK.length]!]!, shotFor(trial, picture, over));
+          const p = photograph(layout, signs, LOOKS[LOOK[trial % LOOK.length]!]!, shotFor(trial, picture, over, SHARPER));
           const from = performance.now();
           if (picture === 0) {
             const alone = readWeave(p);

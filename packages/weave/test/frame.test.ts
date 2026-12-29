@@ -30,6 +30,19 @@ describe.each(PROFILES)("a $name weave", (profile) => {
     expect(readFrame(layout, unseen)?.frame).toMatchObject({ body });
   });
 
+  it("carries a fifth more with light mending, and is read without being told which it has", () => {
+    const light = roomOf(layout, "light");
+    expect(light.whole).toBeGreaterThan(room.whole * 1.15);
+    const body = bytes(numbers(9), light.whole);
+    const got = readFrame(layout, soft(frameBits(layout, streamOf(layout, body, "light").frame(0), "light")));
+    expect(got).toMatchObject({ mending: "light", frame: { kind: "whole", body } });
+    // A piece of a moving seal has no check of its own, so neither mending may be taken for the other.
+    for (const mending of ["full", "light"] as const) {
+      const piece = streamOf(layout, bytes(numbers(10), 900), mending).frame(3);
+      expect(readFrame(layout, soft(frameBits(layout, piece, mending)))).toMatchObject({ mending, frame: piece });
+    }
+  });
+
   it("is refused when it isn't a weave's bits at all", () => {
     const next = numbers(6);
     for (let trial = 0; trial < 50; trial++) expect(readFrame(layout, Float32Array.from({ length: layout.bits }, () => next() - 0.5))).toBeUndefined();
@@ -58,8 +71,9 @@ describe.each(PROFILES)("a $name weave", (profile) => {
 
   it("starts over when another message's weaves come by", () => {
     const next = numbers(8);
-    const one = streamOf(layout, bytes(next, 300));
-    const two = bytes(next, 300);
+    // Long enough to be in more pieces than the two that are caught.
+    const one = streamOf(layout, bytes(next, room.part * 4));
+    const two = bytes(next, room.part * 4);
     const gather = new Gather();
     gather.add(one.frame(0));
     gather.add(one.frame(1));
