@@ -119,8 +119,8 @@ public struct Motion: Sendable {
             p.hub = 1
         case let .waiting(since):
             let t = still ? 0 : now.timeIntervalSince(since)
-            let alpha = Self.ghost * (1.35 - 0.35 * cos(t * 1.7))
-            p.strokes = threads.lines.map { SealStroke(points: wound($0, turned: $0.way * t * 0.02), alpha: alpha, width: threads.ink) }
+            let alpha = Self.ghost * (1.25 - 0.25 * cos(t * 1.7))
+            p.strokes = threads.lines.map { SealStroke(points: wound($0), alpha: alpha, width: threads.ink) }
             p.hub = alpha
         case let .gone(since):
             let alpha = Self.ghost * (1 - smooth(now.timeIntervalSince(since) / 0.6))
