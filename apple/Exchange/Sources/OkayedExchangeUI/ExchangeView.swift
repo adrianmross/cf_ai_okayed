@@ -177,20 +177,32 @@
         }
 
         private func question(_ e: Exchange, _ offer: Offer?, _ picks: Bool) -> some View {
-            VStack(spacing: 18) {
-                Words("\(e.other.isEmpty ? "Someone" : e.other) is asking", "They’ll see all of it, with the words you approved it with.")
-                Code(e.code)
-                if let offer {
-                    Group {
-                        if picks {
-                            Menu {
-                                ForEach(offers) { o in Button(o.title, systemImage: o.symbol) { chosen = o.id } }
-                            } label: { row(offer, picks: true) }
-                        } else {
-                            row(offer, picks: false)
-                        }
-                    }
-                    .buttonStyle(.plain)
+            let who = "\(e.other.isEmpty ? "Someone" : e.other) is asking"
+            let what = "They’ll see all of it, with the words you approved it with."
+            return VStack(spacing: 18) {
+                if size.isAccessibilitySize {
+                    // What they'd be showing comes first, where it's seen without scrolling.
+                    Words(who)
+                    choice(offer, picks)
+                    Text(what).multilineTextAlignment(.center)
+                    Code(e.code)
+                } else {
+                    Words(who, what)
+                    Code(e.code)
+                    choice(offer, picks)
+                }
+            }
+        }
+
+        @ViewBuilder private func choice(_ offer: Offer?, _ picks: Bool) -> some View {
+            if let offer {
+                if picks {
+                    Menu {
+                        ForEach(offers) { o in Button(o.title, systemImage: o.symbol) { chosen = o.id } }
+                    } label: { row(offer, picks: true) }
+                        .buttonStyle(.plain)
+                } else {
+                    row(offer, picks: false)
                 }
             }
         }
