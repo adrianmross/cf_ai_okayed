@@ -4,6 +4,9 @@
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { bytesToHex, hexToBytes } from "../packages/grant/src/index.ts";
+import { tapIn } from "../packages/tap/src/index.ts";
+import { PretendCard } from "../packages/tap/src/pretend.ts";
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -60,6 +63,22 @@ const sticker = await open("sticker", "#sticker=0", 390, 844);
 const s = await landed(sticker);
 await shoot(sticker, "sticker");
 check(s.verdict === "named" && /copied/.test(s.words), "a plain sticker names a permission and proves nothing");
+
+// What the iPhone app does with a blank card: carries messages until it's set up, then until the chip has answered.
+const post = async (path, body) => (await fetch(`${WEB}/${path}`, { method: "POST", body: JSON.stringify(body) })).json();
+const blank = new PretendCard();
+const carry = async (path, step) => {
+  while (step.send) step = await post(`${path}/${step.talk}`, { heard: bytesToHex(blank.send(hexToBytes(step.send))) });
+  return step;
+};
+const made = await carry("tags", await post("tags", { uid: bytesToHex(blank.uid), page: "https://trial.example/", which: 1 }));
+check(made.tag?.uid === bytesToHex(blank.uid), "a blank card is set up through a phone");
+const wait = await open("wait", "#tap", 390, 844);
+await wait.waitForTimeout(600);
+const live = await carry("tap", await post("tap", { tap: tapIn(blank.tap()), live: true }));
+check(live.live === true, "its chip answers when asked");
+const w = await landed(wait);
+check(w.verdict === "good" && /Deploy/.test(w.words), "and a waiting screen shows that tap");
 check(errors.length === 0, `no errors on the pages${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();
 process.exit(failed ? 1 : 0);

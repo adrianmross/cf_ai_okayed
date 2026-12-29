@@ -2,7 +2,7 @@
 
 Status: experimental, not reviewed by anyone outside, and not yet tried with a real chip or phone. The code is in
 [`packages/tap`](../packages/tap) (the chip) and [`packages/core/src/tags.ts`](../packages/core/src/tags.ts) (okayed's
-side). The [trial site](../apps/scan) has a card made of software to try it with. okayed's own app has no screens for it.
+side), and [`apple/Tap`](../apple/Tap) reads and sets up cards on an iPhone. The [trial site](../apps/scan) has a card made of software to try it with. okayed's own app has no screens for it.
 
 An NFC card can stand for a permission. Someone holds a phone to it, the phone opens a link, and the page shows the
 permission's seal and whether it's still good. An iPhone XS or later does this [with no app](https://developer.apple.com/documentation/corenfc/adding-support-for-background-tag-reading.md):
@@ -30,7 +30,7 @@ The page has to post it, which means a link preview can't use a tap up.
 | passes radio messages between your card and a far-off reader, live | Works | Works | Works |
 | makes a card that opens a page of their own | Works | Works | The app only asks an okayed it knows |
 
-**A live check** needs a native app, and okayed's isn't finished. okayed picks a random number, the chip answers it with
+**A live check** needs a native app; `apple/Tap` is the part of okayed's that does it. okayed picks a random number, the chip answers it with
 its key, and the phone carries the messages without learning anything. A web page can't do it.
 
 Nothing here stops the third row. A person looking at who's holding the card does.
@@ -96,6 +96,7 @@ A removed card stops working at once and keeps its keys, so the same okayed can 
 pnpm --filter @okayed/tap test       # NXP's worked examples, and a card made of software
 pnpm --filter @okayed/core test
 pnpm --filter @okayed/scan build && node scripts/e2e-tap.mjs
+swift test --package-path apple/Tap   # everything but the antenna
 ```
 
 The link's encryption and MAC, the session's keys, the file's settings and the new key's checksum match NXP's worked

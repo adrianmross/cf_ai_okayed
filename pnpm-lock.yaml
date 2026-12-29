@@ -128,6 +128,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
+      '@okayed/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@okayed/design':
         specifier: workspace:*
         version: link:../../packages/design
