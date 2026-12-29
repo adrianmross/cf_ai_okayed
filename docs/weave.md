@@ -346,9 +346,9 @@ The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its c
   hand moving 10 pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim
   picture with heavy grain, where the middle's edge is lost.
 - `fine` and `dense` trade reach for room. The same shake or soft focus costs them more, since their lines are closer
-  together: on the same bench in pictures twice as sharp, `fine` reads 56 of 138. It reads every clean, tipped and
-  banded picture and loses the ones a hand moved in. Nobody has shown either to a real lens yet, where focus at close
-  range and a screen's own pixels will matter most.
+  together: on the same bench in pictures twice as sharp, `fine` reads 56 of 138 and `dense` 53. They read every
+  clean and banded picture and nearly every tipped one, and lose the ones a hand moved in. Nobody has shown either
+  to a real lens yet, where focus at close range and a screen's own pixels will matter most.
 - The camera's zoom has only been tried with a stand-in for a camera, in a browser on a laptop. On a phone with
   several lenses a page can't say which lens a zoom uses.
 - The pace of a moving seal was chosen on the bench. A phone's shutter reads a picture row by row, which the bench
