@@ -24,14 +24,17 @@ export interface View {
 }
 
 export interface Seen {
-  /** What this picture was read as, if a seal was in it, placed in the camera's whole picture. It has a `frame` when its lines were read. */
+  /**
+   * What this picture was read as, if a seal was in it, placed in the camera's whole picture. It has a `frame` when
+   * its lines were read. While a moving seal changes from one weave to the next, it's where the seal was last read.
+   */
   reading?: Reading;
   /** How much of the message is in, from 0 to 1. */
   progress: number;
   /** The message, once every piece is in. It stays until `reset`. */
   message?: Uint8Array;
-  /** What would help when nothing was read: the seal nearer the camera, a steadier hand, or more light. */
-  hint?: "closer" | "steady" | "light";
+  /** What would help when nothing was read: the seal nearer the camera, all of it in the picture, a steadier hand, or more light. */
+  hint?: "closer" | "centre" | "steady" | "light";
 }
 
 /** A seal that's lost for this many pictures is looked for afresh. */
@@ -47,10 +50,38 @@ const GAP = 8;
 const FAR = 0.14;
 /** A picture with nothing like a seal in it, whose brightness averages under this out of 255, is too dark to tell. */
 const DARK = 25;
+/**
+ * For a camera that can zoom. A seal that reaches less than `SMALL` of the picture's shorter side is worth bringing
+ * nearer, to `FILLS`; one that reaches more than `SPILLS` has its outer lines at the picture's edge or past it.
+ */
+const SMALL = 0.3;
+const FILLS = 0.38;
+const SPILLS = 0.48;
+/** No more of a change than this at once: a seal that's small in the picture is only roughly measured. */
+const STEP = 2.5;
+/** Room left round a seal when it's brought nearer, as a share of its reach. */
+const ROUND = 1.15;
 
 /** All of a camera's picture, small enough to find a seal in quickly: what a scanner asks for until it has found one. */
 export function wholeView(width: number, height: number): View {
   return { x: 0, y: 0, w: width, h: height, by: Math.max(1, Math.max(width, height) / WHOLE) };
+}
+
+/**
+ * How much a camera's own zoom should change for a seal it found and couldn't read: over 1 to bring a small one
+ * nearer, under 1 for one that spills past the picture, and 1 to leave it be. Zoom grows a picture about its middle,
+ * so a seal off to one side can only come so near before it leaves the picture.
+ */
+export function zoomFor(reading: Reading, width: number, height: number): number {
+  const r = reachOf(reading.pose);
+  const side = Math.min(width, height);
+  if (r > SPILLS * side) return Math.max(1 / STEP, (FILLS * side) / r);
+  if (r >= SMALL * side) return 1;
+  const x = Math.abs(reading.pose[2] - width / 2);
+  const y = Math.abs(reading.pose[5] - height / 2);
+  const by = Math.min(STEP, (FILLS * side) / r, width / 2 / (x + r * ROUND), height / 2 / (y + r * ROUND));
+  // A little nearer isn't worth losing a moment's pictures to the change.
+  return by > 1.25 ? by : 1;
 }
 
 export class Scanner {
@@ -60,14 +91,17 @@ export class Scanner {
   /** Where the small picture showed something like a seal that it couldn't read: looked at sharp next. */
   private near: { x: number; y: number; r: number } | undefined;
   private missed = 0;
+  /** Pictures in a row with nothing like a seal in them. */
+  private blank = 0;
   /** Pictures since one was read. */
   private unread = LOST + 1;
   /** The last weave read was one of several. */
   private moving = false;
   /** What unread pictures of one seal made of its bits, added up, and how many of them. */
   private sum: { of: string; soft: Float32Array; count: number } | undefined;
-  /** The shorter side of the camera's picture. */
-  private side = 0;
+  /** The camera's picture, as `view` was last told it. */
+  private width = 0;
+  private height = 0;
   private options: ReadOptions;
 
   constructor(options: ReadOptions = {}) {
@@ -79,7 +113,8 @@ export class Scanner {
    * canvas does it in one `drawImage`, without the page ever reading the whole picture.
    */
   view(width: number, height: number): View {
-    this.side = Math.min(width, height);
+    this.width = width;
+    this.height = height;
     const at = this.last ? { x: this.last.pose[2], y: this.last.pose[5], r: reachOf(this.last.pose) } : this.near;
     if (at) {
       const half = at.r * 1.5;
@@ -93,7 +128,16 @@ export class Scanner {
         return { x, y, w, h, by: Math.max(1, Math.max(w, h) / PART, gap / GAP) };
       }
     }
-    return wholeView(width, height);
+    // Nothing yet. A seal held far off is too small to make out in the whole picture made small, and the person is
+    // pointing the camera at it: so between looks at the whole picture, the middle is looked at sharper, and then
+    // the very middle as sharp as the camera has it.
+    const all = wholeView(width, height);
+    const side = Math.min(width, height);
+    const turn = this.blank % 3;
+    const across = turn === 1 ? side : Math.min(side, WHOLE);
+    const by = Math.max(1, across / WHOLE);
+    if (turn === 0 || by > all.by / 1.3) return all;
+    return { x: Math.floor((width - across) / 2), y: Math.floor((height - across) / 2), w: across, h: across, by };
   }
 
   /**
@@ -115,11 +159,15 @@ export class Scanner {
     const reading = found && whole(found);
     const looked = this.near;
     this.near = undefined;
+    this.blank = reading ? 0 : this.blank + 1;
     const seen = (): Seen => ({ reading, progress: this.gather.progress, message: this.gather.message, hint: reading?.frame ? undefined : this.hint(picture, view, reading) });
+    // A moving seal between two weaves is being read well enough: there's nothing to tell the person, and it's shown
+    // where it was last read.
+    const kept = (): Seen => ({ reading: this.last && { ...this.last, frame: undefined, fixed: undefined }, progress: this.gather.progress, message: this.gather.message });
     if (stay && reading && !reading.frame) {
       // Its lines were between two weaves, which says nothing true of where it lies: the last good pose is kept.
       this.unread++;
-      return seen();
+      return kept();
     }
     if (reading && !reading.frame && reading.match > 0.5) this.add(reading);
     if (reading?.frame) {
@@ -143,7 +191,7 @@ export class Scanner {
       // lines may be too fine for it. The same place is looked at sharp next, once.
       if (reading && !this.last && !looked && by > 1.2) this.near = { x: reading.pose[2], y: reading.pose[5], r: reachOf(reading.pose) };
     }
-    return seen();
+    return stay && this.last && !reading?.frame ? kept() : seen();
   }
 
   private hint(picture: Picture, view: View, reading: Reading | undefined): Seen["hint"] {
@@ -155,8 +203,16 @@ export class Scanner {
       count++;
     }
     if (!reading) return count && sum / count < DARK ? "light" : undefined;
-    if (reading.match <= 0.5 && !this.near) return undefined;
-    return reachOf(reading.pose) < FAR * (this.side || Math.min(view.w, view.h)) ? "closer" : "steady";
+    const width = this.width || view.w;
+    const height = this.height || view.h;
+    const [x, y, r] = [reading.pose[2], reading.pose[5], reachOf(reading.pose)];
+    if (reading.match <= 0.5 && !this.near) {
+      // Hardly a seal, in a picture as sharp as the camera has it: if it is one, it's too far off to tell.
+      return view.w / picture.width <= 1.2 && r < FAR * Math.min(width, height) ? "closer" : undefined;
+    }
+    // Part of it is past the picture's edge, and no steadier hand will bring that back.
+    if (x - r < 0 || y - r < 0 || x + r > width || y + r > height) return "centre";
+    return r < FAR * Math.min(width, height) ? "closer" : "steady";
   }
 
   /**
@@ -178,12 +234,26 @@ export class Scanner {
     reading.fixed = got.fixed;
   }
 
+  /**
+   * The camera's picture is of somewhere else now, as when its zoom changed: the seal is looked for afresh. What was
+   * read of it is kept.
+   */
+  moved(): void {
+    this.last = undefined;
+    this.near = undefined;
+    this.missed = 0;
+    this.blank = 0;
+    this.unread = LOST + 1;
+    this.sum = undefined;
+  }
+
   /** Forgets what it has, to read another seal. */
   reset(): void {
     this.gather = new Gather();
     this.last = undefined;
     this.near = undefined;
     this.missed = 0;
+    this.blank = 0;
     this.unread = LOST + 1;
     this.moving = false;
     this.sum = undefined;
