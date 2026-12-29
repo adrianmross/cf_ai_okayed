@@ -1,13 +1,13 @@
 "use client";
 
-import { frameBits, hubOf, inkOf, layoutOf, reachOf, signsOf, weaveLie, wholeView, type Reading, type Seen, type View } from "@/lib/okayed/weave";
+import { frameBits, hubOf, layoutOf, reachOf, signsOf, weaveLie, wholeView, type Reading, type Seen, type View } from "@/lib/okayed/weave";
 import { ScanLineIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { actionMeta } from "@/components/okayed/actions";
 import { Figure, type FigureProps, type Place } from "@/components/okayed/figure";
-import { proofAt, proofLie, proofLines, proofModel, type ProofOf } from "@/components/okayed/proof-model";
+import { proofAt, proofInk, proofLie, proofLines, proofModel, type ProofOf } from "@/components/okayed/proof-model";
 import { pathOf, type SealStatus } from "@/components/okayed/seal-model";
 import { sealReader } from "@/components/okayed/seal-reader";
 
@@ -58,7 +58,7 @@ export function ProofSeal({ status = "active", lands, className, ...of }: ProofS
           <linearGradient id={id} x1="0" y1="0" x2="0.6" y2="1"><stop style={{ stopColor: "var(--tile-from)" }} /><stop offset="1" style={{ stopColor: "var(--tile-to)" }} /></linearGradient>
         </defs>
         <path d={pathOf(model.edge.map(([x, y]) => [x * 100, y * 100]))} style={good ? { fill: `url(#${id})` } : { stroke: colour, strokeWidth: 1.5 }} />
-        <path ref={lines} d={drawn(proofLines(model, model.signs(0)))} style={{ stroke: good ? "white" : colour, strokeWidth: inkOf(model.layout) * model.reach }} />
+        <path ref={lines} d={drawn(proofLines(model, model.signs(0)))} style={{ stroke: good ? "white" : colour, strokeWidth: proofInk(model) }} />
         <circle r={r} style={{ fill: good ? "var(--tile-to)" : "none", stroke: good ? "white" : colour, strokeWidth: 1.15 * model.reach }} />
       </svg>
       <Icon className="relative" style={{ color: good ? "white" : colour, width: `${model.hub * 62}%`, height: `${model.hub * 62}%` }} strokeWidth={2.2} />
@@ -77,7 +77,7 @@ export function PlainSeal({ bytes, className }: { bytes: Uint8Array; className?:
     <span aria-hidden="true" className={cn("okayed-challenge relative inline-grid size-40 shrink-0 place-items-center", className)}>
       <svg viewBox="-102 -102 204 204" className="absolute inset-0 size-full" fill="none" stroke="currentColor" strokeLinejoin="round">
         <circle r={100} strokeWidth={1.5} />
-        <path d={drawn(proofLines(model, model.signs(0)))} strokeWidth={inkOf(model.layout) * model.reach} />
+        <path d={drawn(proofLines(model, model.signs(0)))} strokeWidth={proofInk(model)} />
         <circle r={100 * model.hub} strokeWidth={1.15 * model.reach} />
       </svg>
       <ScanLineIcon className="relative" style={{ width: `${model.hub * 62}%`, height: `${model.hub * 62}%` }} strokeWidth={2.2} />

@@ -1,7 +1,7 @@
 # Seals a camera can read (weave, v0)
 
-Status: experimental. The format may change, nothing here has had an outside review, and it has been read from drawn
-pictures and browser screenshots only, not yet through a phone's camera.
+Status: experimental. The format may change and nothing here has had an outside review. The reader is tuned on drawn
+pictures and browser screenshots. It has been tried through one phone's camera and not measured there.
 
 A permission's seal can carry a proof in its own lines. There is no QR code in it and no grid of dots: each line leans
 a little out or in along its way round, and each lean is a bit. One full set of leans is a **weave**. Only okayed's
@@ -27,10 +27,24 @@ With the whole seal 1 out from its middle:
   mirrored. A reader matches it to learn the seal's rotation, whether the picture is mirrored, and whether the lines
   are lighter or darker than what's under them.
 
-| Size | Lines | Cells on a line | Bits | Bytes | Of them parity | A still seal holds | Smallest on a screen |
+| Size | Lines | Cells on a line | Bits | Bytes | Of them parity | A still seal holds | With light mending |
 |---|---|---|---|---|---|---|---|
-| `open` | 12 | 48 | 528 | 66 | 22 | 40 bytes | about 180 px |
-| `even` | 18 | 60 | 1020 | 127 | 44 | 79 bytes | about 260 px |
+| `open` | 12 | 48 | 528 | 66 | 22 | 40 bytes | 48 |
+| `even` | 18 | 60 | 1020 | 127 | 44 | 79 bytes | 97 |
+| `fine` | 24 | 72 | 1656 | 207 | 70 | 133 bytes | 161 |
+| `dense` | 32 | 96 | 2976 | 372, in two blocks | 128 | 239 bytes | 291 |
+
+What a size holds grows with the square of how many pixels the camera puts across the seal, because both the lines
+and the cells along them get finer. `open` and `even` read from a phone at arm's length. `fine` wants the seal to
+fill a good part of the picture, and `dense` wants it close and in focus: in drawn pictures it needs about 600 pixels
+across the seal. A seal takes the coarsest of `open`, `even` and `fine` that holds its bytes; `dense` has to be asked
+for (`size="dense"`). A size finer again (40 lines, 120 cells, 382 bytes) was tried and read half the time on clean
+drawn pictures, so it isn't offered.
+
+On a screen `open` reads from about 180 px across and `even` from about 260 px.
+
+Lines are drawn 1.15 thick with the seal 100 out, and never more than 0.42 of the gap to the next line, so finer
+sizes have thinner lines (`inkOf`).
 
 A cut is what the lines do besides carry bits. `rings` never touch, `lattice` is the figure's crossing weave and
 `flower` is petals inside petals. An app can pass a cut of its own (`swing`, `petals`, `cross`) and must give its
@@ -49,15 +63,24 @@ Bits are laid along the lines from the second line outward, each byte from its t
 | then | | The piece or mix, from 6 |
 | last | Reed-Solomon parity over GF(256), about a third of the weave | The same |
 
-The whole block is XORed with a fixed xorshift sequence, so no line is ever plain. A weave reads with a sixth of its
-bytes wrong or a third of them marked as unsure. Four parity bytes are never spent on mending. They are a check, so a
-picture that isn't a weave doesn't mend into one.
+A weave of more than 255 bytes (`dense`) is two blocks of equal size, each with its own parity. The data above is
+split evenly between them, a whole message's length takes two bytes (3 and 4, the message from 5), and the blocks'
+bytes are laid in turn, one from each, so a smudge costs both a little.
+
+The bytes are XORed with a fixed xorshift sequence, so no line is ever plain. A weave reads with a sixth of its
+bytes wrong or a third of them marked as unsure. Four parity bytes in each block are never spent on mending. They
+are a check, so a picture that isn't a weave doesn't mend into one.
+
+Mending comes in two strengths. `full` spends 0.34 of each block on parity, rounded to an even number of bytes, and
+is what a seal gets unless it asks. `light` spends 0.2 and carries a fifth more, for a seal shown large on a clean
+screen. Nothing in the weave says which it has: a reader tries `full`, which mends more, then `light`.
 
 A message that doesn't fit makes a seal that moves. Its length (two bytes) and the message are cut into pieces. Weaves
 0 to `of - 1` are the pieces in order, and every weave after is the XOR of a set of pieces that anyone can work out
 from its number (`piecesOf`). A reader keeps whatever it catches, in any order, and has the message once what it has
 pins every piece down: usually one or two weaves more than there are pieces. On a screen each weave is held for 0.11 s
-and takes 0.06 s to lean into the next.
+and takes 0.06 s to lean into the next. A seal that moves is drawn in the `even` size, 77 bytes a weave: a signed
+permission of 480 bytes is 7 weaves.
 
 ## What a seal says
 
@@ -221,14 +244,37 @@ for `bad`, a fade to grey for `old`, or back into the seal for `named`, which pr
 under it. `SealScanner` is the camera alone.
 
 Without React, `Scanner` from `@okayed/weave` takes pictures (`{ width, height, data }`, RGBA) and returns the message
-once it has all of it.
+once it has all of it. A camera's picture is far larger than finding a seal needs, so the scanner says what it wants
+to be shown next:
+
+```ts
+const view = scanner.view(video.videoWidth, video.videoHeight); // all of it made small, or just the seal's part
+canvas.width = Math.round(view.w / view.by);
+canvas.height = Math.round(view.h / view.by);
+ctx.drawImage(video, view.x, view.y, view.w, view.h, 0, 0, canvas.width, canvas.height);
+const seen = scanner.see(ctx.getImageData(0, 0, canvas.width, canvas.height), view);
+```
+
+Until a seal is found that's the whole picture, at most 720 pixels on its longer side. Once one is found it's only
+the part the seal is in, as sharp as the camera has it, so a look costs the same whatever the camera's size and a
+fine seal gets all the detail there is. `seen.reading.pose` is always in the camera's own pixels. `seen.hint` says
+what would help when a seal is found and can't be read: `closer`, `steady` or `light`. `SealScanner` does this in a
+worker, so the page stays smooth, and falls back to the page itself where a worker can't start.
 
 The reader looks for a calm disc in busy texture, fits an ellipse to the disc's edge for the seal's tilt, matches the
 bearing line, then follows each line out from the one before it. A seal that's small in the picture is enlarged
 first. In drawn camera pictures the small size reads from about 190 px across and the larger from about 220 px.
 
-In video the scanner starts from where the seal was a frame ago: about 0.08 s, against 0.2 to 0.4 s to find one afresh
-on a laptop. A picture that's busy all over, as a flickering screen or a screen's own grid of pixels makes it, has
+To tell the four sizes apart it tries each on its few inner lines only, in a ground just large enough to hold them,
+and makes a full ground for the likeliest. Two cheaper ways of guessing the size from the picture were tried first
+(counting lines along rays from the middle, and looking for the gap at which a ray agrees with itself) and neither
+was right often enough: lines that lean toward each other merge.
+
+In video the scanner starts from where the seal was a frame ago: about 0.02 to 0.08 s, against 0.2 to 0.4 s to find
+one afresh on a laptop. If the hand moved half a gap or more, small steps from the old pose stop short, so the old
+pose is slid about within a gap every way and the best place is taken. A moving seal can't be read while it leans
+from one weave into the next. Once the scanner knows a seal moves it waits those pictures out where the seal is,
+instead of searching the whole picture again, which used to cost more than the weave it missed. A picture that's busy all over, as a flickering screen or a screen's own grid of pixels makes it, has
 its floor of busyness taken off before the seal is looked for. Pictures of a still seal that each fall short are added up and read together. `within` is a time limit
 for one picture, so a page can keep its camera smooth.
 
@@ -265,16 +311,28 @@ pnpm --filter @okayed/weave test        # drawn pictures: tilt, blur, grain, gla
 node scripts/seal-check.ts out/         # real seals in Chromium, tipped and out of focus, read back and verified
 node scripts/e2e-seal.mjs http://localhost:8787   # the app in two windows, one showing a seal to the other's camera
 node packages/weave/test/harsh.ts 6     # a bench, not a test: 23 kinds of worse picture, and how many of each read
+node packages/weave/test/harsh.ts 6 - dense 2   # the same for one size, in pictures twice as sharp
+node packages/weave/test/moving.ts 6 even       # how long a moving seal takes, on a clock kept by hand
 ```
+
+`moving.ts` draws what a camera would catch of a seal that changes every 0.17 s, a new picture every thirtieth of a
+second, and charges each look twice what it cost on the machine running it, since a phone is slower. A signed
+permission of 480 bytes took 4.4 s before the reader waited out the changes, 2.9 s after, and takes 1.9 s in the
+`even` size (3.1 s in `open`, 1.8 s in `fine`, 2.6 s in `dense`, whose looks are slow).
 
 The last one needs the app running (`pnpm dev:local`) and isn't in CI yet. Its camera is a canvas, not a lens.
 
 ## Limits
 
-- Not yet read through a real camera. Expect the reader to need tuning.
-- On the bench of worse pictures, 96 of 138 read in the small size and 84 in the large. What still fails: a hand
-  moving 10 pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim picture
-  with heavy grain, where the middle's edge is lost.
+- Tried through one phone's camera and not measured there. Expect the reader to need tuning on real photos.
+- On the bench of worse pictures, 96 of 138 read in `open` and 85 in `even`. What still fails: a hand moving 10
+  pixels during the shot, bands or a grid about as fine as the lines themselves, and a very dim picture with heavy
+  grain, where the middle's edge is lost.
+- `fine` and `dense` trade reach for room. The same shake or soft focus costs them more, since their lines are closer
+  together: with the picture twice as sharp, `fine` does about what `open` does on a picture half that. Nobody has
+  shown either to a real lens yet, where focus at close range and a screen's own pixels will matter most.
+- `SealScanner` asks the camera for 1920 by 1080. A camera that gives four times that would make a size finer than
+  `dense` readable; whether phones keep such a stream smooth in a page hasn't been tried.
 - Finding a seal that's in view but too small or blurred to read costs 0.2 to 0.4 s a picture on a laptop, and more
   on a phone.
 - Asking first doesn't stop someone who passes both the challenge and the answer along, unless the holder reads the
