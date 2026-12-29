@@ -6,9 +6,20 @@ Bluetooth and NFC parts plug in. Every folder is a Swift package of its own, but
 | Folder | What it is |
 |---|---|
 | [`Weave`](Weave) | A seal's lines and the reader, as in [`packages/weave`](../packages/weave), in Swift. No dependencies, runs on Linux too |
+| [`Proof`](Proof) | Checks a seal with okayed's own checker, `packages/grant` and `packages/proofs`, bundled and run in JavaScriptCore |
 | [`Exchange`](Exchange) | A proof from one phone to another over Bluetooth, and the screen both show ([docs/exchange.md](../docs/exchange.md)) |
+| [`Tap`](Tap) | Reads an NFC card that stands for a permission |
+| [`App`](App) | The app: camera, result, and the parts above |
 
 iOS 18 or later, Swift 6.
+
+## Running it
+
+Open `App/okayed.xcodeproj`. Your team, a name for the app and the trial site's address go in `App/Local.xcconfig`,
+which git leaves out; `App/App.xcconfig` lists what can go there. Reading cards needs a paid developer account; the rest
+doesn't. The simulator has no camera, so the scanner needs a phone.
+
+`Proof/Sources/Proof/Resources/check.js` is built from `Proof/script`: `pnpm --filter @okayed/apple-check build`.
 
 ## Drawing a seal
 

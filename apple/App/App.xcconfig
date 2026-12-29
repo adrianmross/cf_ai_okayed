@@ -1,0 +1,14 @@
+// What every build shares. Your own team, name for the app and trial site go in Local.xcconfig, which git leaves out:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   OKAYED_BUNDLE_ID = com.example.okayed
+//   OKAYED_SITE = my-mac.my-tailnet.ts.net:8444
+//   OKAYED_ENTITLEMENTS = NFC.entitlements        // reading cards needs a paid developer account
+
+OKAYED_BUNDLE_ID = com.example.okayed
+OKAYED_SITE =
+OKAYED_ENTITLEMENTS =
+#include? "Local.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(OKAYED_BUNDLE_ID)
+CODE_SIGN_ENTITLEMENTS = $(OKAYED_ENTITLEMENTS)

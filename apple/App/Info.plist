@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>okayed</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To read a permission's seal.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>To get a proof from the phone whose seal you scanned, or give one.</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>To check a card that stands for a permission.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+	</array>
+	<key>OkayedSite</key>
+	<string>$(OKAYED_SITE)</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+</dict>
+</plist>

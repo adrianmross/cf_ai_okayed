@@ -89,7 +89,7 @@ private struct Made: Decodable {
   let layout = Layout(.even, .lattice)
   let message = (0..<300).map { _ in UInt8.random(in: 0...255, using: &random) }
   let stream = Stream(layout, message)!
-  var scanner = Scanner()
+  var scanner = SealScanner()
   var got: Seen?
   for n in 0..<12 where got?.message == nil {
     var shot = Shot()
@@ -114,11 +114,51 @@ private struct Made: Decodable {
     let plain = Picture(width: w, height: h, data: [UInt8](repeating: 200, count: w * h * 4))
     let noisy = Picture(width: w, height: h, data: (0..<(w * h * 4)).map { _ in UInt8.random(in: 0...255, using: &random) })
     for p in [plain, noisy] {
-      var scanner = Scanner()
+      var scanner = SealScanner()
       for _ in 0..<2 {
         let view = scanner.view(w, h)
         #expect(scanner.see(viewed(p, view), view).message == nil)
       }
+    }
+  }
+}
+
+@Test func `reads a seal in a phone's own kind of picture`() {
+  var random = Numbers(17)
+  let layout = Layout(.even, .flower)
+  let body = (0..<79).map { _ in UInt8.random(in: 0...255, using: &random) }
+  var shot = Shot()
+  (shot.width, shot.height, shot.x, shot.y, shot.r) = (1920, 1080, 1100, 500, 300)
+  let drawn = photograph(layout, layout.signs(Stream(layout, body)!.frame(0).bits(layout)), .seal, shot)
+  // Rows with a little room at their ends, as a camera's have.
+  let row = 1984
+  var luma = [UInt8](repeating: 0, count: row * 1080)
+  var chroma = [UInt8](repeating: 0, count: row * 540)
+  for y in 0..<1080 {
+    for x in 0..<1920 {
+      let at = (y * 1920 + x) * 4
+      let (r, g, b) = (Float(drawn.data[at]), Float(drawn.data[at + 1]), Float(drawn.data[at + 2]))
+      let l = 0.2126 * r + 0.7152 * g + 0.0722 * b
+      luma[y * row + x] = UInt8(l)
+      if x % 2 == 0 && y % 2 == 0 {
+        chroma[y / 2 * row + x] = UInt8(max(0, min(255, (b - l) / 1.8556 + 128)))
+        chroma[y / 2 * row + x + 1] = UInt8(max(0, min(255, (r - l) / 1.5748 + 128)))
+      }
+    }
+  }
+  luma.withUnsafeBufferPointer { l in
+    chroma.withUnsafeBufferPointer { c in
+      let picture = CameraPicture(width: 1920, height: 1080, luma: l.baseAddress!, lumaRow: row, chroma: c.baseAddress!, chromaRow: row)
+      let whole = picture.shown(View(x: 0, y: 0, w: 1920, h: 1080, by: 1))
+      // A light, plain corner comes back the colour it was, near enough.
+      for c in 0..<3 { #expect(abs(Int(whole.data[(20 * 1920 + 20) * 4 + c]) - Int(drawn.data[(20 * 1920 + 20) * 4 + c])) < 14) }
+      var scanner = SealScanner()
+      var got: Seen?
+      for _ in 0..<2 where got?.message == nil {
+        let view = scanner.view(1920, 1080)
+        got = scanner.see(picture.shown(view), view)
+      }
+      #expect(got?.message == body)
     }
   }
 }

@@ -38,7 +38,8 @@ private let gapPixels = 8.0
 private let far = 0.14
 private let tooDark: Float = 25
 
-public struct Scanner: Sendable {
+/// Named so as not to be taken for Foundation's Scanner.
+public struct SealScanner: Sendable {
   private var gather = Gather()
   private var last: Reading?
   /// Where the small picture showed something like a seal that it couldn't read: looked at sharp next.
@@ -162,5 +163,5 @@ public struct Scanner: Sendable {
   }
 
   /// Forgets what it has, to read another seal.
-  public mutating func reset() { self = Scanner(options) }
+  public mutating func reset() { self = SealScanner(options) }
 }

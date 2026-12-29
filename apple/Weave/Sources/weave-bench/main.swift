@@ -69,7 +69,7 @@ func moving() {
     shot.turn = Double.random(in: 0...6.28, using: &random)
     shot.tilt = 0.15
     shot.toward = Double.random(in: 0...6.28, using: &random)
-    var scanner = Scanner()
+    var scanner = SealScanner()
     let start = Double.random(in: 0...each, using: &random)
     var clock = start
     while clock - start < 20 {

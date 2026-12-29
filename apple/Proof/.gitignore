@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+Package.resolved
+script/node_modules/
