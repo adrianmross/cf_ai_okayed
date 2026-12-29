@@ -1,13 +1,15 @@
 // How long a moving seal takes to read, as a camera would catch it: run with
-// `node packages/weave/test/moving.ts [trials] [size] [hold] [change] [slow] [bytes] [sharper]`.
+// `node packages/weave/test/moving.ts [trials] [size] [hold] [change] [slow] [bytes] [sharper] [shutter]`.
 // A clock is kept by hand. The seal holds each weave for `hold` seconds and takes `change` to become the next; the
 // camera has a new picture every thirtieth of a second, and the scanner takes the newest one whenever it's free. A
 // look costs what it cost here times `slow`, since a phone is slower than this machine. The scanner is shown the views
-// it asks for, as a canvas would draw them, of a picture `sharper` times the tests' 640 across. Drawn pictures, not a phone.
+// it asks for, as a canvas would draw them, of a picture `sharper` times the tests' 640 across. With a `shutter`, in
+// seconds, a picture is what the seal showed over that long, so a change that falls inside it is smeared. Drawn
+// pictures, not a phone.
 import { streamOf, signsAt } from "../src/fountain.ts";
 import { between, CUTS, layoutOf, PROFILES } from "../src/layout.ts";
 import { Scanner } from "../src/scan.ts";
-import { LOOKS, photograph, viewed, type Shot } from "./camera.ts";
+import { LOOKS, photograph, viewed, type Picture, type Shot } from "./camera.ts";
 import { shotFor } from "./harsh.ts";
 import { bytes, numbers } from "./numbers.ts";
 
@@ -20,9 +22,24 @@ export interface Moving {
   slow: number;
   bytes: number;
   sharper?: number;
+  /** How long the shutter is open, in seconds. Left out, a picture is one instant. */
+  shutter?: number;
   over?: Partial<Shot>;
   /** Stop after this many seconds on the clock. */
   most?: number;
+}
+
+/** The mean of a few pictures: what a shutter open across all of them would have caught. */
+function exposed(pictures: Picture[]): Picture {
+  const first = pictures[0]!;
+  if (pictures.length === 1) return first;
+  const data = new Uint8ClampedArray(first.data.length);
+  for (let i = 0; i < data.length; i++) {
+    let sum = 0;
+    for (const p of pictures) sum += p.data[i]!;
+    data[i] = sum / pictures.length;
+  }
+  return { data, width: first.width, height: first.height };
 }
 
 /** One moving seal read from start to finish: seconds on the clock, looks taken, and how many of them read a weave. */
@@ -49,7 +66,9 @@ export function watch(trial: number, m: Moving): { seconds: number; looks: numbe
   while (clock - start < (m.most ?? 30)) {
     // The newest picture is the last thirtieth of a second's.
     const taken = Math.floor(clock * 30) / 30;
-    const p = photograph(layout, at(taken) as never, LOOKS[LOOK[trial % LOOK.length]!]!, shotFor(trial, looks, m.over ?? {}, m.sharper ?? 1));
+    const shot = shotFor(trial, looks, m.over ?? {}, m.sharper ?? 1);
+    const open = m.shutter ? [1, 0.5, 0].map((back) => taken - back * m.shutter!) : [taken];
+    const p = exposed(open.map((t) => photograph(layout, at(Math.max(0, t)) as never, LOOKS[LOOK[trial % LOOK.length]!]!, shot)));
     const view = scanner.view(p.width, p.height);
     const shown = viewed(p, view);
     const from = performance.now();
@@ -69,7 +88,7 @@ export function watch(trial: number, m: Moving): { seconds: number; looks: numbe
 
 function run() {
   const trials = Number(process.argv[2] ?? 6);
-  const m: Moving = { size: process.argv[3] ?? "open", hold: Number(process.argv[4] ?? 0.11), change: Number(process.argv[5] ?? 0.06), slow: Number(process.argv[6] ?? 2), bytes: Number(process.argv[7] ?? 480), sharper: Number(process.argv[8] ?? 1) };
+  const m: Moving = { size: process.argv[3] ?? "open", hold: Number(process.argv[4] ?? 0.07), change: Number(process.argv[5] ?? 0.04), slow: Number(process.argv[6] ?? 2), bytes: Number(process.argv[7] ?? 480), shutter: Number(process.argv[9] ?? 0) || undefined, sharper: Number(process.argv[8] ?? 1) };
   let seconds = 0, looks = 0, read = 0, ms = 0, done = 0, pieces = 0;
   for (let trial = 0; trial < trials; trial++) {
     const w = watch(trial, m);

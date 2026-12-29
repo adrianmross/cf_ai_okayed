@@ -3,8 +3,8 @@ import { Gather, streamOf } from "../src/fountain.ts";
 import { frameBits, type Frame } from "../src/frame.ts";
 import { frameBits as bitsOf, roomOf } from "../src/frame.ts";
 import { between, CUTS, layoutOf, PROFILES, signsOf, type Layout } from "../src/layout.ts";
-import { readWeave, type Reading } from "../src/read.ts";
-import { Scanner } from "../src/scan.ts";
+import { readWeave, type Pose, type Reading } from "../src/read.ts";
+import { Scanner, zoomFor } from "../src/scan.ts";
 import { LOOKS, photograph, viewed, type Look, type Shot } from "./camera.ts";
 import { bytes, numbers } from "./numbers.ts";
 
@@ -286,7 +286,7 @@ describe("a camera much sharper than a seal needs", () => {
   // What a canvas would draw for each view the scanner asks for, from a camera picture 1280 by 960.
   const through = (layout: Layout, frames: (look: number) => ReturnType<typeof signsOf> | Float32Array[], look: string, most: number) => {
     const scanner = new Scanner();
-    const seen: { by: number; across: number; read: boolean; off: number }[] = [];
+    const seen: { by: number; across: number; read: boolean; off: number; hint?: string }[] = [];
     let message: Uint8Array | undefined;
     for (let k = 0; k < most && !message; k++) {
       const at = { x: 700 + k, y: 430 - k };
@@ -294,7 +294,7 @@ describe("a camera much sharper than a seal needs", () => {
       const view = scanner.view(p.width, p.height);
       const got = scanner.see(viewed(p, view), view);
       message = got.message;
-      seen.push({ by: view.by, across: Math.round(view.w / view.by), read: !!got.reading?.frame, off: got.reading ? Math.hypot(got.reading.pose[2] - at.x, got.reading.pose[5] - at.y) : Infinity });
+      seen.push({ by: view.by, across: Math.round(view.w / view.by), read: !!got.reading?.frame, off: got.reading ? Math.hypot(got.reading.pose[2] - at.x, got.reading.pose[5] - at.y) : Infinity, hint: got.hint });
     }
     return { seen, message };
   };
@@ -332,6 +332,104 @@ describe("a camera much sharper than a seal needs", () => {
     expect(got).toEqual(message);
     expect(seen[2]!.read).toBe(false);
     expect(seen[3]!.read).toBe(true);
+    // Meanwhile it's shown where it was last read, and there's nothing to tell the person.
+    expect(seen[2]!.off).toBeLessThan(3);
+    expect(seen[2]!.hint).toBeUndefined();
+  });
+});
+
+describe("a seal that's small in the picture, or partly out of it", () => {
+  const [W, H] = [1280, 960];
+  // What the page does with a camera that can zoom: after two unread looks at something like a seal, it zooms as
+  // far as `zoomFor` says, which grows the picture about its middle, and tells the scanner the picture has moved.
+  const watch = (layout: Layout, signs: (look: number) => unknown, from: { x: number; y: number; r: number }, most: number, zooms = true) => {
+    const scanner = new Scanner();
+    const hints: (string | undefined)[] = [];
+    const found: boolean[] = [];
+    let zoom = 1;
+    let wanting = 0;
+    let got: ReturnType<Scanner["see"]> | undefined;
+    for (let k = 0; k < most && !got?.message; k++) {
+      const at = { x: W / 2 + (from.x - W / 2) * zoom, y: H / 2 + (from.y - H / 2) * zoom, r: from.r * zoom };
+      const p = photograph(layout, signs(k) as never, LOOKS.seal!, shot({ width: W, height: H, ...at, turn: 0.4, tilt: 0.15, toward: 2, seed: 9 + k }));
+      const view = scanner.view(W, H);
+      got = scanner.see(viewed(p, view), view);
+      hints.push(got.hint);
+      found.push(!!got.reading);
+      if (got.reading?.frame) wanting = 0;
+      if (got.reading && got.hint) wanting++;
+      const by = zooms && wanting >= 2 && got.reading ? zoomFor(got.reading, W, H) : 1;
+      if (by === 1) continue;
+      zoom *= by;
+      wanting = 0;
+      scanner.moved();
+    }
+    return { message: got?.message, progress: got?.progress ?? 0, hints, found, zoom };
+  };
+  const still = (name: string, seed: number) => {
+    const layout = layoutOf(PROFILES.find((p) => p.name === name)!, cut("lattice"));
+    const message = bytes(numbers(seed), roomOf(layout).whole);
+    return { layout, message, signs: signsOf(layout, frameBits(layout, streamOf(layout, message).frame(0))) };
+  };
+
+  it("is found a ninth of the picture's height across, in the middle looked at sharper, and asks to come closer", () => {
+    const { layout, signs } = still("even", 71);
+    const { message, hints, found } = watch(layout, () => signs, { x: 560, y: 420, r: 60 }, 6, false);
+    expect(message).toBeUndefined();
+    // Not in the whole picture made small, which is looked at first.
+    expect(found[0]).toBe(false);
+    expect(found.some(Boolean)).toBe(true);
+    expect(hints.filter(Boolean).every((h) => h === "closer")).toBe(true);
+    expect(hints).toContain("closer");
+  });
+
+  it("is brought nearer by a camera that can zoom, and read there", () => {
+    const { layout, message, signs } = still("even", 72);
+    const got = watch(layout, () => signs, { x: 560, y: 420, r: 60 }, 12);
+    expect(got.message).toEqual(message);
+    expect(got.zoom).toBeGreaterThan(2);
+  }, 30000);
+
+  it("keeps what it has of a moving seal when the camera's zoom changes", () => {
+    const layout = layoutOf(even, cut("rings"));
+    const message = bytes(numbers(73), 200);
+    const stream = streamOf(layout, message);
+    const at = (n: number) => signsOf(layout, frameBits(layout, stream.frame(n)));
+    const scanner = new Scanner();
+    const look = (k: number, r: number) => {
+      const p = photograph(layout, at(k) as never, LOOKS.night!, shot({ width: W, height: H, x: 640, y: 480, r, seed: 80 + k }));
+      const view = scanner.view(W, H);
+      return scanner.see(viewed(p, view), view);
+    };
+    expect(look(0, 200).progress).toBeGreaterThan(0);
+    const before = look(1, 200).progress;
+    scanner.moved();
+    // Half as large again, as after a zoom: found afresh, and the two pieces it had still count.
+    let got = look(2, 300);
+    expect(got.progress).toBeGreaterThan(before);
+    for (let k = 3; k < 9 && !got.message; k++) got = look(k, 300);
+    expect(got.message).toEqual(message);
+  });
+
+  it("asks for a seal that's cut off by the picture's edge to be brought to the middle", () => {
+    const { layout, signs } = still("open", 74);
+    const { message, hints } = watch(layout, () => signs, { x: 120, y: 300, r: 230 }, 2, false);
+    expect(message).toBeUndefined();
+    expect(hints).toEqual(["centre", "centre"]);
+  });
+
+  it("zooms no nearer than keeps a seal off to one side in the picture, and back out when it spills", () => {
+    const at = (x: number, y: number, r: number) => ({ pose: [r, 0, x, 0, r, y, 0, 0] as unknown as Pose }) as Reading;
+    // In the middle: as far as fills the picture well, a step at a time.
+    expect(zoomFor(at(640, 480, 60), W, H)).toBeCloseTo(2.5);
+    expect(zoomFor(at(640, 480, 200), W, H)).toBeCloseTo((0.38 * 960) / 200);
+    // Large enough already.
+    expect(zoomFor(at(640, 480, 300), W, H)).toBe(1);
+    // Off to the left: only until its edge would reach the picture's.
+    expect(zoomFor(at(340, 480, 100), W, H)).toBeCloseTo(640 / (300 + 115));
+    expect(zoomFor(at(150, 480, 100), W, H)).toBe(1);
+    // Past the picture's top and bottom.
+    expect(zoomFor(at(640, 480, 520), W, H)).toBeCloseTo((0.38 * 960) / 520);
   });
 });
 

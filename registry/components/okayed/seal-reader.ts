@@ -13,14 +13,19 @@ export interface Looked {
   next: View;
 }
 
-/** What the page sends the worker: a picture and where in the camera's it's from, or word to forget what it has. */
-export type Asked = { id: number; data: ArrayBuffer; width: number; height: number; view: View; frame: { width: number; height: number } } | { reset: true };
+/**
+ * What the page sends the worker: a picture and where in the camera's it's from, word to forget what it has, or word
+ * that the camera now shows somewhere else.
+ */
+export type Asked = { id: number; data: ArrayBuffer; width: number; height: number; view: View; frame: { width: number; height: number } } | { reset: true } | { moved: true };
 
 export interface SealReader {
   /** Reads `picture`, which shows `view` of a camera picture as large as `frame`. */
   look(picture: ImageData, view: View, frame: { width: number; height: number }): Promise<Looked>;
   /** Forgets what it has, to read another seal. */
   reset(): void;
+  /** The camera's zoom changed: the seal is looked for afresh, and what was read of it is kept. */
+  moved(): void;
   close(): void;
 }
 
@@ -29,6 +34,7 @@ function onThePage(): SealReader {
   return {
     look: async (picture, view, frame) => ({ seen: scanner.see(picture, view), next: scanner.view(frame.width, frame.height) }),
     reset: () => scanner.reset(),
+    moved: () => scanner.moved(),
     close() {},
   };
 }
@@ -66,6 +72,10 @@ export function sealReader(): SealReader {
     reset() {
       if (page) page.reset();
       else worker.postMessage({ reset: true } satisfies Asked);
+    },
+    moved() {
+      if (page) page.moved();
+      else worker.postMessage({ moved: true } satisfies Asked);
     },
     close() {
       worker.terminate();
