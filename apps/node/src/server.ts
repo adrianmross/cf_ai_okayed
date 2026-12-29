@@ -20,7 +20,7 @@ import {
   type FactSource,
   type PersonIssuer,
 } from "@okayed/core";
-import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
+import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, grantAsUcan, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
 import { chatRoutes } from "./chat.ts";
 import { openDatabase } from "./database.ts";
 import { CORS, RateLimit, json, serve } from "./http.ts";
@@ -171,6 +171,7 @@ export function okayedServer(o: NodeOptions): Server {
       origin,
       connectors,
       readRequest: readRichRequests(),
+      asUcan: grantAsUcan,
       beforeRequest: (input) => checkHeads(svc, input, env.GITHUB_TOKEN),
       allowAgent: async (agent) => perAgent.allow(`${userId}:${agent}`),
       relyingParty: (origin, r) => {

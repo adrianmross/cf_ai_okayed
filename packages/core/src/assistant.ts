@@ -51,7 +51,7 @@ export function serviceBackend(svc: OkayedService): DemoBackend {
     },
     byRef: (ref) => svc.requestByRef(DEMO_AGENT, ref),
     use: async (event, act, res) => {
-      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true });
+      const r = await svc.verify({ event, aud: DEMO_AGENT, act, res, consume: true, signedIn: true });
       return r.ok ? { ok: true, left: r.left, ...(r.receipt ? { receipt: r.receipt } : {}) } : { ok: false, reason: r.reason };
     },
     proposePolicy: async (sentence) => {

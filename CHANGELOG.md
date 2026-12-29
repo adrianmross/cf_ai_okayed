@@ -17,6 +17,10 @@ This will be 0.1.0, the first release.
   ([format](docs/grant-format.md)).
 - **Approvals:** passkeys bound to the exact request, paired approver apps, and swipe, hold and money cards.
 - **Agents:** remote MCP over OAuth, MCP over stdio, an HTTP API and a TypeScript client.
+- **Your own API:** `@okayed/verify` checks a permission and the agent's signature on each request, so a copied
+  permission is no use to anyone else ([guide](docs/verify.md)). There's a [test kit](testkit/README.md) for other
+  languages.
+- **UCAN:** an agent you allow can take a permission as a signed UCAN ([details](docs/interop.md)).
 - **Connectors:** GitHub merges, Cloudflare Pages and DNS, and Slack posts, plus capability packs for other actions.
 - **Organizations:** limits by group from SCIM, OIDC, SAML attributes or Cloudflare Access.
 - **Design:** one look for the app, the playground and the home page, with a living figure that shows a request's risk

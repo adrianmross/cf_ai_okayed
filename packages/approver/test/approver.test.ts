@@ -47,8 +47,11 @@ describe("checking a request", () => {
   });
 
   it("shows what its sentence leaves out", () => {
-    const draft = { ...item.draft, key: "ab", when: [{ c: "checks.pass" }, { c: "before", v: NOW + 60 }, { c: "if", v: "hour < 9" }] };
-    expect(checked(send(draft)).also).toEqual(["only before 2025-10-29 11:01 UTC", 'only if {"c":"if","v":"hour < 9"}', 'key: "ab"']);
+    const draft = { ...item.draft, region: "eu", when: [{ c: "checks.pass" }, { c: "before", v: NOW + 60 }, { c: "if", v: "hour < 9" }] };
+    expect(checked(send(draft)).also).toEqual(["only before 2025-10-29 11:01 UTC", 'only if {"c":"if","v":"hour < 9"}', 'region: "eu"']);
+    const key = "ab".repeat(32);
+    expect(checked(send({ ...item.draft, key })).also).toContain("only for requests signed with the agent's key abababab…");
+    expect(checkApproval(send({ ...item.draft, key: "ab" }), NOW).ok).toBe(false);
   });
 
   it("gives a rule's exact end, whatever time okayed says it was asked", () => {

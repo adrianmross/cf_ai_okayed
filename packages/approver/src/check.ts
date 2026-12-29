@@ -25,7 +25,7 @@ export interface CheckedApproval {
 
 export type ApprovalCheck = CheckedApproval | { ok: false; card?: string; reason: string };
 
-const GRANT_FIELDS = new Set(["aud", "act", "res", "when", "nbf", "exp", "uses", "risk", "from"]);
+const GRANT_FIELDS = new Set(["aud", "act", "res", "when", "nbf", "exp", "uses", "risk", "from", "key"]);
 const RULE_FIELDS = new Set(["id", "effect", "act", "res", "agent", "maxTtl", "maxUses", "from", "until", "budget", "when", "note"]);
 const RISKS = new Set(["low", "medium", "high", "critical"]);
 const HEX = /^[0-9a-f]{64}$/;
@@ -38,6 +38,7 @@ const isConditions = (x: unknown): x is Condition[] => Array.isArray(x) && x.eve
 
 function isGrant(d: unknown): d is GrantDraft {
   if (!isObject(d) || !isPlain(d.aud) || !isPlain(d.act)) return false;
+  if (d.key !== undefined && !(typeof d.key === "string" && HEX.test(d.key))) return false;
   if (!Array.isArray(d.res) || !d.res.length || !d.res.every(isPlain) || !isConditions(d.when)) return false;
   return isTime(d.nbf) && isTime(d.exp) && d.exp > d.nbf && isTime(d.uses) && d.uses >= 1 && RISKS.has(d.risk as string);
 }
@@ -105,7 +106,7 @@ export function checkApproval(item: unknown, now: number): ApprovalCheck {
       sentence,
       allows: allowsFor(draft),
       doesNot: doesNotAllowFor(draft),
-      also: [...conditionsIn(draft.when), ...unknownIn(draft, GRANT_FIELDS)],
+      also: [...conditionsIn(draft.when), ...(draft.key ? [`only for requests signed with the agent's key ${draft.key.slice(0, 8)}…`] : []), ...unknownIn(draft, GRANT_FIELDS)],
       // okayed may call it riskier than we would, never less.
       risk: Object.hasOwn(CATALOG, draft.act) ? maxRisk(draft.risk, riskOf(draft.act, draft.res)) : draft.risk,
       ...theirs(sentence),
