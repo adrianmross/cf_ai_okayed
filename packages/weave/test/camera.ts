@@ -1,6 +1,6 @@
 // A camera for tests: draws a weave as a phone would see it, from an angle, out of focus, in poor light. Nothing here
 // is used to read one. It's slow and plain on purpose, so what it draws owes nothing to the reader's own code.
-import { weavePaths, type Layout, type Signs } from "../src/layout.ts";
+import { inkOf, weavePaths, type Layout, type Signs } from "../src/layout.ts";
 
 export type Rgb = [number, number, number];
 
@@ -213,7 +213,7 @@ export function photograph(layout: Layout, signs: Signs, look: Look, shot: Shot)
       const rad = r * (1 + depth * (Math.cos(petals * t) - 1));
       return at([rad * Math.sin(t), -rad * Math.cos(t)]);
     });
-  const lines = stroked(weavePaths(layout, signs).map((l) => l.map(at)), (look.width * shot.r) / 200, w, h, look.dash && [(look.dash[0] * shot.r) / 100, (look.dash[1] * shot.r) / 100]);
+  const lines = stroked(weavePaths(layout, signs).map((l) => l.map(at)), (Math.min(look.width, inkOf(layout)) * shot.r) / 200, w, h, look.dash && [(look.dash[0] * shot.r) / 100, (look.dash[1] * shot.r) / 100]);
   const body = look.fill ? filled(circle(100, look.petals, look.depth), w, h) : null;
   const hub = look.hub ? filled(circle(40), w, h) : null;
   // A middle with no fill is still a ring, since that's part of the code. A filled one can have the ring as well.
@@ -253,4 +253,39 @@ export function photograph(layout: Layout, signs: Signs, look: Look, shot: Shot)
     }
   }
   return { data, width: w, height: h };
+}
+
+/**
+ * Part of a picture, made smaller: what a canvas draws when it's asked for a scanner's view. Each new pixel is the
+ * average of the old ones it covers.
+ */
+export function viewed(p: Picture, view: { x: number; y: number; w: number; h: number; by: number }): Picture {
+  const width = Math.max(1, Math.round(view.w / view.by));
+  const height = Math.max(1, Math.round(view.h / view.by));
+  const data = new Uint8ClampedArray(width * height * 4);
+  const sx = view.w / width;
+  const sy = view.h / height;
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.floor(view.y + y * sy);
+    const y1 = Math.max(y0 + 1, Math.floor(view.y + (y + 1) * sy));
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.floor(view.x + x * sx);
+      const x1 = Math.max(x0 + 1, Math.floor(view.x + (x + 1) * sx));
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let j = y0; j < y1 && j < p.height; j++) {
+        for (let i = x0, at = (j * p.width + x0) * 4; i < x1 && i < p.width; i++, at += 4) {
+          r += p.data[at]!;
+          g += p.data[at + 1]!;
+          b += p.data[at + 2]!;
+          n++;
+        }
+      }
+      const at = (y * width + x) * 4;
+      data[at] = r / n;
+      data[at + 1] = g / n;
+      data[at + 2] = b / n;
+      data[at + 3] = 255;
+    }
+  }
+  return { data, width, height };
 }

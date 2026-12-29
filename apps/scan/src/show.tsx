@@ -15,8 +15,8 @@ const SAYS: Record<Holds, string> = {
   mark: "Says which permission this is.",
   stamp: "Signed again every 15 seconds to say it's still good.",
   grant: "The whole signed permission. It moves, since one still seal can't hold it.",
-  fact: "Only what it allows. Where, for whom and how often stay hidden.",
-  group: "One of three signed it. It doesn't say which.",
+  fact: "Only what it allows. Where, for whom and how often stay hidden. Finer lines: hold it close.",
+  group: "One of three signed it. It doesn't say which. Finer lines: hold it close.",
   unlinked: "Only what it allows, and new every time. Two of these can't be matched.",
 };
 
@@ -54,6 +54,8 @@ export function Show({ onCheck }: { onCheck: () => void }) {
   const bytes = holds === "unlinked" ? (made ?? last.current) : drawn;
   last.current = bytes;
   const hides = holds === "unlinked" || ((holds === "fact" || holds === "group") && !challenge);
+  // These two fit one still seal in the finest size, which is the size there is to try. Longer, they'd move.
+  const fine = (holds === "fact" || holds === "group") && !challenge && bytes.length <= 239;
 
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-5 pt-4 pb-8">
@@ -65,7 +67,7 @@ export function Show({ onCheck }: { onCheck: () => void }) {
       </header>
 
       {/* A seal's edge is drawn from where and how risky, so one that hides those is drawn without them. */}
-      <ProofSeal act={p.grant.act} res={hides ? [] : p.grant.res} {...(hides ? {} : { risk: p.grant.risk })} bytes={bytes} status={stands === "revoked" ? "revoked" : "active"} className="my-2 size-[min(78vw,54vh,26rem)]" />
+      <ProofSeal act={p.grant.act} res={hides ? [] : p.grant.res} {...(hides ? {} : { risk: p.grant.risk })} bytes={bytes} {...(fine ? { size: "dense" as const } : {})} status={stands === "revoked" ? "revoked" : "active"} className="my-2 size-[min(78vw,54vh,26rem)]" />
 
       <div className="text-center">
         <h1 className="text-xl font-semibold tracking-tight">{p.title}</h1>

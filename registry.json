@@ -703,6 +703,16 @@
           "path": "registry/components/okayed/proof-seal.tsx",
           "type": "registry:component",
           "target": "components/okayed/proof-seal.tsx"
+        },
+        {
+          "path": "registry/components/okayed/seal-reader.ts",
+          "type": "registry:component",
+          "target": "components/okayed/seal-reader.ts"
+        },
+        {
+          "path": "registry/components/okayed/seal-reader.worker.ts",
+          "type": "registry:component",
+          "target": "components/okayed/seal-reader.worker.ts"
         }
       ]
     },

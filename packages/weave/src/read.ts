@@ -1135,6 +1135,17 @@ export function readWeave(picture: Picture, opts: ReadOptions = {}): Reading | u
   return best?.reading;
 }
 
+/** A pose in a picture as the same pose once the picture is made `by` times larger and then moved by (`dx`, `dy`). */
+export function placed(p: Pose, by: number, dx = 0, dy = 0): Pose {
+  const [a, b, x, c, d, y] = [p[0] * by, p[1] * by, p[2] * by, p[3] * by, p[4] * by, p[5] * by];
+  return [a + dx * p[6], b + dx * p[7], x + dx, c + dy * p[6], d + dy * p[7], y + dy, p[6], p[7]];
+}
+
+/** How many pixels out a pose's seal reaches. */
+export function reachOf(p: Pose): number {
+  return Math.sqrt(Math.abs(p[0] * p[4] - p[1] * p[3]));
+}
+
 /** Where the middle's edge is in a picture, for drawing over what was found: points round it. */
 export function hubOf(pose: Pose, steps = 48): [number, number][] {
   return Array.from({ length: steps }, (_, k) => {

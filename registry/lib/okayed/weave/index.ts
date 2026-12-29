@@ -1,6 +1,6 @@
 export * from "./layout";
-export { roomOf, frameBits, readFrame, check16, type Frame, type Room } from "./frame";
+export { roomOf, frameBits, readFrame, check16, MENDINGS, type Frame, type Mending, type Room } from "./frame";
 export { streamOf, signsAt, Gather, piecesOf, type Stream } from "./fountain";
-export { readWeave, hubOf, type Picture, type Pose, type Reading, type ReadOptions } from "./read";
+export { readWeave, hubOf, placed, reachOf, type Picture, type Pose, type Reading, type ReadOptions } from "./read";
 export { protect, mend } from "./gf";
-export { Scanner, type Seen } from "./scan";
+export { Scanner, wholeView, type Seen, type View } from "./scan";

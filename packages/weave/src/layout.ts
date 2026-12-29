@@ -54,6 +54,15 @@ export const OUTER = 0.935;
  */
 const LEAN = 0.44;
 
+/**
+ * How thick a line is drawn at most, with the seal 100 out. The open size's lines are as thick as the figure's; in
+ * finer sizes a line is two fifths of the gap to the next, so two that lean together still show light between them.
+ */
+export function inkOf(layout: Layout): number {
+  "worklet";
+  return Math.min(1.15, 42 * layout.gap);
+}
+
 export interface Line {
   /** Which set it's in, and which of that set, counted outward. */
   weave: 1 | -1;

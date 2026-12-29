@@ -1,12 +1,13 @@
 // How long a moving seal takes to read, as a camera would catch it: run with
-// `node packages/weave/test/moving.ts [trials] [size] [hold] [change] [slow] [bytes]`.
+// `node packages/weave/test/moving.ts [trials] [size] [hold] [change] [slow] [bytes] [sharper]`.
 // A clock is kept by hand. The seal holds each weave for `hold` seconds and takes `change` to become the next; the
 // camera has a new picture every thirtieth of a second, and the scanner takes the newest one whenever it's free. A
-// look costs what it cost here times `slow`, since a phone is slower than this machine. Drawn pictures, not a phone.
+// look costs what it cost here times `slow`, since a phone is slower than this machine. The scanner is shown the views
+// it asks for, as a canvas would draw them, of a picture `sharper` times the tests' 640 across. Drawn pictures, not a phone.
 import { streamOf, signsAt } from "../src/fountain.ts";
 import { between, CUTS, layoutOf, PROFILES } from "../src/layout.ts";
 import { Scanner } from "../src/scan.ts";
-import { LOOKS, photograph, type Shot } from "./camera.ts";
+import { LOOKS, photograph, viewed, type Shot } from "./camera.ts";
 import { shotFor } from "./harsh.ts";
 import { bytes, numbers } from "./numbers.ts";
 
@@ -18,6 +19,7 @@ export interface Moving {
   change: number;
   slow: number;
   bytes: number;
+  sharper?: number;
   over?: Partial<Shot>;
   /** Stop after this many seconds on the clock. */
   most?: number;
@@ -47,9 +49,11 @@ export function watch(trial: number, m: Moving): { seconds: number; looks: numbe
   while (clock - start < (m.most ?? 30)) {
     // The newest picture is the last thirtieth of a second's.
     const taken = Math.floor(clock * 30) / 30;
-    const p = photograph(layout, at(taken) as never, LOOKS[LOOK[trial % LOOK.length]!]!, shotFor(trial, looks, m.over ?? {}));
+    const p = photograph(layout, at(taken) as never, LOOKS[LOOK[trial % LOOK.length]!]!, shotFor(trial, looks, m.over ?? {}, m.sharper ?? 1));
+    const view = scanner.view(p.width, p.height);
+    const shown = viewed(p, view);
     const from = performance.now();
-    const seen = scanner.see(p);
+    const seen = scanner.see(shown, view);
     const took = (performance.now() - from) * m.slow;
     ms += took;
     looks++;
@@ -65,7 +69,7 @@ export function watch(trial: number, m: Moving): { seconds: number; looks: numbe
 
 function run() {
   const trials = Number(process.argv[2] ?? 6);
-  const m: Moving = { size: process.argv[3] ?? "open", hold: Number(process.argv[4] ?? 0.11), change: Number(process.argv[5] ?? 0.06), slow: Number(process.argv[6] ?? 2), bytes: Number(process.argv[7] ?? 480) };
+  const m: Moving = { size: process.argv[3] ?? "open", hold: Number(process.argv[4] ?? 0.11), change: Number(process.argv[5] ?? 0.06), slow: Number(process.argv[6] ?? 2), bytes: Number(process.argv[7] ?? 480), sharper: Number(process.argv[8] ?? 1) };
   let seconds = 0, looks = 0, read = 0, ms = 0, done = 0, pieces = 0;
   for (let trial = 0; trial < trials; trial++) {
     const w = watch(trial, m);
@@ -76,7 +80,7 @@ function run() {
     pieces = w.pieces;
     if (w.done) done++;
   }
-  console.log(`${m.size} ${m.bytes} B in ${pieces} pieces, hold ${m.hold} change ${m.change}, phone ${m.slow}x slower: ${done}/${trials} read, ${(seconds / trials).toFixed(1)} s, ${(looks / trials).toFixed(0)} looks of which ${(read / trials).toFixed(0)} read, ${(ms / trials).toFixed(0)} ms a look, ${((m.bytes * done) / seconds).toFixed(0)} B/s`);
+  console.log(`${m.size} ${m.bytes} B in ${pieces} pieces, ${640 * (m.sharper ?? 1)} across, hold ${m.hold} change ${m.change}, phone ${m.slow}x slower: ${done}/${trials} read, ${(seconds / trials).toFixed(1)} s, ${(looks / trials).toFixed(0)} looks of which ${(read / trials).toFixed(0)} read, ${(ms / trials).toFixed(0)} ms a look, ${((m.bytes * done) / seconds).toFixed(0)} B/s`);
 }
 
 if (process.argv[1]?.endsWith("moving.ts")) run();
