@@ -9,3 +9,7 @@ dist/
 .DS_Store
 apps/web/public/r/
 packages/assets/out/
+
+# Swift packages
+apple/**/.build/
+apple/**/Package.resolved
