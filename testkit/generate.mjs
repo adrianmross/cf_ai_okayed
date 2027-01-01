@@ -16,10 +16,10 @@ const draft = { aud: "agent:assistant", act: "site.deploy", res: [RES], when: []
 const grant = (over = {}, iss = issuer) => buildGrant({ ...draft, ...over }, iss, { method: "web-click", at: NOW }, "00112233445566778899aabbccddeeff".slice(0, 16));
 const issue = (over) => sign(grantTemplate(grant(over)));
 /** A grant changed after its id was worked out, or with fields a careful issuer would never sign, signed anyway. */
-const odd = (change, reid = true) => {
+const odd = (change, reid = true, at) => {
   const g = { ...grant(), ...change };
   if (reid) g.id = grantId(g);
-  return sign(grantTemplate(g));
+  return sign({ ...grantTemplate(g), ...(at ? { created_at: at } : {}) });
 };
 const retag = (name, value) => {
   const t = grantTemplate(grant());
@@ -52,6 +52,9 @@ const grants = [
   ["a format version from the future", odd({ v: 1 }), false],
   ["the expiration tag is later than exp", retag("expiration", String(NOW + 90000)), false],
   ["the x tag names another grant", retag("x", "ab".repeat(32)), false],
+  ["it has no end", odd({ exp: undefined }), false],
+  ["its end isn't a whole number", odd({ exp: NOW + 900.5 }), false],
+  ["it has no start", odd({ nbf: undefined }, true, NOW), false],
   ["it names no targets", odd({ res: [] }), false],
   ["it has zero uses", odd({ uses: 0 }), false],
   ["the agent key isn't a point on the curve", odd({ key: "ff".repeat(32) }), false],

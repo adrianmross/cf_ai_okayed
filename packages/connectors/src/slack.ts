@@ -13,8 +13,10 @@ export function slackPost(o: { workspace: string; credential: CredentialSource; 
       const text = typeof b.text === "string" ? b.text : "";
       if (!/^[a-z0-9][a-z0-9_-]*$/.test(channel) || !text.trim()) throw new Error("send a channel name and the text to post");
       if (b.workspace !== undefined && b.workspace !== o.workspace) throw new Error(`this tool posts to ${o.workspace} only`);
-      return { channel, text: text.slice(0, 4000) };
+      if (text.length > 4000) throw new Error("the text can be 4000 characters at most");
+      return { channel, text };
     },
+    content: (i) => i.text,
     resource: (i) => `slack:${o.workspace}/${i.channel}`,
     async perform(i, { token }) {
       const r = await f("https://slack.com/api/chat.postMessage", {

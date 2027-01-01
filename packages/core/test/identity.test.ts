@@ -72,11 +72,34 @@ describe("JWTs from any OIDC issuer", () => {
     expect((await personOf(new Request("https://x/", { headers: { authorization: `Bearer ${id}` } }), [oidcBearer("https://tenant.auth0.example", "okayed-app")], auth0.fetch))?.userId).toMatch(/^[0-9a-f]{32}$/);
   });
 
+  it("doesn't let another website use a sign-in that browsers send by themselves", async () => {
+    const access = await issuer("https://umbrella.cloudflareaccess.com");
+    const token = await access.sign({ sub: "person-1", aud: ["app-aud"] });
+    const APP = "https://okayed.acme.com";
+    const merge = (...all: object[]): Record<string, string> => Object.assign({}, ...all);
+    const who = async (headers: HeadersInit, method = "POST") =>
+      !!(await personOf(new Request(`${APP}/api/u/x/chat`, { method, headers }), [cloudflareAccess("umbrella", "app-aud", ["https://web.acme.com"])], access.fetch));
+    const cookie = `CF_Authorization=${token}`;
+    // Access adds its header to whatever arrives with the cookie, so the header proves no more than the cookie does.
+    for (const signIn of [{ cookie }, { cookie, "cf-access-jwt-assertion": token }]) {
+      for (const from of [{ origin: APP }, { origin: "https://web.acme.com" }, { "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none" }, {}]) expect(await who(merge(signIn, from)), JSON.stringify(from)).toBe(true);
+      for (const from of [{ origin: "https://evil.example" }, { origin: "null" }, { origin: "https://other.acme.com", "sec-fetch-site": "same-site" }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }]) expect(await who(merge(signIn, from)), JSON.stringify(from)).toBe(false);
+      expect(await who(merge(signIn, { origin: "https://evil.example", upgrade: "websocket" }), "GET")).toBe(false);
+    }
+    // A bearer token is only ever sent on purpose, so where it comes from doesn't matter.
+    const idp = await issuer("https://idp2.example");
+    const bearer = { authorization: `Bearer ${await idp.sign({ sub: "u", aud: "okayed" })}`, origin: "https://elsewhere.example" };
+    expect(await personOf(new Request(APP, { headers: bearer }), [oidcBearer("https://idp2.example", "okayed")], idp.fetch)).not.toBeNull();
+  });
+
   it("matches workload subjects exactly or with wildcards", () => {
     expect(subjectMatches("repo:adrianmross/okayed:ref:refs/heads/main", "repo:adrianmross/okayed:ref:refs/heads/main")).toBe(true);
     expect(subjectMatches("repo:adrianmross/okayed:*", "repo:adrianmross/okayed:pull_request")).toBe(true);
     expect(subjectMatches("repo:adrianmross/okayed:*", "repo:adrianmross/other:ref:refs/heads/main")).toBe(false);
     expect(subjectMatches("repo:a.b/c:ref", "repo:aXb/c:ref")).toBe(false);
+    const start = performance.now();
+    expect(subjectMatches("*a".repeat(100) + "b", "a".repeat(2000))).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
 

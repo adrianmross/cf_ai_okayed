@@ -27,6 +27,10 @@ export interface ApiHooks {
   isOwner?: (req: Request) => Promise<boolean>;
   /** Rate limits and the like, per agent. Return false to refuse with 429. */
   allowAgent?: (agent: string) => Promise<boolean>;
+  /** The same for the person's own messages, each of which can cost model calls. */
+  allowChat?: () => Promise<boolean>;
+  /** The same for checks of a permission, which anyone can ask for. */
+  allowVerify?: (req: Request) => Promise<boolean>;
   /**
    * Reads requests written in other vocabularies (OAuth `authorization_details`, a UCAN, a scope string) as
    * okayed's `{ act, res, why }`. Return the body unchanged when it's already okayed's.
@@ -96,6 +100,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   // Anyone: verifying grants, the issuer key, and approver apps (who sign their own calls).
   if (r === "GET /issuer") return ok({ issuer: svc.issuer, kinds: KIND });
   if (r === "POST /verify") {
+    if (h.allowVerify && !(await h.allowVerify(req))) throw new OkayedError(429, "too many checks; slow down");
     const b = await readBody(req);
     if (typeof b.aud !== "string" || typeof b.act !== "string" || typeof b.res !== "string") throw new OkayedError(400, "verify needs aud, act and res");
     if (b.consume === true && b.event === undefined) throw new OkayedError(400, "spending a use needs the grant event, not just its id");
@@ -169,6 +174,7 @@ async function route(svc: OkayedService, req: Request, path: string, url: URL, h
   let x: RegExpExecArray | null;
   if (r === "GET /state") return ok(await svc.snapshot());
   if (r === "GET /events") return ok(await svc.events());
+  if (r === "POST /chat" && h.allowChat && !(await h.allowChat())) throw new OkayedError(429, "That's a lot of messages at once. Try again in a minute.");
   if (r === "POST /chat") return changed(svc.chat(String(b.text ?? "")));
   if (r === "POST /stop") return changed(svc.stop(typeof b.reason === "string" && b.reason ? b.reason : undefined).then((revoked) => ({ revoked })));
   if (r === "POST /resume") return changed(svc.resume());

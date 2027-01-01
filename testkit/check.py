@@ -124,6 +124,8 @@ def open_grant(e, issuer):
         return None
     if sha256(jcs({k: v for k, v in g.items() if k != "id"}).encode()).hex() != g["id"]:
         return None
+    if type(g.get("nbf")) is not int or type(g.get("exp")) is not int:
+        return None
     if tag(e, "expiration") != str(g["exp"]) or tag(e, "x") != g["id"] or not g["res"] or g["uses"] < 1:
         return None
     if "key" in g and not (is_hex(g["key"], 64) and point(int(g["key"], 16))):

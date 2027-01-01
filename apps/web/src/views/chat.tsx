@@ -443,6 +443,7 @@ function ToolCall({ part, latest, respond }: { part: ToolPart; latest: boolean; 
           when={card.draft.when}
           risk={card.draft.risk}
           why={req?.request.why}
+          content={card.content}
           cuts={card.beyond}
           asks={whyItAsks(card)}
           what={name === "buy" ? String(input.item ?? "") : undefined}

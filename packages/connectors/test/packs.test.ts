@@ -1,4 +1,4 @@
-import { enablePacks, performWithGrant, staticCredential } from "@okayed/core";
+import { enablePacks, performWithGrant, settle, staticCredential } from "@okayed/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cloudflareDnsEdit, cloudflareToken, slackPost, zoneScope } from "../src/index.ts";
 import { NOW, okayed } from "./helpers.ts";
@@ -18,6 +18,36 @@ describe("Slack connector", () => {
     expect(await performWithGrant(svc, post, { grant: g, channel: "#general", text: "hi" }, agent)).toMatchObject({ ok: false, stage: "grant" });
     expect(await performWithGrant(svc, post, { grant: g, channel: "#releases", text: "1.4 is out" }, agent)).toMatchObject({ ok: true, posted: true, left: 0 });
     expect(calls).toEqual([{ url: "https://slack.com/api/chat.postMessage", body: { channel: "#releases", text: "1.4 is out" }, auth: "Bearer xoxb-bot" }]);
+  });
+});
+
+describe("what an approval shows", () => {
+  const sent: string[] = [];
+  const f = (async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body)).text), Response.json({ ok: true }))) as typeof fetch;
+  const post = slackPost({ workspace: "acme", credential: staticCredential("t"), fetch: f });
+  const channel = { act: "slack.message.post", res: ["slack:acme/releases"], why: "notes" };
+  const card = async (t: Awaited<ReturnType<typeof okayed>>, id: string) => (await t.svc.snapshot()).cards.find((c) => c.id === id)!;
+
+  it("is the message itself, and only that message can be posted", async () => {
+    const t = await okayed();
+    const { request, cardId } = await t.svc.submitRequest(t.agent, { ...channel, content: "1.4 is out\nThanks, all" });
+    expect((await card(t, cardId!)).content).toEqual({ name: "message", text: "1.4 is out\nThanks, all" });
+    await t.svc.confirm(cardId!);
+    await settle();
+    const { grant } = (await t.svc.requestStatus(t.agent, request.id))!;
+    expect(await performWithGrant(t.svc, post, { grant, channel: "releases", text: "Something else" }, t.agent)).toMatchObject({ ok: false, stage: "grant", reason: expect.stringMatching(/isn't what was shown/) });
+    expect(sent).toEqual([]);
+    expect(await performWithGrant(t.svc, post, { grant, channel: "releases", text: "1.4 is out\nThanks, all" }, t.agent)).toMatchObject({ ok: true });
+    expect(sent).toEqual(["1.4 is out\nThanks, all"]);
+  });
+
+  it("says so when the agent didn't give the message, and never shortens one", async () => {
+    const t = await okayed();
+    expect((await card(t, (await t.svc.submitRequest(t.agent, channel)).cardId!)).content).toEqual({ name: "message" });
+    expect((await card(t, (await t.svc.submitRequest(t.agent, { act: "cloudflare.dns.edit", res: ["dns:okayed.dev/a/@"], content: "192.0.2.7" })).cardId!)).content).toEqual({ name: "new value", text: "192.0.2.7" });
+    expect((await card(t, (await t.svc.submitRequest(t.agent, { act: "site.deploy", res: ["site:x.org/staging"] })).cardId!)).content).toBeUndefined();
+    await expect(t.svc.submitRequest(t.agent, { ...channel, content: "x".repeat(4001) })).rejects.toThrow(/4000 characters/);
+    expect(() => post.input({ channel: "releases", text: "x".repeat(4001) })).toThrow(/4000 characters/);
   });
 });
 

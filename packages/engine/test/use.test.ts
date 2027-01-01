@@ -42,6 +42,12 @@ describe("checkUse", () => {
     expect(checkUse({ ...g, when: [{ c: "before", v: NOW + 5 }] }, use, fresh)).toMatchObject({ code: "condition_failed" });
   });
 
+  it("refuses a grant with no start or no end", () => {
+    for (const odd of [{ exp: undefined }, { nbf: undefined }, { exp: NaN }, { exp: String(NOW + 60) }, { exp: NOW + 60.5 }]) {
+      expect(checkUse({ ...g, ...odd } as never, { ...use, now: NOW + 3_000_000_000 }, fresh)).toMatchObject({ code: "expired" });
+    }
+  });
+
   it("refuses unknown versions", () => {
     expect(checkUse({ ...g, v: 1 }, use, fresh)).toMatchObject({ code: "bad_version" });
   });

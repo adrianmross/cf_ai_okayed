@@ -94,6 +94,7 @@ describe("a permission as a real UCAN", () => {
     const gone = await t.ask();
     await t.svc.stop();
     await t.svc.resume();
+    await t.clock.advance(1);
     await expect(t.client.asUcan(gone)).rejects.toMatchObject({ status: 409 });
     await expect(t.client.asUcan(await t.ask("site.deploy", "site:example.com/production"))).rejects.toThrow(/high-risk permission can't leave/);
     const late = await t.ask();

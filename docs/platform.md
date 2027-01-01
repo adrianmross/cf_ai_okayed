@@ -36,6 +36,10 @@ registerPack({
 Example packs ship for Slack, email, Cloudflare DNS and S3; turn them on with `CAPABILITY_PACKS=slack,email,…` or
 bring your own with `CAPABILITY_PACKS_JSON`.
 
+An action that sends something can name it: `content: "message"`. An agent then passes the message itself as `content`
+when it asks. The person sees it, and okayed's own tools send that and nothing else. If the agent leaves it out, the
+approval says the person won't see it.
+
 ![An approval card for a Slack post, from a pack](img/custom-action.png)
 
 ## Any service, with the least credential

@@ -26,6 +26,8 @@ export interface ActionDef {
   /** Words or phrases that name it: "post", "message", "dns record". Each word also matches -s, -ed and -ing. */
   keywords?: string[];
   riskIf?: RiskIf[];
+  /** What it sends, in a word or two: "message", "new value". An approval shows it, or says the agent didn't. */
+  content?: string;
 }
 
 export interface CapabilityPack {
@@ -107,6 +109,7 @@ function problems(pack: CapabilityPack): string[] {
     if (!Array.isArray(a.res) || !a.res.length) out.push(`${name}: needs the resource kinds it acts on`);
     for (const k of a.res ?? []) if (!kinds.has(k) && !BUILTIN_KINDS.has(k) && !resourceType(k)) out.push(`${name}: resource kind ${k} isn't declared`);
     for (const k of a.keywords ?? []) if (typeof k !== "string" || !/^[a-z][a-z0-9 '-]*$/.test(k)) out.push(`${name}: keyword "${k}" must be lowercase words`);
+    if (a.content !== undefined && (typeof a.content !== "string" || !a.content.trim() || a.content.length > 40)) out.push(`${name}: content must be a word or two for what it sends`);
     for (const r of a.riskIf ?? []) {
       if (!RISKS.includes(r.risk) || typeof r.field !== "string") out.push(`${name}: riskIf needs a field and a risk`);
       if (r.matches !== undefined) {
@@ -141,6 +144,7 @@ export function registerPack(pack: CapabilityPack): void {
       pack: pack.id,
       ...(a.title ? { title: a.title } : {}),
       ...(a.keywords?.length ? { keywords: [...a.keywords] } : {}),
+      ...(a.content ? { content: a.content } : {}),
       ...(a.riskIf?.length ? { riskIf: a.riskIf.map((r) => ({ ...r })) } : {}),
     };
   }
@@ -183,6 +187,7 @@ export const EXAMPLE_PACKS = {
         maxUses: 20,
         res: ["slack.channel"],
         keywords: ["post", "posting", "message", "slack"],
+        content: "message",
       },
     ],
   },
@@ -203,6 +208,7 @@ export const EXAMPLE_PACKS = {
         maxUses: 10,
         res: ["email.address"],
         keywords: ["email", "e-mail", "mail"],
+        content: "email",
       },
     ],
   },
@@ -223,6 +229,7 @@ export const EXAMPLE_PACKS = {
         maxUses: 5,
         res: ["cloudflare.dns.record"],
         keywords: ["dns", "dns record"],
+        content: "new value",
         // The zone apex and its name servers can take a whole domain down.
         riskIf: [
           { field: "name", equals: ["@"], risk: "critical" },

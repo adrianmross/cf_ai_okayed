@@ -39,6 +39,8 @@ export interface Connector<I = Record<string, unknown>> {
   input(body: Record<string, unknown>): I;
   /** The exact resource this call acts on. The grant must name it. */
   resource(input: I): string;
+  /** What this call sends, such as a message's text. If the agent showed the person one when asking, it must be this one. */
+  content?(input: I): string;
   /** What the credential needs to cover for this call, for sources that mint narrowly. */
   scope?(input: I): Record<string, string>;
   credential?: CredentialSource;
@@ -66,6 +68,9 @@ export async function performWithGrant<I>(svc: OkayedService, c: Connector<I>, b
   if (!res) return { ok: false, stage: "input", reason: "that isn't an exact resource" };
   const opened = openGrantEvent(body.grant);
   if (!opened.ok) return { ok: false, stage: "grant", reason: opened.reason };
+
+  const asked = c.content && opened.grant.from?.request ? await svc.request(opened.grant.from.request) : null;
+  if (asked?.content !== undefined && asked.content !== c.content!(input)) return { ok: false, stage: "grant", reason: "that isn't what was shown when this was allowed; ask again" };
 
   let cred: Credential | null = null;
   try {

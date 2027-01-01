@@ -56,6 +56,8 @@ export type UseCheck = { ok: true; left: number } | { ok: false; code: UseCode; 
 export function checkUse(g: GrantBody, use: Use, state: UseState, facts: Facts = {}): UseCheck {
   const no = (code: UseCode, reason: string): UseCheck => ({ ok: false, code, reason });
   if (g.v !== 0) return no("bad_version", `grant format v${g.v} is not supported`);
+  // Checked first: a comparison with a missing time is neither too early nor too late.
+  if (!Number.isSafeInteger(g.nbf) || !Number.isSafeInteger(g.exp)) return no("expired", "the grant doesn't say when it starts or ends");
   if (use.now < g.nbf) return no("not_yet", "the grant is not valid yet");
   if (use.now >= g.exp) return no("expired", "the grant has expired");
   if (use.aud !== g.aud) return no("wrong_audience", `the grant is for ${g.aud}, not ${use.aud}`);

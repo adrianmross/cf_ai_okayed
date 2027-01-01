@@ -29,7 +29,7 @@ function start() {
     ...(env.OIDC_ISSUER && env.OIDC_AUDIENCE ? { oidc: { issuer: env.OIDC_ISSUER, audience: env.OIDC_AUDIENCE } } : {}),
     ...(env.DRAFT_BASE_URL && env.MODEL ? { model: { baseUrl: env.DRAFT_BASE_URL, model: env.MODEL, ...(env.DRAFT_API_KEY ? { apiKey: env.DRAFT_API_KEY } : {}) } } : {}),
     ...(policy || env.SCIM_TOKEN ? { org: { ...(policy ? { policy } : {}), ...(env.SCIM_TOKEN ? { scimToken: env.SCIM_TOKEN } : {}), subject } } : {}),
-    limits: { signups: count("SIGNUP_LIMIT"), agent: count("AGENT_LIMIT"), chat: count("CHAT_LIMIT") },
+    limits: { signups: count("SIGNUP_LIMIT"), agent: count("AGENT_LIMIT"), chat: count("CHAT_LIMIT"), verify: count("VERIFY_LIMIT") },
     allowPrivate: flag(env.ALLOW_PRIVATE_URLS),
     demo: env.DEMO !== "0",
     openSignup: flag(env.OPEN_SIGNUP),

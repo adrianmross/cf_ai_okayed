@@ -18,6 +18,7 @@ import {
   oidcBearer,
   personOf,
   type FactSource,
+  type JwtClaims,
   type PersonIssuer,
 } from "@okayed/core";
 import { ScimDirectory, applyDirectory, ceilingFor, fromOidcClaims, grantAsUcan, handleScim, personBySubject, readRichRequests, type OrgPolicy } from "@okayed/interop";
@@ -61,8 +62,8 @@ export interface NodeOptions {
   org?: { policy?: OrgPolicy; scimToken?: string; subject?: "externalId" | "userName" | "id" };
   /** Looks up what rules' conditions ask about. GitHub's API by default, when there's a token for it. */
   facts?: FactSource;
-  /** Calls a minute: new accounts per address, requests per agent, chat messages per person. */
-  limits?: { signups?: number; agent?: number; chat?: number };
+  /** Calls a minute: new accounts per address, requests per agent, chat messages per person, checks per address and person. */
+  limits?: { signups?: number; agent?: number; chat?: number; verify?: number };
   /** Lets people's wake URLs and trusted identity providers be on private addresses, e.g. inside your cluster. */
   allowPrivate?: boolean;
   /** A new account starts with the demo's repos and sites. On by default. */
@@ -87,6 +88,7 @@ export function okayedServer(o: NodeOptions): Server {
   const signups = new RateLimit(o.limits?.signups ?? 5);
   const perAgent = new RateLimit(o.limits?.agent ?? 60);
   const perChat = new RateLimit(o.limits?.chat ?? 10);
+  const checks = new RateLimit(o.limits?.verify ?? 300);
 
   enablePacks({ ids: env.CAPABILITY_PACKS, json: env.CAPABILITY_PACKS_JSON });
   const connectors = connectorsFromEnv(env);
@@ -110,8 +112,11 @@ export function okayedServer(o: NodeOptions): Server {
   };
   const person = (userId: string): OkayedService => okayedOf(userId).svc;
   const isOwner = async (req: Request, userId: string) => {
-    if (!issuers.length || (await personOf(req, issuers))?.userId !== userId) return false;
+    const me = issuers.length ? await personOf(req, issuers) : null;
+    if (me?.userId !== userId) return false;
     await person(userId).vouch();
+    // Someone whose account is older than the policy may never pass through `signedIn`.
+    if (o.org?.policy && !(await person(userId).hasCeiling("organization"))) await limit(me);
     return true;
   };
 
@@ -128,14 +133,22 @@ export function okayedServer(o: NodeOptions): Server {
       })
     : null;
 
+  /**
+   * An organization's limits, from the groups in the sign-in token. With a directory, the groups come from there; whoever
+   * isn't in it has none, and gets what the policy says about everyone.
+   */
+  const limit = async (me: { userId: string; claims: JwtClaims }) => {
+    if (!o.org?.policy) return;
+    const who = directory ? { groups: [], roles: [], active: true } : fromOidcClaims(me.claims);
+    await person(me.userId).setCeiling("organization", ceilingFor(who, o.org.policy), { unlessSet: !!directory });
+  };
   /** Turns up for people an identity provider vouches for: claims their okayed, and sets their limits. */
   const signedIn = async (req: Request): Promise<string | null> => {
     const me = issuers.length ? await personOf(req, issuers) : null;
     if (!me) return null;
     await claim(me.userId);
     await person(me.userId).vouch();
-    // Without a directory pushing them, an organization's limits come from the groups in the sign-in token.
-    if (o.org?.policy && !directory) await person(me.userId).setCeiling("organization", ceilingFor(fromOidcClaims(me.claims), o.org.policy));
+    await limit(me);
     return me.userId;
   };
   const claim = async (userId: string): Promise<string | null> => {
@@ -184,6 +197,8 @@ export function okayedServer(o: NodeOptions): Server {
       beforeRequest: async (input) => {
         if (await mayUseTools(env, svc, userId)) await checkHeads(svc, input, env.GITHUB_TOKEN);
       },
+      allowChat: async () => perChat.allow(userId),
+      allowVerify: async () => checks.allow(`${userId}:${from}`),
       allowAgent: async (agent) => perAgent.allow(`${userId}:${agent}`),
       relyingParty: (origin, r) => {
         const allowed = [new URL(r.url).origin, ...(o.origins ?? [])];

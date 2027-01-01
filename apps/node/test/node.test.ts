@@ -171,6 +171,24 @@ describe("an organization on Node: OIDC sign-in, SCIM, and rich requests", async
     expect(state.policy.described[0].layer).toBe("Acme");
   });
 
+  it("gives someone the directory doesn't know what the policy says about everyone", async () => {
+    const token = await idToken("00u-contractor", { groups: ["Release-Managers"] });
+    const me = (await call("POST", `${base}/api/users`, token)).body;
+    const u = `${base}/api/u/${me.userId}`;
+    const { body: agent } = await call("POST", `${u}/agents`, token, { name: "ci" });
+    const ask = async (act: string, res: string) => (await call("POST", `${u}/requests`, agent.token, { act, res: [res], why: "x" })).body;
+    expect(await ask("github.pr.merge", PR)).toMatchObject({ status: "denied", reason: "Refused by Acme: nothing here covers github.pr.merge." });
+    expect((await ask("github.read", "github:acme/web")).status).toBe("approving");
+
+    // Once the directory has them, its word replaces that, and signing in again doesn't undo it.
+    const scim = (method: string, path: string, body?: unknown) => call(method, `${base}/scim/v2${path}`, "scim-test", body);
+    const { id } = (await scim("POST", "/Users", { userName: "kim@acme.dev", externalId: "00u-contractor" })).body;
+    const group = (await scim("GET", '/Groups?filter=displayName eq "release-managers"')).body.Resources[0];
+    await scim("PATCH", `/Groups/${group.id}`, { Operations: [{ op: "add", path: "members", value: [{ value: id }] }] });
+    await call("GET", `${base}/api/me`, token);
+    expect((await ask("github.pr.merge", PR)).status).toBe("pending");
+  });
+
   it("without a directory, takes each person's limits from the groups in their sign-in token", async () => {
     // Acme lets release managers merge, and the default rules let checked merges go ahead: so it does.
     const lead = await idToken("00u9", { groups: ["Release-Managers"] });

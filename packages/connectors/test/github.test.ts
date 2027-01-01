@@ -1,7 +1,7 @@
 import { performWithGrant, staticCredential } from "@okayed/core";
 import { settle } from "@okayed/core";
 import { describe, expect, it } from "vitest";
-import { githubAppCredential, githubFacts, githubMerge } from "../src/index.ts";
+import { checksPass, githubAppCredential, githubFacts, githubMerge } from "../src/index.ts";
 import { NOW, okayed } from "./helpers.ts";
 
 const SHA = "3f9a1c2e4b5d6f708192a3b4c5d6e7f801234567";
@@ -99,6 +99,14 @@ describe("GitHub facts", () => {
     expect(await a.facts({ ...ask, names: ["pr.author"] })).toMatchObject({ "pr.author": "dependabot[bot]", "pr.files": 2, "pr.lines": 15, "pr.base": "main", "pr.draft": false, "pr.labels": ["deps"] });
     expect(await a.facts({ ...ask, names: ["check.oncall", "hour"] })).toEqual({});
     expect(await from({ checks: "failure" }).facts({ ...ask, names: ["checks.pass"] })).toEqual({ "checks.pass": false });
+  });
+
+  it("doesn't call checks passed when there are more than GitHub sent", async () => {
+    const pass = (checks: unknown) => checksPass((async () => Response.json(checks)) as typeof fetch, "t", "a", "b", SHA);
+    const good = Array.from({ length: 100 }, () => ({ status: "completed", conclusion: "success" }));
+    expect(await pass({ total_count: 100, check_runs: good })).toBe(true);
+    expect(await pass({ total_count: 101, check_runs: good })).toBeUndefined();
+    expect(await pass({ total_count: 101, check_runs: [{ status: "completed", conclusion: "failure" }, ...good.slice(1)] })).toBe(false);
   });
 
   it("says nothing about a pull request that has moved on, or that it can't read", async () => {

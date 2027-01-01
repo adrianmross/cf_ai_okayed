@@ -60,7 +60,13 @@ Node). Where the groups come from is up to the deployment:
 | **Cloudflare Access** | Access's identity for the session, with groups from any IdP behind it, SAML included | at each sign-in | when Access stops letting them in |
 | **SAML, directly** | attributes from an assertion a SAML library has verified (`fromSamlAssertion`) | when you call it | your call |
 
-With a SCIM token set, the directory is the one source, and sign-in doesn't change limits.
+With a SCIM token set, the directory is the one source, and sign-in doesn't change limits. Someone who can sign in but
+isn't in the directory gets what the policy says about everyone (`*`) and its default. If a person's okayed can't be
+reached when the IdP sends a change, the IdP gets a 503 so that it tries again, and okayed retries with each SCIM request
+until it works.
+
+If Cloudflare Access can't say which groups someone is in, they keep the limits they have. If they have none, nothing
+new is allowed until it can.
 
 ### Setting up SCIM
 

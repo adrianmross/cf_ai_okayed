@@ -97,6 +97,7 @@ export function ActivityView() {
                   when={c.draft!.when}
                   risk={c.draft!.risk}
                   why={snap.requests.find((r) => r.request.id === c.requestId)?.request.why}
+                  content={c.content}
                   cuts={c.beyond}
                   asks={whyItAsks(c)}
                   state={stateOf(c)}

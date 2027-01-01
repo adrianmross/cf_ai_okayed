@@ -69,6 +69,15 @@ describe("grants", () => {
     expect(openGrantEvent(bad)).toMatchObject({ ok: false, reason: expect.stringMatching(/expiration/) });
   });
 
+  it("refuses one that doesn't say when it starts or ends", () => {
+    for (const odd of [{ exp: undefined }, { nbf: undefined }, { exp: null }, { exp: "1761736500" }, { exp: 1761736500.5 }]) {
+      const body = { ...g, ...odd } as unknown as typeof g;
+      body.id = grantId(body);
+      const signed = signEvent({ kind: KIND.grant, created_at: ev.created_at, tags: [["x", body.id], ["expiration", String(body.exp)]], content: jcs(body) }, SK);
+      expect(openGrantEvent(signed, [ISS]), JSON.stringify(odd)).toMatchObject({ ok: false, reason: expect.stringMatching(/starts or ends/) });
+    }
+  });
+
   it("never throws on junk", () => {
     for (const junk of [null, "x", {}, { ...ev, sig: "zz" }, { ...ev, tags: "nope" }]) expect(openGrantEvent(junk).ok).toBe(false);
   });

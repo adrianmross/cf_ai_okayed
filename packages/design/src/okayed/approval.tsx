@@ -23,6 +23,17 @@ export interface ApprovalWords {
   in?: string;
 }
 
+/** What an action sends, exactly as written, or that it can't be shown. */
+function Sends({ name, text }: { name: string; text?: string }) {
+  if (!text) return <p className="mt-3 text-muted-foreground text-sm">You won't see the {name} before it's sent.</p>;
+  return (
+    <figure className="mt-3 rounded-2xl bg-muted/60 p-3">
+      <figcaption className="font-medium text-muted-foreground text-xs first-letter:uppercase">{name}</figcaption>
+      <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-[15px] leading-relaxed">{text}</p>
+    </figure>
+  );
+}
+
 export interface ApprovalCardProps {
   agent: string;
   act: string;
@@ -33,6 +44,8 @@ export interface ApprovalCardProps {
   risk: Risk;
   /** The agent's reason, in its words: shown as its claim, under the question. */
   why?: string;
+  /** What the action sends and what to call it, such as a message's text. Without `text`, the card says it's unseen. */
+  content?: { name: string; text?: string };
   cuts?: Beyond[];
   /** Why it's a question, when a rule of the person's would have allowed it: "One of your rules allows this, but it only applies if the amount is at most $25, and it's $40.". */
   asks?: string;
@@ -299,6 +312,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
       </div>
       {danger && pending && <p className="mt-2 font-medium text-[15px] text-deny">{warningOf(p.act, p.res)}</p>}
       {p.why && pending && <p className="mt-2 text-[17px] text-muted-foreground leading-relaxed">{p.why}</p>}
+      {p.content && pending && <Sends {...p.content} />}
 
       {p.asks && pending && <Asks className="mt-3">{p.asks}</Asks>}
 

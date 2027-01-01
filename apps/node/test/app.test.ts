@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drafterFor } from "../src/models.ts";
 import { isPublic, outboundFetch } from "../src/outbound.ts";
 import { addressOf, okayedServer } from "../src/server.ts";
+import { CSP } from "../src/site.ts";
 import { boot, people, type Booted } from "./helpers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "okayed-site-"));
@@ -37,6 +38,7 @@ describe("the site", () => {
     };
     const home = await get("/");
     expect([home.text, home.h.get("x-frame-options")]).toEqual(["the app", "DENY"]);
+    expect(home.h.get("content-security-policy")).toBe(CSP);
     expect((await get("/some/page")).text).toBe("the app");
     expect((await get("/playground")).text).toBe("the playground");
     expect((await get("/assets/a.js")).h.get("cache-control")).toMatch(/immutable/);
@@ -46,6 +48,39 @@ describe("the site", () => {
     expect((await get("/..%2fsecret.txt")).status).toBe(404);
     expect((await get("/api/nope")).status).toBe(404);
     expect((await get("/healthz")).status).toBe(200);
+  });
+});
+
+describe("its security policy", () => {
+  const web = new URL("../../web/", import.meta.url);
+  const playground = new URL("../../playground/", import.meta.url);
+  it("is the one Cloudflare serves, and the pages have no inline script for it to block", () => {
+    for (const app of [web, playground]) {
+      expect(readFileSync(new URL("public/_headers", app), "utf8")).toContain(`Content-Security-Policy: ${CSP}\n`);
+      const scripts = readFileSync(new URL("index.html", app), "utf8").match(/<script[^>]*>/g)!;
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const s of scripts) expect(s).toContain(" src=");
+    }
+    expect(CSP.split("; ").find((d) => d.startsWith("script-src"))).not.toMatch(/unsafe/);
+  });
+});
+
+describe("limits for everyone", () => {
+  it("hold on rule drafting, which can cost model calls, and on checks from strangers", async () => {
+    const t = await boot({ limits: { signups: 10, chat: 2, verify: 2 } });
+    const p = await people(t);
+    const chat = () => t.call("POST", `${p.u}/chat`, p.owner, { text: "hello" });
+    const check = () => t.call("POST", `${p.u}/verify`, undefined, { grantId: "0".repeat(64), aud: "a", act: "b", res: "c" });
+    expect([(await chat()).status, (await chat()).status, (await chat()).status]).toEqual([200, 200, 429]);
+    expect([(await check()).status, (await check()).status, (await check()).status]).toEqual([200, 200, 429]);
+    await t.stop();
+  });
+
+  it("aren't needed for an address made to be slow to read", async () => {
+    const p = await people(s);
+    const start = performance.now();
+    expect((await s.call("POST", `${p.u}/requests`, p.agent.token, { act: "site.deploy", res: [`site:${"a.".repeat(140)}a!`], why: "x" })).status).toBe(400);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
 

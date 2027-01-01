@@ -58,6 +58,8 @@ export interface RequestRecord {
   request: Request;
   /** The caller's own id for the request (e.g. a tool call id). */
   ref?: string;
+  /** What the agent says it will send: a message's text, a DNS record's new value. Our own tools hold it to that. */
+  content?: string;
   status: RequestStatus;
   cardId?: string;
   grantId?: string;
@@ -87,6 +89,8 @@ export interface Card {
   /** The model's plain-words explanation, if any. Never what is confirmed. */
   explanation?: string | null;
   draft?: GrantDraft;
+  /** What the action sends, and what that's called. Without the text, the person allows it unseen. */
+  content?: { name: string; text?: string };
   /** What was looked up for your rules' conditions when this was asked. */
   facts?: Facts;
   ttl?: number;

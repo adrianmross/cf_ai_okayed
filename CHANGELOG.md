@@ -29,4 +29,9 @@ This will be 0.1.0, the first release.
   ([guide](docs/self-hosting.md)).
 - **Server credentials:** a server's GitHub, Cloudflare and Slack tokens work only for the accounts in `TOOL_ACCOUNTS`. With
   Access or OIDC set up, starting an account takes a sign-in.
+- **What gets sent:** an approval for a message, an email or a DNS change shows what the agent wants to send, and
+  okayed's own tools send only that.
+- **Stopping and removing:** stopping everything also cancels anything allowed a moment before. Removing an agent takes
+  back its permissions and open questions, and its id is never used again.
+- **Receipts:** a receipt says which conditions okayed checked itself and which it took the caller's word for.
 - **Access for MCP clients:** a client can be held to certain actions when you connect it.

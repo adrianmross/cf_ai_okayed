@@ -52,6 +52,15 @@ describe("OkayedClient", () => {
     expect(new OkayedClient({ api: "https://ok.test", user: "u1", token: "agt_x", key: false }).key).toBeNull();
   });
 
+  it("says what an action will send", async () => {
+    const sent: unknown[] = [];
+    const f = (async (_url: string, init?: RequestInit) => (sent.push(JSON.parse(String(init?.body))), Response.json({ request: { id: "r_1" }, status: "denied" }))) as typeof fetch;
+    const c = new OkayedClient({ api: "https://ok.test", user: "u1", token: "t", key: false, fetch: f });
+    await c.ask("slack.message.post", ["slack:acme/releases"], "", 60, "1.4 is out");
+    await c.request("slack.message.post", ["slack:acme/releases"]);
+    expect(sent).toEqual([{ act: "slack.message.post", res: ["slack:acme/releases"], why: "", content: "1.4 is out" }, { act: "slack.message.post", res: ["slack:acme/releases"], why: "" }]);
+  });
+
   it("surfaces refusals and errors", async () => {
     const { f } = fake({ "POST /requests": [{ request: { id: "r_3" }, status: "denied", reason: "never deploy to production" }] });
     const c = new OkayedClient({ api: "https://ok.test", user: "u1", token: "t", fetch: f });

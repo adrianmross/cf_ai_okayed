@@ -25,6 +25,7 @@ services:
       DECISION_MODEL: ${DECISION_MODEL:-}
       DECISION_URL: ${DECISION_URL:-}
       CHAT_LIMIT: ${CHAT_LIMIT:-}
+      VERIFY_LIMIT: ${VERIFY_LIMIT:-}
     volumes: ["okayed:/data"]
     restart: unless-stopped
 
