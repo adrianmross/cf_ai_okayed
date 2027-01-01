@@ -21,6 +21,8 @@ export interface CheckedApproval {
   okayedSays?: string;
   /** The agent's reason. A claim, not part of what's signed. */
   why?: string;
+  /** What the action sends, and what to call it. Without `text`, nobody has seen it. Not part of what's signed. */
+  content?: { name: string; text?: string };
 }
 
 export type ApprovalCheck = CheckedApproval | { ok: false; card?: string; reason: string };
@@ -49,6 +51,12 @@ function isRule(r: unknown): r is Rule {
   if (![r.maxTtl, r.maxUses, r.from, r.until].every((x) => x === undefined || isTime(x))) return false;
   if (r.budget !== undefined && !(isObject(r.budget) && [r.budget.uses, r.budget.risk].every((x) => x === undefined || isTime(x)))) return false;
   return r.when === undefined || isConditions(r.when);
+}
+
+function contentOf(x: unknown): Pick<CheckedApproval, "content"> {
+  if (x === undefined || x === null) return {};
+  if (!isObject(x)) return { content: { name: "content" } };
+  return { content: { name: isPlain(x.name) ? x.name : "content", ...(typeof x.text === "string" && x.text ? { text: x.text } : {}) } };
 }
 
 /** Members we don't know, as written. */
@@ -94,7 +102,7 @@ export function checkApproval(item: unknown, now: number): ApprovalCheck {
   }
   if (hash !== b.draft) return no("The request doesn't match what you'd be signing.");
 
-  const common = { ok: true as const, card: p.card, binding: { ...p.binding }, exp: p.exp, ...(typeof p.why === "string" && p.why ? { why: p.why } : {}) };
+  const common = { ok: true as const, card: p.card, binding: { ...p.binding }, exp: p.exp, ...(typeof p.why === "string" && p.why ? { why: p.why } : {}), ...contentOf(p.content) };
   const theirs = (ours: string) => (typeof p.sentence === "string" && p.sentence !== ours ? { okayedSays: p.sentence } : {});
   const draft: unknown = p.draft;
 

@@ -173,7 +173,8 @@ signed within the last minute). For each open card, the inbox gives the binding 
 ```ts
 Request    { v: 0, id, aud, act, res: string[], why: string, at, exp }
 Revoke     { v: 0, grant: id, reason: string, at }
-UseReceipt { v: 0, grant: id, use: n, left: n, act, res, at, proof? }   // proof: id of the signed request
+UseReceipt { v: 0, grant: id, use: n, left: n, act, res, at, proof?,    // proof: id of the signed request
+             facts?: { okayed?: string[], caller?: string[] } }
 Stop       { v: 0, reason: string, at }
 ApprovalAnswer { v: 0, binding: { v: 0, card, draft, nonce }, verdict: "allow" | "deny" }
 Policy     { v: 0, layers: [{ name, default: "allow" | "ask" | "deny" | "abstain", rules: Rule[] }], budgets?: SharedBudget[], at }
@@ -190,6 +191,9 @@ Rule       { id, effect: "allow" | "ask" | "deny", act, res?, agent?,
 
 Risk costs for budgets: `low` 1, `medium` 3, `high` 8, `critical` 20. A policy event (kind 34840) is signed whenever
 the person's rules change. What each rule has spent is service state, not part of any event.
+
+A receipt's `facts` say whose word a grant's conditions rest on. `okayed` lists what the issuer looked up itself, and
+`caller` what it couldn't, and took from whoever asked to spend the use.
 
 ## Signed requests
 
@@ -224,7 +228,7 @@ A verifier checks all of these, in order, and refuses on the first failure:
 
 1. The event signature is valid, `kind == 4841`, `pubkey == grant.iss`, and `iss` is a key it trusts for this user.
 2. `id == sha256(JCS(grant without id))`, `v == 0`, and the `expiration` tag equals `exp`.
-3. `nbf <= now < exp`.
+3. `nbf` and `exp` are whole numbers, and `nbf <= now < exp`.
 4. `aud` is the caller, `act` equals the requested action exactly, and the requested resource is one of `res`
    exactly.
 5. Every `when` condition is known and holds. If the grant has a `key`, the request is signed by it, as above.

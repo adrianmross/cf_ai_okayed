@@ -109,10 +109,13 @@ export class OkayedClient {
     return this.tied;
   }
 
-  /** Files a request for one exact action. A standing policy may grant it at once; otherwise the person decides. */
-  async request(act: string, res: string[], why = "", ttl?: number): Promise<Answer> {
+  /**
+   * Files a request for one exact action. A standing policy may grant it at once; otherwise the person decides.
+   * `content` is what it will send, such as a message's text: the person sees it, and okayed's own tools send only that.
+   */
+  async request(act: string, res: string[], why = "", ttl?: number, content?: string): Promise<Answer> {
     await this.tie();
-    const r = await this.call<{ request: { id: string }; status: Status | "approving"; reason?: string }>("POST", "/requests", { act, res, why, ...(ttl ? { ttl } : {}) });
+    const r = await this.call<{ request: { id: string }; status: Status | "approving"; reason?: string }>("POST", "/requests", { act, res, why, ...(ttl ? { ttl } : {}), ...(content ? { content } : {}) });
     const status: Status = r.status === "approving" ? "pending" : r.status;
     return this.answer(r.request.id, { status, ...(r.reason ? { reason: r.reason } : {}) });
   }
@@ -134,8 +137,8 @@ export class OkayedClient {
   }
 
   /** Request, then wait: the one call most agents need before acting. */
-  async ask(act: string, res: string[], why = "", timeoutSeconds = 300): Promise<Answer> {
-    const first = await this.request(act, res, why);
+  async ask(act: string, res: string[], why = "", timeoutSeconds = 300, content?: string): Promise<Answer> {
+    const first = await this.request(act, res, why, undefined, content);
     return first.status === "pending" ? this.waitFor(first.request, timeoutSeconds) : first;
   }
 

@@ -94,6 +94,7 @@ export function openGrantEvent(e: unknown, trusted?: Iterable<string>): GrantChe
   if (g.iss !== e.pubkey) return { ok: false, reason: "issuer does not match the signing key" };
   if (trusted && ![...trusted].includes(g.iss)) return { ok: false, reason: "issuer is not trusted" };
   if (grantId(g) !== g.id) return { ok: false, reason: "grant id does not match its content" };
+  if (!Number.isSafeInteger(g.nbf) || !Number.isSafeInteger(g.exp)) return { ok: false, reason: "the grant doesn't say when it starts or ends" };
   if (tag(e, "expiration") !== String(g.exp)) return { ok: false, reason: "expiration tag does not match exp" };
   if (tag(e, "x") !== g.id) return { ok: false, reason: "x tag does not match the grant id" };
   if (!Array.isArray(g.res) || g.res.length === 0 || !Number.isInteger(g.uses) || g.uses < 1) {
@@ -120,6 +121,8 @@ export interface UseReceipt {
   at: number;
   /** The id of the signed request this use was spent on, for a grant tied to a key. */
   proof?: string;
+  /** For a grant with conditions, whose word each looked-up fact rests on: okayed's own lookup, or the caller's. */
+  facts?: { okayed?: string[]; caller?: string[] };
 }
 
 export interface Stop {

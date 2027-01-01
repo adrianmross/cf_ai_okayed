@@ -1,10 +1,9 @@
 import { getAgentByName, routeAgentRequest } from "agents";
 import { authzenMetadata, authzenUser, personOf, type JwtClaims } from "@okayed/core";
-import { accessIdentity, ceilingFor, fromAccessIdentity, fromOidcClaims } from "@okayed/interop";
 import { issuersFor, type ApiReply } from "./agent.ts";
 import { consent } from "./consent.ts";
-import { orgPolicy } from "./directory.ts";
 import type { Env } from "./env.ts";
+import { limitsFor } from "./limits.ts";
 
 /**
  * The HTTP API, the live sockets and the web app. The person's browser uses an owner token; agents use agent tokens
@@ -52,19 +51,10 @@ async function accessUser(req: Request, env: Env): Promise<string | null> {
   return (await signedIn(req, env))?.userId ?? null;
 }
 
-/**
- * With an organization's policy and no directory pushing it, each sign-in sets the person's limits from the groups
- * their identity provider sent: in an OIDC token's claims, or, behind Cloudflare Access, in its identity.
- */
+/** Each sign-in sets the person's limits, when an organization has a policy. */
 async function limitsAtSignIn(req: Request, env: Env, me: { userId: string; claims: JwtClaims }): Promise<void> {
-  if (!env.ORG_POLICY || env.SCIM_TOKEN) return;
-  let principal = null;
-  if (env.ACCESS_TEAM && me.claims.iss === `https://${env.ACCESS_TEAM}.cloudflareaccess.com`) {
-    const token = req.headers.get("cf-access-jwt-assertion") ?? /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
-    const identity = token ? await accessIdentity(env.ACCESS_TEAM, token) : null;
-    principal = identity ? fromAccessIdentity(identity, env.ACCESS_TEAM) : null;
-  } else principal = fromOidcClaims(me.claims);
-  if (principal) await (await getAgentByName(env.OkayedAgent, me.userId)).setLimits("organization", ceilingFor(principal, orgPolicy(env)));
+  const limits = await limitsFor(req, env, me);
+  if (limits) await (await getAgentByName(env.OkayedAgent, me.userId)).setLimits("organization", limits.layer, { unlessSet: limits.unlessSet });
 }
 
 /** Turnstile's verdict on the token the welcome page sent. */

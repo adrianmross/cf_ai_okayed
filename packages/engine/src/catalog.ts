@@ -24,6 +24,8 @@ export interface ActionSpec {
   keywords?: string[];
   /** Riskier on some resources, e.g. a bucket whose name says prod. */
   riskIf?: RiskIf[];
+  /** What it sends, in a word or two ("message"), when the person should see that before allowing it. */
+  content?: string;
   /** The capability pack it came from. */
   pack?: string;
 }
@@ -39,7 +41,8 @@ export interface RiskIf {
 const MIN = 60;
 const HOUR = 3600;
 
-export const CATALOG: Record<string, ActionSpec> = {
+/** Every action, by name. It has no prototype, so only names put here are found in it. */
+export const CATALOG: Record<string, ActionSpec> = Object.assign(Object.create(null) as Record<string, ActionSpec>, {
   "github.read": {
     act: "github.read",
     res: ["github.repo", "github.pr"],
@@ -101,7 +104,7 @@ export const CATALOG: Record<string, ActionSpec> = {
     verb: "spend",
     noun: "spending money",
   },
-};
+} satisfies Record<string, ActionSpec>);
 
 const RANK: Record<Risk, number> = { low: 0, medium: 1, high: 2, critical: 3 };
 

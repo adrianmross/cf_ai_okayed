@@ -17,7 +17,25 @@ const TYPES: Record<string, string> = {
   ".wasm": "application/wasm",
 };
 
-const HEADERS = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
+/**
+ * What the site's pages may load: their own files, this server and Turnstile, and no script written into the page. Keep it
+ * the same as apps/web/public/_headers, which Cloudflare reads.
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const HEADERS = { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
 
 /** The built site (`pnpm build:site`): the web app, the playground and the component registry. */
 export function siteHandler(dir: string): (req: Request) => Promise<Response> {

@@ -49,6 +49,11 @@ export function ceilingFor(p: Pick<Principal, "groups" | "roles" | "active">, or
   return { name: org.name, default: org.default, rules: org.grants.flatMap((g, i) => (g.to === "*" || mine.has(g.to.toLowerCase()) ? [toRule(g, i)] : [])) };
 }
 
+/** The limits when nobody could say which groups someone is in: nothing new, since a group of theirs might be blocked. */
+export function unknownGroups(org: OrgPolicy): Layer {
+  return { name: org.name, default: "deny", rules: [{ id: "org:unknown", effect: "deny", act: "*", note: `${org.name} couldn't confirm your groups; sign in again` }] };
+}
+
 /** Everything wrong with an organization's policy. Empty when it can be used. */
 export function checkOrgPolicy(x: unknown): string[] {
   if (!x || typeof x !== "object") return ["an organization's policy must be an object"];

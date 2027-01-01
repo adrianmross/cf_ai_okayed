@@ -114,6 +114,7 @@ export function cloudflareDnsEdit(o: { zones: Record<string, string>; credential
       }
       return { zone, zoneId, type, name, content: b.content, ttl: typeof b.ttl === "number" ? b.ttl : 1, ...(typeof b.proxied === "boolean" ? { proxied: b.proxied } : {}) };
     },
+    content: (i) => i.content,
     resource: (i) => `dns:${i.zone}/${i.type}/${i.name}`,
     scope: (i) => ({ zone: i.zoneId }),
     async perform(i, { token }) {

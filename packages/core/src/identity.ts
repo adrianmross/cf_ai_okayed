@@ -5,6 +5,8 @@
  * tied to a runtime: it needs `fetch` and Web Crypto.
  */
 
+import { wildcard } from "@okayed/engine";
+
 export interface JwtClaims {
   iss?: string;
   sub?: string;
@@ -121,16 +123,42 @@ export interface PersonIssuer {
   check: JwtCheck;
   /** The token on the request: a header, a cookie, the bearer token. */
   token(req: Request): string | null;
+  /**
+   * Set when browsers send this sign-in by themselves, as they do cookies, so a page on any website can make requests
+   * that carry it. Such a request counts only when it comes from okayed's own address or one of these.
+   */
+  ambient?: { origins: string[] };
   /** Service tokens and other machines aren't people. */
   isPerson?(claims: JwtClaims): boolean;
 }
 
-/** Cloudflare Access as a person issuer: the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie. */
-export function cloudflareAccess(team: string, aud: string): PersonIssuer {
+/**
+ * Whether a page on another website sent this. Browsers name the page in `Origin` on every call that changes something
+ * and every WebSocket, and say how it relates in `Sec-Fetch-Site`. Neither can be set by the page. A caller that sends
+ * neither isn't a browser, so nobody else's sign-in can be riding on it.
+ */
+export function fromAnotherSite(req: Request, origins: string[] = []): boolean {
+  const origin = req.headers.get("origin");
+  if (origin !== null) return origin !== new URL(req.url).origin && !origins.includes(origin);
+  const site = req.headers.get("sec-fetch-site");
+  return site !== null && site !== "same-origin" && site !== "none";
+}
+
+/** The Access token on a request. */
+export function accessToken(req: Request): string | null {
+  return req.headers.get("cf-access-jwt-assertion") ?? /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+}
+
+/**
+ * Cloudflare Access as a person issuer: the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie. Access
+ * adds the header to whatever the cookie came with, so both are ambient. `origins` are the web app's other addresses.
+ */
+export function cloudflareAccess(team: string, aud: string, origins: string[] = []): PersonIssuer {
   const issuer = `https://${team}.cloudflareaccess.com`;
   return {
     check: { issuer, audience: aud, jwks: `${issuer}/cdn-cgi/access/certs` },
-    token: (req) => req.headers.get("cf-access-jwt-assertion") ?? /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null,
+    token: accessToken,
+    ambient: { origins },
     isPerson: (c) => !c.common_name,
   };
 }
@@ -143,6 +171,7 @@ export function oidcBearer(issuer: string, audience: string): PersonIssuer {
 /** The person on a request, from the first issuer whose token checks out: their stable okayed user id. */
 export async function personOf(req: Request, issuers: PersonIssuer[], f?: typeof fetch): Promise<{ userId: string; claims: JwtClaims } | null> {
   for (const iss of issuers) {
+    if (iss.ambient && fromAnotherSite(req, iss.ambient.origins)) continue;
     const token = iss.token(req);
     if (!token || token.split(".").length !== 3) continue;
     const claims = await verifyJwt(token, f ? { ...iss.check, fetch: f } : iss.check);
@@ -168,8 +197,7 @@ export interface WorkloadTrust {
 }
 
 export function subjectMatches(pattern: string, sub: string): boolean {
-  const re = new RegExp(`^${pattern.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
-  return re.test(sub);
+  return wildcard(pattern, sub);
 }
 
 /** The agent a workload identity token acts as, under the person's trusts, or null. */

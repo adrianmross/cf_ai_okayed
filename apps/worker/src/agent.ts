@@ -29,13 +29,17 @@ import { sha256Hex, type Assurance, type NostrEvent } from "@okayed/grant";
 import { DurableStore, WorkersAIDrafter, withWorkerDecisions } from "./adapters.ts";
 import { QueueNotifier } from "./notify.ts";
 import type { Env } from "./env.ts";
+import { limitsFor } from "./limits.ts";
 
 export type ApiReply = { status: number; body: unknown };
+
+/** The web app's addresses besides the Worker's own. */
+const webOrigins = (env: Env): string[] => (env.WEB_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
 /** Who can stand in for the owner token: Cloudflare Access, or any OIDC provider, when configured. */
 export function issuersFor(env: Env): PersonIssuer[] {
   const out: PersonIssuer[] = [];
-  if (env.ACCESS_TEAM && env.ACCESS_AUD) out.push(cloudflareAccess(env.ACCESS_TEAM, env.ACCESS_AUD));
+  if (env.ACCESS_TEAM && env.ACCESS_AUD) out.push(cloudflareAccess(env.ACCESS_TEAM, env.ACCESS_AUD, webOrigins(env)));
   if (env.OIDC_ISSUER && env.OIDC_AUDIENCE) out.push(oidcBearer(env.OIDC_ISSUER, env.OIDC_AUDIENCE));
   return out;
 }
@@ -187,8 +191,8 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
   }
 
   /** Limits from outside the person: their organization's, from its directory or their sign-in. Never the person's API. */
-  async setLimits(id: string, layer: Layer | null): Promise<void> {
-    await this.svc.setCeiling(id, layer);
+  async setLimits(id: string, layer: Layer | null, o: { unlessSet?: boolean } = {}): Promise<void> {
+    await this.svc.setCeiling(id, layer, o);
     await this.broadcastSnapshot();
   }
 
@@ -210,11 +214,19 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
       mayUseTools: () => this.mayUseTools(),
       relyingParty: (o, r) => this.rp(o, r),
       isOwner: async (r) => {
-        if ((await personOf(r, issuersFor(this.env)))?.userId !== this.name) return false;
+        const me = await personOf(r, issuersFor(this.env));
+        if (me?.userId !== this.name) return false;
         await this.svc.vouch();
+        // Someone whose account is older than the policy may never have been through sign-up or /api/me since.
+        if (this.env.ORG_POLICY && !(await this.svc.hasCeiling("organization"))) {
+          const limits = await limitsFor(r, this.env, me);
+          if (limits) await this.svc.setCeiling("organization", limits.layer, limits);
+        }
         return true;
       },
       allowAgent: async (agent) => !this.env.AGENT_LIMIT || (await this.env.AGENT_LIMIT.limit({ key: `${this.name}:${agent}` })).success,
+      allowChat: async () => !this.env.CHAT_LIMIT || (await this.env.CHAT_LIMIT.limit({ key: `ai:${this.name}` })).success,
+      allowVerify: async (r) => !this.env.VERIFY_LIMIT || (await this.env.VERIFY_LIMIT.limit({ key: `${this.name}:${r.headers.get("cf-connecting-ip") ?? "unknown"}` })).success,
       readRequest: readRichRequests(),
       asUcan: grantAsUcan,
       beforeRequest: async (input) => {
@@ -239,7 +251,7 @@ export class OkayedAgent extends Agent<Env, Snapshot | null> {
    */
   private rp(origin: unknown, req: Request): RelyingParty {
     const own = new URL(req.url).origin;
-    const allowed = [own, ...(this.env.WEB_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean)];
+    const allowed = [own, ...webOrigins(this.env)];
     if (typeof origin !== "string" || !allowed.includes(origin)) throw new OkayedError(400, `passkeys work from ${allowed.join(" or ")}`);
     return { origin, rpID: new URL(origin).hostname, rpName: "okayed" };
   }

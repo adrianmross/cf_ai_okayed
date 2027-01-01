@@ -1,13 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { getAgentByName } from "agents";
-import { ScimDirectory, applyDirectory, handleScim, personBySubject, readOrgPolicy, type OrgPolicy } from "@okayed/interop";
+import { ScimDirectory, applyDirectory, handleScim, personBySubject } from "@okayed/interop";
 import { DurableStore } from "./adapters.ts";
 import type { Env } from "./env.ts";
-
-/** The organization's policy (ORG_POLICY), or, with none, one that only stops people the directory removes. */
-export function orgPolicy(env: Env): OrgPolicy {
-  return readOrgPolicy(env.ORG_POLICY) ?? { name: "your organization", default: "abstain", grants: [] };
-}
+import { orgPolicy } from "./limits.ts";
 
 /** The issuer people sign in with, whose subjects name their okayed: an OIDC provider, or Cloudflare Access. */
 export function signInIssuer(env: Env): string | null {

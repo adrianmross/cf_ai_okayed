@@ -80,7 +80,10 @@ export class ScimError extends Error {
 }
 
 export interface DirectoryOptions {
-  /** Told after every write, with everyone it affected. Errors are logged, not returned to the IdP. */
+  /**
+   * Told after every write, about one person at a time. If it fails, the IdP gets a 503 so that it sends the change
+   * again, and the person stays noted until it works: any later request, whatever it's about, tries them first.
+   */
   onChange?: (changes: DirectoryChange[]) => Promise<void>;
   now?: () => Date;
   newId?: () => string;
@@ -88,6 +91,13 @@ export interface DirectoryOptions {
 
 const USERS = "scim:u:";
 const GROUPS = "scim:g:";
+const DUE = "scim:due:";
+
+/** Someone whose change hasn't reached their okayed yet: as they were before it, and, if they're gone, as they last were. */
+interface Due {
+  before: ScimUser | null;
+  removed?: ScimUser;
+}
 const READ_ONLY = new Set(["id", "meta", "schemas", "groups"]);
 const CORE_PREFIX = /^urn:ietf:params:scim:schemas:core:2\.0:(?:User|Group):/;
 
@@ -327,8 +337,9 @@ export class ScimDirectory {
       if (before && !(await tx.get(USERS + u.id))) throw new ScimError(404, `no user ${u.id}`);
       await this.unique(tx, u);
       await tx.put(USERS + u.id, stored);
+      await this.owe(tx, u.id, { before });
     });
-    await this.notify([u.id], new Map([[u.id, before]]));
+    await this.settle([u.id]);
     return (await this.user(u.id))!;
   }
 
@@ -352,14 +363,17 @@ export class ScimDirectory {
 
   async deleteUser(id: string): Promise<void> {
     const before = await this.user(id);
+    // Sent again because the last try didn't get through.
+    if (!before && (await this.store.get(DUE + id))) return this.settle([id]);
     if (!before) throw new ScimError(404, `no user ${id}`);
     await this.store.transaction(async (tx) => {
       await tx.delete(USERS + id);
       for (const [key, g] of await tx.list<ScimGroup>(GROUPS)) {
         if (g.members.some((m) => m.value === id)) await tx.put(key, { ...g, members: g.members.filter((m) => m.value !== id) });
       }
+      await this.owe(tx, id, { before, removed: before });
     });
-    await this.notify([id], new Map([[id, before]]), new Set([id]));
+    await this.settle([id]);
   }
 
   /** A group from what the IdP sent; members who aren't users here are left out. */
@@ -388,19 +402,20 @@ export class ScimDirectory {
   }
 
   private async writeGroup(g: ScimGroup, before: ScimGroup | null): Promise<ScimGroup> {
+    // Everyone who joined or left, and everyone in it if its name changed (policies grant by name).
+    const was = new Set(before?.members.map((m) => m.value) ?? []);
+    const now = new Set(g.members.map((m) => m.value));
+    const renamed = before && before.displayName !== g.displayName;
+    const touched = [...new Set([...was, ...now])].filter((id) => renamed || was.has(id) !== now.has(id));
     await this.store.transaction(async (tx) => {
       if (before && !(await tx.get(GROUPS + g.id))) throw new ScimError(404, `no group ${g.id}`);
       for (const other of (await tx.list<ScimGroup>(GROUPS)).values()) {
         if (other.id !== g.id && other.displayName.toLowerCase() === g.displayName.toLowerCase()) throw new ScimError(409, `a group named ${g.displayName} already exists`, "uniqueness");
       }
       await tx.put(GROUPS + g.id, g);
+      await this.oweGroup(tx, touched);
     });
-    // Everyone who joined or left, and everyone in it if its name changed (policies grant by name).
-    const was = new Set(before?.members.map((m) => m.value) ?? []);
-    const now = new Set(g.members.map((m) => m.value));
-    const renamed = before && before.displayName !== g.displayName;
-    const touched = [...new Set([...was, ...now])].filter((id) => renamed || was.has(id) !== now.has(id));
-    await this.notify(touched);
+    await this.settle(touched);
     return g;
   }
 
@@ -425,8 +440,12 @@ export class ScimDirectory {
   async deleteGroup(id: string): Promise<void> {
     const before = await this.group(id);
     if (!before) throw new ScimError(404, `no group ${id}`);
-    await this.store.delete(GROUPS + id);
-    await this.notify(before.members.map((m) => m.value));
+    const touched = before.members.map((m) => m.value);
+    await this.store.transaction(async (tx) => {
+      await tx.delete(GROUPS + id);
+      await this.oweGroup(tx, touched);
+    });
+    await this.settle(touched);
   }
 
   /** Everyone in the directory, as changes: to push every person's limits again, e.g. after the policy changes. */
@@ -435,19 +454,47 @@ export class ScimDirectory {
     return Promise.all(users.map(async (u) => ({ user: (await this.user(u.id))!, before: null, removed: false, groups: (await this.groupsOf(u.id)).map((g) => g.displayName) })));
   }
 
-  private async notify(ids: string[], before = new Map<string, ScimUser | null>(), removed = new Set<string>()): Promise<void> {
-    if (!this.o.onChange || !ids.length) return;
-    const changes: DirectoryChange[] = [];
+  /** Notes, with the change itself, that someone's okayed has to hear of it. */
+  private async owe(tx: Pick<Store, "get" | "put">, id: string, due: Due): Promise<void> {
+    if (!this.o.onChange) return;
+    const earlier = await tx.get<Due>(DUE + id);
+    await tx.put<Due>(DUE + id, earlier ? { ...due, before: earlier.before } : due);
+  }
+
+  private async oweGroup(tx: Pick<Store, "get" | "put">, ids: string[]): Promise<void> {
     for (const id of ids) {
-      const now = removed.has(id) ? before.get(id) ?? null : await this.user(id);
-      if (!now) continue;
-      changes.push({ user: now, before: before.has(id) ? before.get(id)! : now, removed: removed.has(id), groups: removed.has(id) ? [] : (now.groups ?? []).map((g) => g.display) });
+      const u = await tx.get<ScimUser>(USERS + id);
+      if (u) await this.owe(tx, id, { before: u });
     }
-    try {
-      await this.o.onChange(changes);
-    } catch (e) {
-      console.error("directory change not applied", e);
+  }
+
+  /** Tells each person's okayed what changed. One that can't be reached doesn't hold up the others. */
+  private async settle(ids: string[]): Promise<void> {
+    let failed = 0;
+    for (const id of ids) {
+      const due = await this.store.get<Due>(DUE + id);
+      if (!due) continue;
+      const user = due.removed ?? (await this.user(id));
+      try {
+        if (user) await this.o.onChange?.([{ user, before: due.before, removed: !!due.removed, groups: due.removed ? [] : (user.groups ?? []).map((g) => g.display) }]);
+      } catch (e) {
+        console.error("directory change not applied", e);
+        failed++;
+        continue;
+      }
+      // Unless it changed again meanwhile, in which case whoever changed it is telling them.
+      await this.store.transaction(async (tx) => {
+        const now = due.removed ?? (await tx.get<ScimUser>(USERS + id));
+        if (JSON.stringify(await tx.get<Due>(DUE + id)) === JSON.stringify(due) && (due.removed || now?.meta.lastModified === user?.meta.lastModified)) await tx.delete(DUE + id);
+      });
     }
+    if (failed) throw new ScimError(503, `saved, but ${failed === 1 ? "one person's okayed" : `${failed} people's okayeds`} couldn't be reached; send it again`);
+  }
+
+  /** Tries again for everyone a change hasn't reached. */
+  async catchUp(): Promise<void> {
+    const due = await this.store.list<Due>(DUE);
+    if (due.size) await this.settle([...due.keys()].map((k) => k.slice(DUE.length))).catch(() => undefined);
   }
 }
 
@@ -484,6 +531,7 @@ function scimError(status: number, detail: string, scimType?: string): Response 
 export async function handleScim(dir: ScimDirectory, req: Request, path: string, o: ScimEndpoint): Promise<Response> {
   const auth = req.headers.get("authorization") ?? "";
   if (!o.token || !auth.startsWith("Bearer ") || !(await same(auth.slice(7).trim(), o.token))) return scimError(401, "a valid bearer token is required");
+  await dir.catchUp();
   const url = new URL(req.url);
   const p = path.replace(/\/+$/, "") || "/";
   const located = <T extends { id: string; meta: ScimMeta }>(r: T): T => ({ ...r, meta: { ...r.meta, location: `${o.base}/${r.meta.resourceType}s/${r.id}` } });
@@ -611,18 +659,26 @@ export interface DirectoryTarget {
 
 /**
  * Turns directory changes into okayed: limits follow groups, and someone deactivated or removed is stopped once,
- * the moment it happens, with limits that block everything until they're back.
+ * the moment it happens, with limits that block everything until they're back. Does all it can, then throws if any of it
+ * failed.
  */
 export function applyDirectory(org: OrgPolicy, t: DirectoryTarget): (changes: DirectoryChange[]) => Promise<void> {
   return async (changes) => {
+    const problems: unknown[] = [];
+    const attempt = (p: Promise<void>) => p.catch((e: unknown) => void problems.push(e));
     for (const c of changes) {
-      const userId = await t.personFor(c.user);
-      if (!userId) continue;
-      const gone = c.removed || !c.user.active;
-      const p = principalFromScim(c.user, c.groups);
-      await t.setLimits(userId, ceilingFor(gone ? { ...p, active: false } : p, org));
-      // Once, as they go: someone already inactive was stopped when they were deactivated.
-      if (gone && c.before?.active !== false) await t.stop(userId, c.removed ? `removed from ${org.name}'s directory` : `deactivated in ${org.name}'s directory`);
+      await attempt(
+        (async () => {
+          const userId = await t.personFor(c.user);
+          if (!userId) return;
+          const gone = c.removed || !c.user.active;
+          const p = principalFromScim(c.user, c.groups);
+          await attempt(t.setLimits(userId, ceilingFor(gone ? { ...p, active: false } : p, org)));
+          // Once, as they go: someone already inactive was stopped when they were deactivated.
+          if (gone && c.before?.active !== false) await t.stop(userId, c.removed ? `removed from ${org.name}'s directory` : `deactivated in ${org.name}'s directory`);
+        })(),
+      );
     }
+    if (problems.length) throw new AggregateError(problems, "some of the directory's changes didn't go through");
   };
 }

@@ -112,7 +112,7 @@ extend a grant.
 | AI Gateway | `AI_GATEWAY` | logs, caching and rate limits for every model call | Free |
 | KV | `OAUTH_KV` | OAuth clients, codes and tokens for remote MCP (`workers-oauth-provider`) | Free |
 | Queues | `APPROVER_WAKE` | wakes paired approver apps without holding up a request | Free since Feb 2026 |
-| Rate limiting | `SIGNUP_LIMIT`, `AGENT_LIMIT` | sign-ups per address, requests per agent | Free |
+| Rate limiting | `SIGNUP_LIMIT`, `AGENT_LIMIT`, `CHAT_LIMIT`, `VERIFY_LIMIT` | sign-ups per address, requests per agent, messages per person, checks of a person's permissions per address | Free |
 | Analytics Engine | `METRICS` | one data point per decision | Free |
 | R2 | `ARCHIVE` | an archive of every signed event | Needs billing enabled, so off by default (on locally) |
 | Access | `ACCESS_TEAM`, `ACCESS_AUD` | sign-in, with groups from any IdP behind it (including SAML ones) setting organization limits | Free up to 50 users |

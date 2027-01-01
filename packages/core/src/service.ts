@@ -70,6 +70,7 @@ import {
   type VerifyInput,
   type VerifyResult,
 } from "./records.ts";
+import { DEMO_AGENT } from "./demo.ts";
 import { buildSnapshot } from "./views.ts";
 
 /** Who is asking over AuthZEN, and the agents it may ask for: an agent for itself, a gateway for the ones it was given. */
@@ -106,15 +107,27 @@ export interface ServiceDeps {
 export type AsUcan = (grant: Grant, now: number, sign: (message: Uint8Array) => Promise<Uint8Array>) => Promise<{ ucan: string; cid: string; exp: number }>;
 
 const AUDIT_MAX = 300;
+/** Refused checks are kept apart: anyone with a copy of a grant can cause one, and mustn't push out the history. */
+const REFUSED_MAX = 50;
+const CONTENT_MAX = 4000;
 const CHAT_MAX = 100;
 const REQUEST_TTL = 30 * 60;
 const INVITE_TTL = 10 * 60;
 const CHAT_CARD_WAIT = 30 * 60;
 
+/** Left behind when an agent is removed, so that no other agent ever gets its id. */
+const goneKey = (agent: string) => `gone:${agent}`;
+
 const GROUP = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 function slug(s: string, or = "agent"): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || or;
+}
+
+/** What a card shows of what an action sends. Nothing, for an action that sends nothing and an agent that says nothing. */
+function sentBy(act: string, text: string | undefined): Card["content"] {
+  const name = CATALOG[act]?.content;
+  return name || text ? { name: name ?? "content", ...(text ? { text } : {}) } : undefined;
 }
 
 /** Every fact these conditions name. */
@@ -206,7 +219,7 @@ export class OkayedService implements FlowTarget {
     const { issuer, subject, audience, name } = input;
     if (typeof issuer !== "string" || !/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(issuer)) throw new OkayedError(400, "issuer must be an https URL");
     if (typeof subject !== "string" || !subject.trim() || subject.length > 300) throw new OkayedError(400, "subject is required (use * for any run of characters)");
-    if (subject.trim() === "*") throw new OkayedError(400, "a subject of just * would trust every workload of that issuer");
+    if (/^\*+$/.test(subject.trim())) throw new OkayedError(400, "a subject of just * would trust every workload of that issuer");
     if (typeof audience !== "string" || !audience.trim()) throw new OkayedError(400, "audience is required");
     const label = typeof name === "string" && name.trim() ? name.trim() : new URL(issuer).hostname.split(".")[1] ?? "workload";
     return { id: await this.newAgent(label, { tokenHash: "", workload: { issuer: issuer.replace(/\/$/, ""), subject: subject.trim(), audience: audience.trim() } }) };
@@ -214,9 +227,11 @@ export class OkayedService implements FlowTarget {
 
   private async newAgent(name: string, how: Pick<AgentRecord, "tokenHash" | "workload">): Promise<string> {
     return this.d.store.transaction(async (tx) => {
-      const existing = await tx.list<AgentRecord>("agent:");
+      // An id is never used twice: rules, permissions and requests made for one agent mustn't reach another.
+      const taken = new Set([...(await tx.list<AgentRecord>("agent:")).keys(), ...[...(await tx.list(goneKey(""))).keys()].map((k) => k.slice(goneKey("").length))]);
+      for (const c of (await tx.list<Card>("card:")).values()) if (c.draft) taken.add(c.draft.aud);
       let id = `agent:${slug(name)}`;
-      for (let i = 2; existing.has(id); i++) id = `agent:${slug(name)}-${i}`;
+      for (let i = 2; taken.has(id); i++) id = `agent:${slug(name)}-${i}`;
       await tx.put<AgentRecord>(id, { id, name: name.slice(0, 64), ...how, createdAt: this.d.clock.now() });
       const t = await this.targets(tx);
       t.agents = [...new Set([...t.agents, id])];
@@ -245,7 +260,7 @@ export class OkayedService implements FlowTarget {
       await this.audit(tx, { type: "agent", text: next ? `${id} now signs its requests with key ${next.slice(0, 8)}.` : `${id} no longer has a key.`, ref: id });
       return before;
     });
-    if (old) await this.revokeKey(old, "the agent's key changed");
+    if (old) await this.revokeAll((g) => g.key === old, "the agent's key changed");
     return { agent: id, key: next };
   }
 
@@ -293,27 +308,39 @@ export class OkayedService implements FlowTarget {
     return out;
   }
 
-  private async revokeKey(key: string, reason: string): Promise<void> {
-    const held = [...(await this.d.store.list<GrantRecord>("grant:")).values()].filter((g) => g.status === "active" && g.grant.key === key);
+  private async revokeAll(which: (g: Grant) => boolean, reason: string): Promise<void> {
+    const held = [...(await this.d.store.list<GrantRecord>("grant:")).values()].filter((g) => g.status === "active" && which(g.grant));
     for (const g of held) await this.revoke(g.grant.id, reason);
   }
 
+  /** Removes an agent for good: its token, what it's waiting for, and every permission it holds. Its id isn't used again. */
   async removeAgent(id: string): Promise<void> {
-    const key = (await this.d.store.get<AgentRecord>(id))?.key;
+    const reason = "the agent was removed";
     await this.d.store.transaction(async (tx) => {
+      const existed = await tx.get<AgentRecord>(id);
       await tx.delete(id);
-      // Its own limit goes too: a later agent of the same name gets the same id, and mustn't inherit it.
+      if (existed) await tx.put(goneKey(id), this.d.clock.now());
       await tx.delete(`ceiling:${id}`);
+      for (const [key, c] of await tx.list<Card>("card:")) {
+        if (c.draft?.aud === id && (c.status === "open" || c.status === "confirming")) await tx.put<Card>(key, { ...c, status: "closed", closedReason: reason });
+      }
+      for (const [key, r] of await tx.list<RequestRecord>("req:")) {
+        if (r.request.aud === id && r.status === "pending") await tx.put<RequestRecord>(key, { ...r, status: "denied", reason });
+      }
       const t = await this.targets(tx);
       t.agents = t.agents.filter((a) => a !== id);
       await tx.put("targets", t);
-      // A later agent with the same name is not the one its gateways were given.
       for (const [key, g] of await tx.list<GatewayRecord>("gateway:")) {
         if (g.agents.includes(id)) await tx.put<GatewayRecord>(key, { ...g, agents: g.agents.filter((a) => a !== id) });
       }
       await this.audit(tx, { type: "agent", text: `Removed agent ${id}; its token no longer works.`, ref: id });
     });
-    if (key) await this.revokeKey(key, "the agent was removed");
+    await this.revokeAll((g) => g.aud === id, reason);
+  }
+
+  /** Whether this agent was removed. The demo assistant works without a record, so it can't be. */
+  private async isGone(tx: Pick<Store, "get">, agent: string): Promise<boolean> {
+    return agent !== DEMO_AGENT && (await tx.get(goneKey(agent))) !== undefined;
   }
 
   /**
@@ -380,8 +407,9 @@ export class OkayedService implements FlowTarget {
    * OAuth scopes, a regulator's. Each is a layer above the person's own rules, so it can only narrow them: a limit
    * that blocks wins, and one that allows still leaves the person's rules to decide. Only the deployment sets these;
    * the person's API can't. `null` removes one. A limit whose id is an agent's id goes when that agent is removed.
+   * `unlessSet` keeps a limit that's already there.
    */
-  async setCeiling(id: string, layer: Layer | null): Promise<void> {
+  async setCeiling(id: string, layer: Layer | null, o: { unlessSet?: boolean } = {}): Promise<void> {
     if (!/^[a-z0-9][a-z0-9:._-]{0,63}$/.test(id)) throw new OkayedError(400, "a limit's id must be a short lowercase name");
     if (layer) {
       const problems = [
@@ -396,6 +424,7 @@ export class OkayedService implements FlowTarget {
     await this.d.store.transaction(async (tx) => {
       const key = `ceiling:${id}`;
       const before = await tx.get<Layer>(key);
+      if (before && o.unlessSet) return;
       if (JSON.stringify(before ?? null) === JSON.stringify(layer)) return;
       if (layer) await tx.put(key, layer);
       else await tx.delete(key);
@@ -404,6 +433,11 @@ export class OkayedService implements FlowTarget {
         : `Limits from ${layer.name} ${before ? "changed" : "now apply"}: ${layer.rules.length} rule(s), and ${layer.default === "deny" ? "anything else is blocked" : layer.default === "abstain" ? "no say on anything else" : `anything else is ${layer.default}`}.`;
       await this.audit(tx, { type: "policy", text });
     });
+  }
+
+  /** Whether a limit from outside is set. */
+  async hasCeiling(id: string): Promise<boolean> {
+    return !!(await this.d.store.get(`ceiling:${id}`));
   }
 
   /** The agent a bearer token belongs to: one of okayed's agent tokens, or a trusted workload's identity token. */
@@ -445,7 +479,7 @@ export class OkayedService implements FlowTarget {
 
   async submitRequest(
     agentId: string,
-    input: { act?: unknown; res?: unknown; why?: unknown; ttl?: unknown; ref?: unknown },
+    input: { act?: unknown; res?: unknown; why?: unknown; content?: unknown; ttl?: unknown; ref?: unknown },
     /** `askOnce`: when it takes the person, and they're being asked for exactly this or just said no, answer with that. */
     o: { askOnce?: boolean } = {},
   ): Promise<{ request: Request; status: RequestStatus | "approving"; cardId?: string; reason?: string }> {
@@ -469,6 +503,9 @@ export class OkayedService implements FlowTarget {
       if (!c || !fitsAction(act, c)) throw new OkayedError(400, `"${String(r)}" is not an exact resource for ${act}`);
       res.push(c);
     }
+    const content = typeof input.content === "string" && input.content ? input.content : undefined;
+    // Never cut short: the person would see one thing, and another would be sent.
+    if (content && content.length > CONTENT_MAX) throw new OkayedError(400, `content can be ${CONTENT_MAX} characters at most`);
     const now = this.d.clock.now();
     const ttl = typeof input.ttl === "number" && input.ttl > 0 ? Math.min(Math.floor(input.ttl), 86400) : REQUEST_TTL;
     const request: Request = {
@@ -485,6 +522,7 @@ export class OkayedService implements FlowTarget {
 
     const out = await this.d.store.transaction(async (tx) => {
       const meta = await this.meta(tx);
+      if (await this.isGone(tx, agentId)) throw new OkayedError(401, `${agentId} was removed`);
       await this.learn(tx, request);
       const policy = await this.policy(tx);
       const targets = await this.targets(tx);
@@ -496,7 +534,7 @@ export class OkayedService implements FlowTarget {
         if (before) return { rec: before, card: null as Card | null, auto: false };
         await tx.put(askedKey(agentId, act, res), request.id);
       }
-      const rec: RequestRecord = { request, status: "pending", ...(ref ? { ref } : {}) };
+      const rec: RequestRecord = { request, status: "pending", ...(ref ? { ref } : {}), ...(content ? { content } : {}) };
       if (ref) await tx.put(`ref:${agentId}:${ref}`, request.id);
       await this.audit(tx, { type: "request", text: describeRequestSentence(request), ref: request.id, event });
       if (result.kind !== "grant") {
@@ -508,6 +546,8 @@ export class OkayedService implements FlowTarget {
       }
       const card = await this.tieToKey(tx, grantCard(`c_${this.d.random.hex(8)}`, result, "request", now));
       if (Object.keys(facts).length) card.facts = facts;
+      const sends = sentBy(act, content);
+      if (sends) card.content = sends;
       if (result.decision.spent) {
         card.topUp = result.decision.spent;
         card.notes.push(await this.statement(tx, result.decision.spent));
@@ -743,7 +783,7 @@ export class OkayedService implements FlowTarget {
       if (card?.status !== "open" || p.exp <= now) continue;
       // The whole draft, so the app can check that the binding it signs is for what it shows.
       const why = card.requestId ? (await this.d.store.get<RequestRecord>(`req:${card.requestId}`))?.request.why : undefined;
-      out.push({ ...p, ...(card.draft || card.rules ? { draft: card.draft ?? card.rules! } : {}), at: card.createdAt, ...(why ? { why } : {}) });
+      out.push({ ...p, ...(card.draft || card.rules ? { draft: card.draft ?? card.rules! } : {}), at: card.createdAt, ...(why ? { why } : {}), ...(card.content ? { content: card.content } : {}) });
     }
     return out;
   }
@@ -798,6 +838,9 @@ export class OkayedService implements FlowTarget {
       const card = await this.tieToKey(tx, await read(tx, facts));
       if (Object.keys(facts).length) card.facts = facts;
       card.drafter = this.d.drafter.name;
+      const asked = card.draft?.from.request ? await tx.get<RequestRecord>(`req:${card.draft.from.request}`) : undefined;
+      const sends = card.draft && sentBy(card.draft.act, asked?.content);
+      if (sends) card.content = sends;
       await tx.put(`card:${card.id}`, card);
       await this.say(tx, { role: "okayed", text: card.sentence, cardId: card.id });
       return card;
@@ -1086,10 +1129,12 @@ export class OkayedService implements FlowTarget {
     const grantId = id;
     // Conditions are checked again now. What okayed can look up itself wins over what the caller says it found.
     const facts: Facts = Object.fromEntries(Object.entries(input.facts ?? {}).filter(([k]) => !k.startsWith("check.")));
+    let needed: string[] = [];
+    let found: Facts = {};
     const held = await this.d.store.get<GrantRecord>(`grant:${grantId}`);
     if (held?.status === "active" && held.grant.exp > now && held.grant.aud === input.aud && held.grant.act === input.act) {
-      const names = factsToLookUp(held.grant.when);
-      if (names.length) Object.assign(facts, await this.lookUp({ aud: held.grant.aud, act: held.grant.act, res: held.grant.res }, names));
+      needed = factsToLookUp(held.grant.when);
+      if (needed.length) Object.assign(facts, (found = await this.lookUp({ aud: held.grant.aud, act: held.grant.act, res: held.grant.res }, needed)));
     }
 
     const result = await this.d.store.transaction(async (tx): Promise<VerifyResult & { use?: number; proof?: string }> => {
@@ -1104,7 +1149,7 @@ export class OkayedService implements FlowTarget {
         const signed = checkProof(input.proof, { key: rec.grant.key, grant: grantId, now });
         const reason = !signed.ok ? signed.reason : proofs[signed.id] ? "the signed request was already used" : null;
         if (reason) {
-          await this.audit(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${reason}.`, ref: grantId });
+          await this.refused(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${reason}.`, ref: grantId });
           return { ok: false, code: "bad_proof", reason };
         }
         if (signed.ok) proof = signed.id;
@@ -1113,7 +1158,7 @@ export class OkayedService implements FlowTarget {
       const state = { revoked: rec.status === "revoked", used: rec.used, issuedAt: rec.grant.nbf, ...(meta.stoppedAt !== undefined ? { stoppedAt: meta.stoppedAt } : {}) };
       const check = checkUse(rec.grant, { aud: input.aud, act: input.act, res: input.res, now }, state, facts);
       if (!check.ok) {
-        await this.audit(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${check.reason}.`, ref: grantId });
+        await this.refused(tx, { type: "verify", text: `Refused a use of ${grantId.slice(0, 8)}: ${check.reason}.`, ref: grantId });
         return check;
       }
       if (!input.consume) return { ok: true, grant: grantId, left: rec.grant.uses - rec.used };
@@ -1128,8 +1173,13 @@ export class OkayedService implements FlowTarget {
       const { use: _u, proof: _p, ...rest } = result as VerifyResult & { use?: number; proof?: string };
       return rest as VerifyResult;
     }
-    const receipt = await this.d.signer.sign(receiptTemplate({ v: 0, grant: grantId, use: result.use, left: result.left, act: input.act, res: canonRes(input.res) ?? input.res, at: now, ...(result.proof ? { proof: result.proof } : {}) }));
-    await this.d.store.transaction((tx) => this.audit(tx, { type: "receipt", text: `Receipt for use ${result.use} of ${grantId.slice(0, 8)}.`, ref: grantId, event: receipt }));
+    // Whose word each condition rests on. okayed's own tools do their own looking up, so theirs is okayed's.
+    const known = needed.filter((n) => facts[n] !== undefined);
+    const byOkayed = known.filter((n) => input.signedIn || Object.hasOwn(found, n));
+    const byCaller = known.filter((n) => !byOkayed.includes(n));
+    const vouched = { ...(byOkayed.length ? { okayed: byOkayed } : {}), ...(byCaller.length ? { caller: byCaller } : {}) };
+    const receipt = await this.d.signer.sign(receiptTemplate({ v: 0, grant: grantId, use: result.use, left: result.left, act: input.act, res: canonRes(input.res) ?? input.res, at: now, ...(result.proof ? { proof: result.proof } : {}), ...(known.length ? { facts: vouched } : {}) }));
+    await this.d.store.transaction((tx) => this.audit(tx, { type: "receipt", text: `Receipt for use ${result.use} of ${grantId.slice(0, 8)}.${byCaller.length ? ` okayed couldn't look up ${byCaller.join(", ")}, so it took the caller's word.` : ""}`, ref: grantId, event: receipt }));
     return { ok: true, grant: grantId, left: result.left, receipt };
   }
 
@@ -1178,10 +1228,13 @@ export class OkayedService implements FlowTarget {
         await tx.put(`card:${cardId}`, c);
         await this.audit(tx, { type: "deny", text: `Not issued: ${reason}`, ref: cardId });
         // Nobody will answer this one now, so the agent hears it and can ask again.
-        const asked = assurance.method === "policy" && draft.from.request ? await tx.get<RequestRecord>(`req:${draft.from.request}`) : undefined;
-        if (asked?.status === "pending") await tx.put<RequestRecord>(`req:${asked.request.id}`, { ...asked, status: "denied", reason });
+        const asked = draft.from.request ? await tx.get<RequestRecord>(`req:${draft.from.request}`) : undefined;
+        if (asked?.status === "pending" && (assurance.method === "policy" || asked.cardId === cardId)) await tx.put<RequestRecord>(`req:${asked.request.id}`, { ...asked, status: "denied", reason });
         return null;
       };
+      // The person's Stop covers every okay given before it, also one still on its way here.
+      if (meta.stoppedAt !== undefined && assurance.at <= meta.stoppedAt) return close("you stopped everything after this was allowed");
+      if (await this.isGone(tx, draft.aud)) return close("the agent was removed");
       if (draft.key && (await tx.get<AgentRecord>(draft.aud))?.key !== draft.key) return close("the agent's key changed");
       if (assurance.method === "policy" && meta.paused) return close("rules are paused after Stop everything");
       const usage = await this.usage(tx);
@@ -1418,6 +1471,11 @@ export class OkayedService implements FlowTarget {
     const log = (await tx.get<AuditEntry[]>("audit")) ?? [];
     log.push({ at: this.d.clock.now(), ...e });
     await tx.put("audit", log.slice(-AUDIT_MAX));
+  }
+
+  private async refused(tx: Pick<Store, "get" | "put">, e: Omit<AuditEntry, "at">): Promise<void> {
+    const log = (await tx.get<AuditEntry[]>("refused")) ?? [];
+    await tx.put("refused", [...log, { at: this.d.clock.now(), ...e }].slice(-REFUSED_MAX));
   }
 
   private async say(tx: Pick<Store, "get" | "put">, m: Omit<ChatMessage, "at">): Promise<void> {

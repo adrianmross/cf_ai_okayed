@@ -58,10 +58,11 @@ export function registerTools(server: McpServer, client: Client, grants: GrantCa
         action: z.string().describe("e.g. github.pr.merge"),
         resources: z.array(z.string()).min(1).max(10).describe("exact resources, see okayed_actions"),
         why: z.string().max(280).describe("one sentence the person will read"),
+        content: z.string().max(4000).optional().describe("what it will send, word for word: the message's text, the DNS record's new value. The person sees it, and only that can be sent"),
         wait_seconds: z.number().int().min(0).max(600).optional(),
       },
     },
-    async ({ action, resources, why, wait_seconds }) => text(say(await keep(await client.ask(action, resources, why, wait_seconds ?? 60)))),
+    async ({ action, resources, why, content, wait_seconds }) => text(say(await keep(await client.ask(action, resources, why, wait_seconds ?? 60, content)))),
   );
 
   server.registerTool(

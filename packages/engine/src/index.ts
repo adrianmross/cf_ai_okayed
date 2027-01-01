@@ -10,6 +10,7 @@ export * from "./narrow.ts";
 export { longDuration as humanDuration, shortDuration, usesLabel } from "./format.ts";
 export * from "./policyDraft.ts";
 export * from "./use.ts";
+export { wildcard } from "./wildcard.ts";
 export {
   allowsFor,
   describeRequestSentence,

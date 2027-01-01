@@ -32,6 +32,7 @@ function GrantRequest({ request: r, state, onAnswer }: RequestProps) {
       when={d.when}
       risk={r.risk}
       why={r.why}
+      content={r.content}
       state={state}
       passkey="unsupported"
       approvedVia="from this app"

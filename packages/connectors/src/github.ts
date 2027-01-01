@@ -13,14 +13,18 @@ function headers(token: string): HeadersInit {
   return { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "okayed" };
 }
 
-/** Whether the commit's checks passed, for the `checks.pass` condition. Unknown (undefined) on any error. */
+/**
+ * Whether the commit's checks passed, for the `checks.pass` condition. Unknown (undefined) on any error, and when GitHub
+ * has more checks than it sent: one of the rest may have failed.
+ */
 export async function checksPass(f: Fetch, token: string, owner: string, repo: string, sha: string): Promise<boolean | undefined> {
   try {
     const r = await f(`${API}/repos/${owner}/${repo}/commits/${sha}/check-runs?per_page=100`, { headers: headers(token) });
     if (!r.ok) return undefined;
-    const body = (await r.json()) as { check_runs: { status: string; conclusion: string | null }[] };
+    const body = (await r.json()) as { total_count?: number; check_runs: { status: string; conclusion: string | null }[] };
     if (!body.check_runs.length) return undefined;
-    return body.check_runs.every((c) => c.status === "completed" && ["success", "neutral", "skipped"].includes(c.conclusion ?? ""));
+    if (!body.check_runs.every((c) => c.status === "completed" && ["success", "neutral", "skipped"].includes(c.conclusion ?? ""))) return false;
+    return (body.total_count ?? body.check_runs.length) > body.check_runs.length ? undefined : true;
   } catch {
     return undefined;
   }

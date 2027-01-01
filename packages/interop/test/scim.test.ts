@@ -1,5 +1,5 @@
 import { MemoryStore, settle } from "@okayed/core";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ScimDirectory, applyDirectory, handleScim, personBySubject, type DirectoryChange, type OrgPolicy } from "../src/index.ts";
 import { person } from "./helpers.ts";
 
@@ -44,7 +44,7 @@ describe("SCIM, as Okta speaks it", () => {
     expect(g.members).toEqual([{ value: "id-1", display: "ada@acme.dev", type: "User" }]);
     changes = [];
     await scim("PATCH", `/Groups/${g.id}`, { Operations: [{ op: "remove", path: "members", value: [{ value: "id-1" }] }, { op: "add", path: "members", value: [{ value: "id-2" }] }] });
-    expect(changes[0]!.map((c) => [c.user.id, c.groups])).toEqual([["id-1", []], ["id-2", ["Release Managers"]]]);
+    expect(changes.flat().map((c) => [c.user.id, c.groups])).toEqual([["id-1", []], ["id-2", ["Release Managers"]]]);
     expect((await read(await scim("GET", "/Users/id-2")))!.groups).toEqual([{ value: g.id, display: "Release Managers" }]);
   });
 });
@@ -129,6 +129,71 @@ describe("from the directory to each person's okayed", () => {
     // Once: changing groups while they're inactive doesn't stop them again.
     await scim("PATCH", `/Groups/${g.id}`, { Operations: [{ op: "remove", path: "members" }] });
     expect(stops).toEqual(["deactivated in Acme's directory"]);
+  });
+
+  describe("when someone's okayed can't be reached", () => {
+    const off = { Operations: [{ op: "replace", path: "active", value: false }] };
+    let down: Set<string>;
+    let log: string[];
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      down = new Set();
+      log = [];
+      dir = new ScimDirectory(new MemoryStore(), {
+        newId: () => `id-${++n}`,
+        onChange: applyDirectory(ACME, {
+          personFor: async (u) => u.userName,
+          setLimits: async (id) => {
+            if (down.has(id)) throw new Error("busy");
+            log.push(`limits ${id}`);
+          },
+          stop: async (id) => {
+            if (down.has(id)) throw new Error("busy");
+            log.push(`stop ${id}`);
+          },
+        }),
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("tells the directory, and stops them when it sends the change again", async () => {
+      await scim("POST", "/Users", { userName: "sam" });
+      down.add("sam");
+      expect((await scim("PATCH", "/Users/id-1", off)).status).toBe(503);
+      expect((await scim("PATCH", "/Users/id-1", off)).status).toBe(503);
+      down.clear();
+      log = [];
+      expect((await scim("PATCH", "/Users/id-1", off)).status).toBe(200);
+      expect(log.filter((x) => x.startsWith("stop"))).toEqual(["stop sam"]);
+      log = [];
+      expect((await scim("PATCH", "/Users/id-1", off)).status).toBe(200);
+      expect(log).toEqual(["limits sam"]);
+    });
+
+    it("keeps trying someone who was deleted", async () => {
+      await scim("POST", "/Users", { userName: "sam" });
+      down.add("sam");
+      expect((await scim("DELETE", "/Users/id-1")).status).toBe(503);
+      expect((await scim("DELETE", "/Users/id-1")).status).toBe(503);
+      down.clear();
+      log = [];
+      // Even if the directory never mentions them again.
+      await scim("GET", "/Users");
+      expect(log).toEqual(["limits sam", "stop sam"]);
+      expect((await scim("DELETE", "/Users/id-1")).status).toBe(404);
+    });
+
+    it("carries on with the others in the same change", async () => {
+      for (const userName of ["sam", "kim", "lee"]) await scim("POST", "/Users", { userName });
+      down.add("sam");
+      log = [];
+      expect((await scim("POST", "/Groups", { displayName: "Deployers", members: [{ value: "id-1" }, { value: "id-2" }, { value: "id-3" }] })).status).toBe(503);
+      expect(log).toEqual(["limits kim", "limits lee"]);
+      down.clear();
+      log = [];
+      await scim("GET", "/Groups");
+      expect(log).toEqual(["limits sam"]);
+    });
   });
 
   it("finds a person by the subject their sign-in uses", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonRes, fitsAction, isPattern, matchAct, matchRes, parseRes } from "../src/index.ts";
+import { CATALOG, canonRes, fitsAction, isPattern, matchAct, matchRes, parseRes, wildcard } from "../src/index.ts";
 import { SHA } from "./fixtures.ts";
 
 describe("resources", () => {
@@ -39,5 +39,38 @@ describe("resources", () => {
     expect(fitsAction("github.pr.merge", "github:a/b/pull/1")).toBe(false);
     expect(fitsAction("github.pr.merge", `github:a/b/pull/1@${SHA}`)).toBe(true);
     expect(fitsAction("site.deploy", "github:a/b")).toBe(false);
+  });
+});
+
+describe("patterns and addresses from strangers", () => {
+  /** What a pattern means, as the regular expression it used to become. */
+  const regex = (p: string, one: string) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\0").replace(/\*/g, one).replace(/\0/g, ".*")}$`);
+
+  it("match as their regular expressions would", () => {
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const make = (from: string, max: number) => Array.from({ length: pick(max) }, () => from[pick(from.length)]).join("");
+    let yes = 0;
+    for (let i = 0; i < 20_000; i++) {
+      const [p, t] = [make("ab/@.**", 9), make("aab/@.\n", 9)];
+      const fits = wildcard(p, t, (c) => c !== "/" && c !== "@");
+      expect(fits, JSON.stringify([p, t])).toBe(regex(p, "[^/@]*").test(t) && !t.includes("\n"));
+      if (fits) yes++;
+    }
+    expect(yes).toBeGreaterThan(500);
+  });
+
+  it("are read in no time, however they're built", () => {
+    const start = performance.now();
+    for (const n of [30, 100, 145]) expect(parseRes(`site:${"a.".repeat(n)}a!`)).toBeNull();
+    expect(matchRes(`site:${"*a".repeat(60)}/x`, `site:${"a".repeat(250)}/production`)).toBe(false);
+    expect(matchAct("*a".repeat(200), "site.deploy")).toBe(false);
+    expect(wildcard("*a".repeat(150) + "b", "a".repeat(5000))).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(canonRes("site:a.b-c..d/staging")).toBe("site:a.b-c..d/staging");
+  });
+
+  it("find no action by the name of something every object has", () => {
+    for (const name of ["constructor", "toString", "__proto__"]) expect(CATALOG[name]).toBeUndefined();
   });
 });

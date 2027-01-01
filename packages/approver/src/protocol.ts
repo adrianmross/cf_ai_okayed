@@ -31,6 +31,8 @@ export interface PushedApproval {
   sentence: string;
   /** The agent's reason, as it gave it. Not signed. */
   why?: string;
+  /** What the action sends, such as a message's text, and what to call it. Without `text`, nobody has seen it. Not signed. */
+  content?: { name: string; text?: string };
   act?: string;
   res?: string[];
   risk?: Risk;

@@ -1,3 +1,5 @@
+import { wildcard } from "./wildcard.ts";
+
 export type Resource =
   | { kind: "github.repo"; owner: string; repo: string }
   | { kind: "github.pr"; owner: string; repo: string; number: number; sha?: string }
@@ -33,7 +35,7 @@ const BUILTIN_SCHEMES = new Set(["github", "site", "money"]);
 const NAME = "[a-z0-9][a-z0-9._-]*";
 const RE_REPO = new RegExp(`^github:(${NAME})/(${NAME})$`);
 const RE_PR = new RegExp(`^github:(${NAME})/(${NAME})/pull/([1-9][0-9]{0,8})(?:@([0-9a-f]{40}))?$`);
-const RE_SITE = new RegExp(`^site:(${NAME}(?:\\.${NAME})*)/(${NAME})$`);
+const RE_SITE = new RegExp(`^site:(${NAME})/(${NAME})$`);
 const RE_MONEY = new RegExp(`^money:(${NAME})/([A-Z]{3})/([0-9]+(?:\\.[0-9]{1,2})?)$`);
 const RE_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 const FIELD = /\{([a-z][a-zA-Z0-9]*)(\|upper)?\}/g;
@@ -189,17 +191,12 @@ export function matchRes(pattern: string | undefined, res: string): boolean {
   const p = caseSensitive(RE_SCHEME.exec(pattern)?.[1]?.toLowerCase() ?? "") ? pattern : pattern.toLowerCase();
   // "x/**" means x and everything under it, so "github:o/matrix/**" covers the repo itself too.
   if (p.endsWith("/**") && canon === p.slice(0, -3)) return true;
-  const re = escape(p)
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/@]*")
-    .replace(/\u0000/g, ".*");
-  return new RegExp(`^${re}$`).test(canon);
+  return wildcard(p, canon, (c) => c !== "/" && c !== "@");
 }
 
 /** Matches an action against a pattern where `*` matches any run of characters. */
 export function matchAct(pattern: string, act: string): boolean {
-  const re = escape(pattern).replace(/\*/g, ".*");
-  return new RegExp(`^${re}$`).test(act);
+  return wildcard(pattern, act);
 }
 
 /** A short human label: "PR #182 in adrianmross/okayed at 3f9a1c2", "#releases in acme". */

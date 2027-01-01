@@ -81,7 +81,7 @@ Only `OKAYED_SECRET` is required.
 | `CAPABILITY_PACKS`, `CAPABILITY_PACKS_JSON` | More actions to approve ([platform.md](platform.md)) |
 | `GITHUB_TOKEN`, or `GITHUB_APP_ID`, `GITHUB_APP_KEY` and `GITHUB_APP_INSTALLATION` | Real merges |
 | `SLACK_BOT_TOKEN`, `SLACK_WORKSPACE`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_PAGES_SITES`, `CF_DNS_ZONES` | The other connectors, as in [running.md](running.md#deploy-cloudflare) |
-| `SIGNUP_LIMIT`, `AGENT_LIMIT`, `CHAT_LIMIT` | Calls a minute: new accounts per address (5), requests per agent (60), chat messages per person (10). Each server counts its own |
+| `SIGNUP_LIMIT`, `AGENT_LIMIT`, `CHAT_LIMIT`, `VERIFY_LIMIT` | Calls a minute: new accounts per address (5), requests per agent (60), messages per person (10), checks of one person's permissions per address (300). Each server counts its own |
 | `ALLOW_PRIVATE_URLS=1` | Lets the wake URLs and identity providers that people enter be on private addresses. Off, so an account can't make this server call into your network |
 | `DEMO=0` | New accounts start without the demo's repos and sites |
 

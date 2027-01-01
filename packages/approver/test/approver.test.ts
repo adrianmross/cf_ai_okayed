@@ -54,6 +54,13 @@ describe("checking a request", () => {
     expect(checkApproval(send({ ...item.draft, key: "ab" }), NOW).ok).toBe(false);
   });
 
+  it("passes on what will be sent, and says so when nobody has seen it", () => {
+    expect(checked({ ...item, content: { name: "message", text: "1.4 is out" } }).content).toEqual({ name: "message", text: "1.4 is out" });
+    expect(checked({ ...item, content: { name: "message", text: 4 } }).content).toEqual({ name: "message" });
+    expect(checked({ ...item, content: "1.4 is out" }).content).toEqual({ name: "content" });
+    expect(checked(item).content).toBeUndefined();
+  });
+
   it("gives a rule's exact end, whatever time okayed says it was asked", () => {
     const rule = { id: "p", effect: "allow", act: "*", until: NOW + 30 * 86400 };
     const r = checked(send([rule], { at: NOW + 29 * 86400 }));

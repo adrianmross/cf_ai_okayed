@@ -92,6 +92,7 @@ request waiting:
 | `draft` | through its hash | The whole request. An object is a one-time permission, with the fields of a [grant](grant-format.md#grant). A list is rules to add, with the fields of a [`Rule`](grant-format.md#other-objects). |
 | `sentence` | no | The service's own wording of the draft. |
 | `why` | no | The agent's reason, in the agent's words. |
+| `content` | no | What the action sends, when it sends something: `{ "name": "message", "text": "1.4 is out" }`. Without `text`, the agent didn't say what it will send. |
 | `at` | no | When it was asked, in Unix seconds. |
 | `exp` | no | When the request stops waiting, in Unix seconds. The permission's own life is `draft.exp - draft.nbf`, counted from the answer. |
 
@@ -111,7 +112,8 @@ each item, the app:
 3. **Must** show any field, condition or action it doesn't know exactly as written, or not offer **allow**.
 4. **Must** refuse names and targets with control characters or invisible formatting, which can make one target look
    like another.
-5. **Must** present `why` as the agent's claim.
+5. **Must** present `why` as the agent's claim, and show `content` as written. Without its `text`, it says that the
+   person can't see what will be sent.
 6. **Should** say so when its own words differ from `sentence`. That happens when the service is newer, or knows an
    action the app doesn't, so it isn't an error by itself.
 

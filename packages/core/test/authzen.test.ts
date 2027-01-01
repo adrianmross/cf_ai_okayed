@@ -232,7 +232,7 @@ describe("who may ask", () => {
   it("stops when the gateway or its agent is removed, and never passes to a new agent with the same name", async () => {
     const t = await okayed();
     await t.svc.removeAgent(t.bot.id);
-    expect((await t.svc.addAgent("Bot")).id).toBe(t.bot.id);
+    expect((await t.svc.addAgent("Bot")).id).toBe(`${t.bot.id}-2`);
     expect((await t.evaluate()).status).toBe(403);
     expect((await t.call("/gateways/edge", undefined, { token: t.owner, method: "DELETE" })).status).toBe(200);
     expect((await t.evaluate()).status).toBe(401);
